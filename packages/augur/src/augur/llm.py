@@ -3,6 +3,7 @@
 429/5xx → RetryableError(with_retry가 backoff), 401 → AuthExpiredError, 그 외 4xx →
 FatalError. 키는 생성자 인자(augur.keys가 환경변수→설정 파일→프롬프트로 해결) 또는
 환경변수(ANTHROPIC_API_KEY / OPENAI_API_KEY). repr·로그·trace에 키 출력 금지.
+LocalProvider는 키 없이 내 컴퓨터의 OpenAI 호환 서버를 쓴다.
 FakeProvider는 테스트·eval 재현용 — 질문→응답 사전을 그대로 돌려준다.
 """
 
@@ -23,6 +24,12 @@ OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENAI_URL = f"{OPENAI_BASE_URL}/chat/completions"
 # OpenAI SDK와 같은 관례: 이 환경변수로 OpenAI 호환 API(Gemini, Groq, OpenRouter, 로컬 서버)를 쓴다.
 OPENAI_BASE_URL_ENV = "OPENAI_BASE_URL"
+LOCAL_BASE_URL = "http://localhost:8000/v1"
+LOCAL_BASE_URL_ENV = "AUGUR_LOCAL_BASE_URL"
+LOCAL_API_KEY_ENV = "AUGUR_LOCAL_API_KEY"
+LOCAL_TIMEOUT_ENV = "AUGUR_LOCAL_TIMEOUT"
+LOCAL_TIMEOUT_SECONDS = 600.0  # 로컬 모델은 프롬프트 처리(prefill)가 느리다
+KEYLESS_PROVIDERS = frozenset({"local"})
 
 
 def openai_chat_url() -> str:
@@ -105,6 +112,57 @@ class AnthropicProvider:
         return with_retry(call)
 
 
+def _chat_completion(
+    url: str,
+    headers: dict[str, str],
+    model: str,
+    system: str,
+    user: str,
+    *,
+    timeout: float,
+    label: str,
+    max_tokens: int | None = None,
+) -> Completion:
+    """OpenAI Chat Completions 형식 — OpenAI, 호환 API, 로컬 서버가 공유한다.
+
+    max_tokens는 로컬 서버에만 보낸다. OpenAI의 추론 모델(o 계열 등)은 max_tokens를
+    거부하므로 openai provider의 요청 본문은 0.8.0과 같게 둔다.
+    """
+    body: dict[str, t.Any] = {
+        "model": model,
+        "temperature": 0,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    if max_tokens is not None:
+        body["max_tokens"] = max_tokens
+
+    def call() -> Completion:
+        try:
+            resp = httpx.post(
+                url,
+                headers=headers,
+                json=body,
+                timeout=timeout,
+            )
+        except httpx.TransportError as e:
+            raise RetryableError(f"{label} transport error: {e}") from e
+        _raise_for_status(resp)
+        data = t.cast(dict[str, t.Any], resp.json())
+        text = str(data["choices"][0]["message"]["content"])
+        usage = t.cast(dict[str, t.Any], data.get("usage") or {})
+        return Completion(
+            text,
+            str(data.get("model", model)),
+            int(usage.get("prompt_tokens", 0)),
+            int(usage.get("completion_tokens", 0)),
+        )
+
+    return with_retry(call)
+
+
 @dataclass(frozen=True)
 class OpenAIProvider:
     model: str = "gpt-4o-mini"
@@ -113,36 +171,60 @@ class OpenAIProvider:
 
     def complete(self, system: str, user: str) -> Completion:
         api_key = self.api_key or _env("OPENAI_API_KEY")
+        return _chat_completion(
+            openai_chat_url(),
+            {"authorization": f"Bearer {api_key}"},
+            self.model,
+            system,
+            user,
+            timeout=DEFAULT_TIMEOUT_SECONDS,
+            label="openai",
+        )
 
-        def call() -> Completion:
-            try:
-                resp = httpx.post(
-                    openai_chat_url(),
-                    headers={"authorization": f"Bearer {api_key}"},
-                    json={
-                        "model": self.model,
-                        "temperature": 0,
-                        "messages": [
-                            {"role": "system", "content": system},
-                            {"role": "user", "content": user},
-                        ],
-                    },
-                    timeout=DEFAULT_TIMEOUT_SECONDS,
-                )
-            except httpx.TransportError as e:
-                raise RetryableError(f"openai transport error: {e}") from e
-            _raise_for_status(resp)
-            data = t.cast(dict[str, t.Any], resp.json())
-            text = str(data["choices"][0]["message"]["content"])
-            usage = data.get("usage", {})
-            return Completion(
-                text,
-                str(data.get("model", self.model)),
-                int(usage.get("prompt_tokens", 0)),
-                int(usage.get("completion_tokens", 0)),
-            )
 
-        return with_retry(call)
+@dataclass(frozen=True)
+class LocalProvider:
+    """내 컴퓨터의 OpenAI 호환 서버(rapid-mlx, mlx_lm.server, Ollama, LM Studio).
+
+    키는 선택(AUGUR_LOCAL_API_KEY), 주소는 AUGUR_LOCAL_BASE_URL. 로컬 모델은 첫 토큰이
+    느리므로 타임아웃을 길게 잡고 AUGUR_LOCAL_TIMEOUT으로 바꾼다. name에 모델을 넣어
+    `augur report`에서 로컬 모델끼리도 구분되게 한다.
+    """
+
+    model: str
+
+    @property
+    def name(self) -> str:
+        return f"local:{self.model}"
+
+    def base_url(self) -> str:
+        return (os.environ.get(LOCAL_BASE_URL_ENV) or LOCAL_BASE_URL).rstrip("/")
+
+    def timeout_seconds(self) -> float:
+        raw = os.environ.get(LOCAL_TIMEOUT_ENV)
+        if not raw:
+            return LOCAL_TIMEOUT_SECONDS
+        try:
+            value = float(raw)
+        except ValueError as e:
+            raise FatalError(f"{LOCAL_TIMEOUT_ENV} must be seconds, got {raw!r}") from e
+        if value <= 0:
+            raise FatalError(f"{LOCAL_TIMEOUT_ENV} must be positive, got {raw!r}")
+        return value
+
+    def complete(self, system: str, user: str) -> Completion:
+        api_key = os.environ.get(LOCAL_API_KEY_ENV)
+        headers = {"authorization": f"Bearer {api_key}"} if api_key else {}
+        return _chat_completion(
+            f"{self.base_url()}/chat/completions",
+            headers,
+            self.model,
+            system,
+            user,
+            timeout=self.timeout_seconds(),
+            label="local",
+            max_tokens=DEFAULT_MAX_TOKENS,  # 상한이 없으면 서버 기본값까지 생성이 폭주한다
+        )
 
 
 @dataclass(frozen=True)
@@ -160,10 +242,18 @@ class FakeProvider:
         return Completion(self.default, "fake", len(user) // 4, 1)
 
 
+def needs_api_key(name: str) -> bool:
+    return name not in KEYLESS_PROVIDERS
+
+
 def provider_from_name(name: str, model: str | None = None, api_key: str = "") -> Provider:
     """api_key가 비어 있으면 호출 시점에 환경변수에서 읽는다. CLI는 augur.keys로 먼저 해결한다."""
+    if name == "local":
+        if not model:
+            raise FatalError("local provider needs --model (the id your local server serves)")
+        return LocalProvider(model=model)
     if name == "anthropic":
         return AnthropicProvider(model=model or AnthropicProvider.model, api_key=api_key)
     if name == "openai":
         return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key)
-    raise FatalError(f"unknown provider: {name!r} (anthropic | openai)")
+    raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local)")

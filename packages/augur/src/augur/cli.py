@@ -24,7 +24,7 @@ from augur.keys import (
     resolve_api_key,
     save_credential,
 )
-from augur.llm import provider_from_name
+from augur.llm import Provider, needs_api_key, provider_from_name
 
 app = typer.Typer(help="Augur — 자연어 → SQL (schema RAG) + eval")
 auth_app = typer.Typer(help="API 키 설정 — 환경변수 → ~/.config/augur → 프롬프트 순으로 찾는다.")
@@ -33,6 +33,15 @@ DEFAULT_CATALOG = Path("./data/augur/catalog.json")
 DEFAULT_TRACES = Path("./data/augur/traces.jsonl")
 DEFAULT_EVAL_OUT = Path("./data/augur/eval")
 DEFAULT_AQUILA = Path("./.arsenal/aquila.db")
+
+
+PROVIDER_HELP = "anthropic | openai | local (OpenAI 호환 로컬 서버, --model 필수)"
+
+
+def _provider(name: str, model: str | None) -> Provider:
+    """local은 키가 없으니 키 해결(환경변수→파일→프롬프트)을 건너뛴다."""
+    api_key = resolve_api_key(name) if needs_api_key(name) else ""
+    return provider_from_name(name, model, api_key)
 
 
 def _fail(e: Exception) -> t.NoReturn:
@@ -73,7 +82,7 @@ def index(
 def ask_cmd(
     question: str,
     catalog: Annotated[Path, typer.Option("--catalog")] = DEFAULT_CATALOG,
-    provider: str = typer.Option("anthropic", "--provider", help="anthropic | openai"),
+    provider: str = typer.Option("anthropic", "--provider", help=PROVIDER_HELP),
     model: Annotated[str | None, typer.Option("--model")] = None,
     top_k: int = typer.Option(3, "--top-k"),
     traces: Annotated[Path, typer.Option("--traces")] = DEFAULT_TRACES,
@@ -82,7 +91,7 @@ def ask_cmd(
     """질문 → SQL → 실행. 모든 호출은 traces.jsonl에 남는다."""
     try:
         cat = Catalog.load(catalog)
-        prov = provider_from_name(provider, model, resolve_api_key(provider))
+        prov = _provider(provider, model)
         trace, rows = ask(question, cat, prov, top_k=top_k)
         append_trace(traces, trace)
     except ArsenalError as e:
@@ -100,7 +109,7 @@ def ask_cmd(
 def eval_cmd(
     cases: Path,
     catalog: Annotated[Path, typer.Option("--catalog")] = DEFAULT_CATALOG,
-    provider: str = typer.Option("anthropic", "--provider"),
+    provider: str = typer.Option("anthropic", "--provider", help=PROVIDER_HELP),
     model: Annotated[str | None, typer.Option("--model")] = None,
     top_k: int = typer.Option(3, "--top-k"),
     out: Annotated[Path, typer.Option("--out")] = DEFAULT_EVAL_OUT,
@@ -110,13 +119,13 @@ def eval_cmd(
     rid = run_id or time.strftime("%Y%m%dT%H%M%S")
     try:
         cat = Catalog.load(catalog)
-        prov = provider_from_name(provider, model, resolve_api_key(provider))
+        prov = _provider(provider, model)
         results = run_eval(load_cases(cases), cat, prov, top_k=top_k, run_id=rid, out_dir=out)
     except ArsenalError as e:
         _fail(e)
     summary = summarize(results)
     total = len(results)
-    typer.echo(f"run_id={rid} provider={provider} top_k={top_k} n={total}")
+    typer.echo(f"run_id={rid} provider={prov.name} top_k={top_k} n={total}")
     for mode, n in summary.items():
         typer.echo(f"  {mode:<20} {n:>4}  {n / total:6.1%}")
     typer.echo(f"→ {out / (rid + '.parquet')}")
