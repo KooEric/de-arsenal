@@ -108,3 +108,10 @@ duplicates on key     0
 
 Loaded plus set aside must equal the source. If it does not, something else
 is dropping rows: go to `doctor`.
+
+## Done when
+
+- Each rule the person asked for is in the spec and `arsenal check` exits 0.
+- After `arsenal run`, `pugio dlq list <spec>` shows what the rules set aside, and
+  those rows were shown to the person.
+- Clean output plus set-aside rows equals the input row count.

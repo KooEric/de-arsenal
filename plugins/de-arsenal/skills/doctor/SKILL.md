@@ -87,3 +87,10 @@ Say so plainly instead of working around it:
 Three lines: what was wrong, what was changed, and the numbers that show it is
 right now. If the cause is a bug in the tool rather than the spec, say that,
 and give the smallest spec and input that reproduce it.
+
+## Done when
+
+- The cause was named from collected facts (`arsenal check`, the error text,
+  `pugio status`, `pugio dlq list`), not guessed.
+- After the fix, `arsenal run` exits 0 and the counts match what the person expected.
+- A second `arsenal run` does no new work.

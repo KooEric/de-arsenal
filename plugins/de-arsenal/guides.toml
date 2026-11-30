@@ -1,0 +1,73 @@
+# Source of truth for the DE Arsenal agent guides.
+#
+# Each [[guide]] matches one directory under skills/. scripts/build_skill.py reads this
+# file to build every agent surface (Agent Skill ZIP, AGENTS.md, Cursor rules) and refuses
+# to build when a guide, a package or a `## Done when` section is missing.
+#
+# stage:    pipeline stage the guide serves (create, ingest, transform, load, validate,
+#           evaluate, operate, diagnose). The eval harness tags tasks with it.
+# packages: packages/ directories whose CLI the guide teaches.
+# globs:    files that make Cursor attach the guide on its own (optional).
+
+# Packages reached only through another tool's YAML or the arsenal CLI: no guide of their own.
+internal = ["arsenal-core", "scorpio", "scutum", "spatha"]
+
+[[guide]]
+name = "start"
+stage = "create"
+packages = ["arsenal"]
+globs = ["**/arsenal.yaml"]
+
+[[guide]]
+name = "ingest"
+stage = "ingest"
+packages = ["pugio"]
+globs = ["**/collect*.yaml"]
+
+[[guide]]
+name = "stream"
+stage = "ingest"
+packages = ["hasta"]
+globs = ["**/*stream*.yaml"]
+
+[[guide]]
+name = "transform"
+stage = "transform"
+packages = ["gladius", "ballista"]
+globs = ["**/transform*.yaml"]
+
+[[guide]]
+name = "dispatch"
+stage = "load"
+packages = ["pilum"]
+
+[[guide]]
+name = "trust"
+stage = "validate"
+packages = ["pugio"]
+
+[[guide]]
+name = "detect"
+stage = "validate"
+packages = ["vigil"]
+globs = ["**/rules/*.yaml", "**/rules/*.yml"]
+
+[[guide]]
+name = "evaluate"
+stage = "evaluate"
+packages = ["censor"]
+
+[[guide]]
+name = "ask"
+stage = "evaluate"
+packages = ["arsenal", "augur"]
+
+[[guide]]
+name = "operate"
+stage = "operate"
+packages = ["arsenal", "aquila", "onager"]
+
+[[guide]]
+name = "doctor"
+stage = "diagnose"
+packages = ["arsenal", "pugio"]

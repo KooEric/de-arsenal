@@ -12,6 +12,18 @@ minor.
 
 ## [Unreleased]
 
+### Added
+
+- Agent guides for every pipeline stage. Four new guides in the `de-arsenal` plugin (0.3.0):
+  `evaluate` (Censor), `stream` (Hasta), `dispatch` (Pilum) and `detect` (Vigil); `ask` gains an
+  Augur section, `transform` a Ballista section and `operate` the Aquila catalog commands. Every
+  guide now ends with a `## Done when` section of checkable outcomes (exit codes, row counts).
+- `scripts/build_skill.py` builds every agent surface from the same guides: the Agent Skill ZIP,
+  `AGENTS.md` with the unpacked skill under `.agents/skills/de-arsenal/` (Codex, Cursor,
+  Copilot, local-model agents), and Cursor rules under `.cursor/rules/`. `guides.toml` maps each
+  guide to its stage and packages; `build_skill.py --check`, now in CI, fails when a package has
+  no guide, a guide is unlisted, lacks `## Done when`, or is longer than 250 lines.
+
 ## [0.8.0] - 2026-11-30
 
 A 15th package, Vigil (`de-vigil`, experimental), runs detection rules over a normalized

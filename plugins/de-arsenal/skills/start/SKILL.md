@@ -220,3 +220,10 @@ The clean second run is what makes it safe to repeat or schedule.
   the next run start over.
 - When the tool cannot do something, say so and offer the nearest thing that
   works, rather than faking it.
+
+## Done when
+
+- `arsenal check` exits 0 and `arsenal run` exits 0.
+- `arsenal query` row counts for the raw and clean output were reported, with what
+  was removed and why.
+- A second `arsenal run` does no new work and the counts are unchanged.

@@ -108,3 +108,34 @@ file that refreshes with the pipeline: write it as a `sql:` step (see
   question: `pugio status collect.yaml --cost` shows the last completion time.
 - If the needed column does not exist, say so. Do not approximate it from
   another column without saying that is what you did.
+
+## A question interface for others, or comparing models
+
+You answer questions by writing the SQL yourself. Use Augur (experimental, `de-augur`)
+only when the person wants something else: a command other people or a local
+model can ask in plain words, or a measurement of how well a model writes SQL
+for this data.
+
+```bash
+augur index sources.yaml                    # {tables: {orders: './data/clean/*.parquet'}}
+augur ask "How many orders are paid?" --provider local --model <model-id>
+augur eval cases.yaml --provider local --model <model-id>
+augur report                                 # runs side by side, by provider and model
+```
+
+`<model-id>` is the id the local server lists (rapid-mlx, Ollama, LM Studio);
+the server address is `AUGUR_LOCAL_BASE_URL` (default `http://localhost:8000/v1`).
+With `--provider local` nothing leaves the machine and no key is needed. For
+`anthropic` or `openai`, the key comes from `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`
+or `augur auth set`; never pass it as an argument.
+
+Augur runs only one SELECT, inside the catalog folders. A case file lists a
+question, its golden SQL and the tables retrieval must find; `augur eval`
+classifies each miss (retrieval, hallucinated column, wrong result, ...). Report
+the counts per failure mode, not a single score.
+
+## Done when
+
+- The answer states the number, how it was computed, and what it leaves out
+  (filters, NULLs, the date range present).
+- The SQL behind it ran with `arsenal query` and its result is the number given.

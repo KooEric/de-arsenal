@@ -26,11 +26,31 @@ Then say what you want:
 | `trust` | Validation rules, column-change detection, rows set aside |
 | `operate` | Schedules, secrets, failure and staleness alerts |
 | `doctor` | Errors and wrong numbers, by symptom |
+| `stream` | Continuous REST feeds and Postgres outbox CDC (Hasta) |
+| `dispatch` | Sending changed records to an API or Slack (Pilum) |
+| `evaluate` | Grading a project or dataset with evidence and fixes (Censor) |
+| `detect` | Security detection rules over CloudTrail logs (Vigil) |
 
 ## Install the portable skill
 
-From the repository root run `python3 scripts/build_skill.py`. This builds
-`dist/de-arsenal.zip` with one entry point, the seven guides and their helpers.
+From the repository root run `python3 scripts/build_skill.py`. It builds every
+agent surface from the same guides; none of them is edited by hand.
+
+| Output | For |
+|---|---|
+| `dist/de-arsenal.zip` | Claude, ChatGPT and Codex skill uploads: one entry point, the eleven guides and their helpers |
+| `dist/agents/AGENTS.md` and `dist/agents/.agents/skills/de-arsenal/` | Codex, Cursor, Copilot and local-model agents that read `AGENTS.md` |
+| `dist/agents/.cursor/rules/*.mdc` | Cursor: one always-on rule, one rule per guide attached by description or file pattern |
+
+To give any of those agents the guides, copy everything inside `dist/agents/`
+(including the hidden `.agents` and `.cursor` folders) into the data project's root:
+`cp -R dist/agents/. <project>/`. If the project already has an `AGENTS.md`,
+append ours to it instead of replacing it.
+
+The guides live in `skills/<guide>/SKILL.md`; `guides.toml` maps each one to its
+pipeline stage and packages. `python3 scripts/build_skill.py --check` (run in CI)
+fails when a package has no guide, a guide is not in `guides.toml`, a guide has
+no `## Done when` section, or a guide grows past 250 lines.
 
 - In ChatGPT, use **Plugins → Skills → Create → Upload from your computer** if enabled for your workspace. [ChatGPT Skills](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
 - In Claude, use **Customize → Skills → + → Create skill → Upload a skill** and enable it. [Claude Skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
