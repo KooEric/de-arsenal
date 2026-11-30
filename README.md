@@ -322,7 +322,7 @@ bound for the engine, not an expected production rate).
 | Stream 1M events | 2.99 s | 3.26 s |
 | Re-run a finished stream | 0.9 ms | 0.8 ms |
 
-**7. Natural language to SQL (Augur).** The same 34 evaluation cases on two models.
+**7. Natural language to SQL (Augur).** The same 34 evaluation cases on three models.
 Read a high score as "the evaluation set is too easy" (3 small tables), not as "the
 model is perfect".
 
@@ -330,12 +330,22 @@ model is perfect".
 |---|---:|---|
 | `gemini-3.1-flash-lite` | 34 / 34 | none |
 | `claude-sonnet-5-5` | 30 / 34 | WRONG_SHAPE 2, WRONG_RESULT 1, UNANSWERABLE 1 |
+| `Qwen3-Coder-30B-A3B-Instruct-4bit`, local | 26 / 34 | WRONG_RESULT 6, EXEC_ERROR 2 |
 
 Sonnet's four misses are disagreements with the golden SQL more than wrong SQL: it
 returned extra columns twice, added a `status = 'paid'` filter to "revenue by category",
 and declared "orders that are COMPLETED" unanswerable instead of mapping it to `paid`
 (the trap that case is built to catch). 14,655 input and 2,545 output tokens for the run,
 no repairs.
+
+The local row is `augur eval --provider local` (0.8.1 from PyPI) against rapid-mlx on an
+M3 Pro with 36 GB, with no API key set: 193 seconds of model time for the 34 cases,
+13,163 input and 4,631 output tokens, 10 repairs, nothing sent off the machine. Its
+misses are mostly added conditions: a `status = 'paid'` filter on three questions that
+did not ask for one, a `GROUP BY status … LIMIT 1` on "how many orders in total", "signed
+up in 2025" written as an empty range (`> 2025-12-31 AND < 2026-01-01`), and `status =
+'completed'` for the COMPLETED trap. The two execution errors referred to tables by name
+(`FROM orders`) instead of by path, and the one repair did not fix them.
 
 **8. A production Cloudflare D1 table through `arsenal dataset`** (0.6.7 from PyPI). A
 catalog table of 3,365 rows and 20 columns, exported as a snapshot by key. Two real
