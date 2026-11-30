@@ -1,3 +1,86 @@
+# v0.8.0 릴리스 절차
+
+15번째 패키지 **Vigil**(`de-vigil`, experimental)이 처음 배포된다. 정규화된 보안 로그에 탐지 룰을 실행하고
+룰이 없는 ATT&CK 기법을 알려 주는 도구이고, 레시피 `cloudtrail-detect`가 함께 들어간다(#64). 내역은
+[CHANGELOG](../CHANGELOG.md), 사용자 절차는 [upgrade-0.8.md](upgrade-0.8.md).
+
+**minor인 이유**: 새 PyPI 프로젝트가 들어가고 교차 핀을 `>=0.8,<0.9`로 옮긴다. 기존 명령·옵션·스펙
+필드·저장 형식·상태 파일은 바뀌지 않고 상태 마이그레이션도 없다(StateStore v3, `aquila.db` v4 그대로).
+
+**순서를 지켜야 하는 이유**: `main`에는 이미 `de-vigil`이 들어 있어서 태그를 push하면 `release.yml`이
+15개를 모두 올리려 한다. `de-vigil`은 PyPI에 프로젝트가 없으므로, pending publisher 등록(4번)과 수동
+최초 게시(5번)를 태그보다 먼저 한다. 그 전에 태그를 push하면 게시가 중간에 실패한다.
+
+## 확정 정책
+
+- 배포 패키지 15개를 v0.8.0으로 동기화한다: `arsenal-core`, `de-arsenal`, `pugio`, `de-gladius`,
+  `de-scorpio`, `de-scutum`, `de-onager`, `spatha`, `de-augur`, `de-hasta`, `de-ballista`, `de-aquila`,
+  `de-pilum`, `de-censor`, **`de-vigil`** (굵은 것은 PyPI 첫 게시).
+- `de-arsenal`은 `de-vigil`에 의존하지 않는다. `de-vigil`은 `arsenal-core`에만 의존한다. 레시피
+  `cloudtrail-detect`는 파일만 만든다.
+- 상태 표기: Vigil은 **experimental**. 나머지는 0.7과 같다.
+
+## 절차
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증
+
+   ```bash
+   uv sync
+   uv run python scripts/check_release_metadata.py   # "15 packages at v0.8.0"
+   uv run ruff check . && uv run ruff format --check .
+   uv run pyright
+   uv run python scripts/gen_schema_docs.py --check
+   uv run pytest
+   uv build --all-packages && ls dist/ | wc -l       # sdist + wheel × 15 = 30
+   unzip -l dist/de_vigil-0.8.0-py3-none-any.whl | grep cloudtrail-techniques.yaml
+   ```
+
+   마지막 줄은 기준 기법 목록이 휠에 들어 있는지 본다. 없으면 `vigil coverage`가 설치 환경에서 실패한다.
+
+3. 수동 점검
+   - [ ] 새 디렉터리에서 `arsenal init cloudtrail-detect` → `arsenal run` → `vigil test`가 룰 5개를 모두
+         통과시키고 종료 코드 0으로 끝난다.
+   - [ ] 같은 디렉터리에서 `vigil run --events data/events --out data/alerts`가 새 alert 6건을 내고, 한 번
+         더 실행하면 0건이다.
+   - [ ] `vigil coverage --events data/events`가 룰이 없는 기법 목록을 출력한다.
+   - [ ] CHANGELOG `## [0.8.0]`의 날짜 (PR에서 2026-11-30으로 기입. 태그가 다른 날이면 고친다).
+4. PyPI 준비 — 신규 배포명 1개 (계정 소유자). PyPI **Publishing → Pending publishers**에 등록한다.
+
+   | 필드 | 값 |
+   |---|---|
+   | PyPI project name | `de-vigil` |
+   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Workflow name | `release.yml` |
+   | Environment name | `pypi` |
+
+5. 검증 전용 실행 → `de-vigil` 최초 게시 → 태그
+
+   ```bash
+   gh workflow run release.yml -f version=0.8.0 -f publish_package=none
+   gh workflow run release.yml -f version=0.8.0 -f publish_package=de-vigil
+   gh release create v0.8.0 --target main --title v0.8.0 --generate-notes
+   ```
+
+   각 실행이 성공한 것을 확인한 뒤 다음 줄로 넘어간다. 태그 실행이 나머지 14개를 게시하고, 먼저 게시된
+   `de-vigil`은 `skip-existing`으로 건너뛴다.
+
+6. 게시 확인 — 15개 모두 `200`, 새 환경 설치
+
+   ```bash
+   for p in arsenal-core de-arsenal pugio de-gladius de-scorpio de-scutum de-onager spatha \
+            de-augur de-hasta de-ballista de-aquila de-pilum de-censor de-vigil; do
+     curl -s -o /dev/null -w "$p %{http_code}\n" "https://pypi.org/pypi/$p/0.8.0/json"
+   done
+   uv tool install --force de-arsenal==0.8.0
+   uv tool install --force de-vigil==0.8.0
+   arsenal init cloudtrail-detect --dest /tmp/vigil-0.8.0-check   # 새 디렉터리
+   ```
+
+   그 디렉터리에서 3번의 점검을 PyPI에서 설치한 0.8.0으로 다시 한다.
+
+---
+
 # v0.7.3 패치 릴리스 절차
 
 Pugio 파일 소스가 CSV 문자열 열의 빈 칸을 `''`가 아니라 NULL로 적재한다(#62). 그동안 이 값이
