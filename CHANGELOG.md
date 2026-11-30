@@ -12,8 +12,20 @@ minor.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-01
+
+Augur can ask a model running on your own computer, and the agent guides now cover every
+pipeline stage and every agent surface. All 15 packages move to `0.8.1`; internal pins stay
+`>=0.8,<0.9`. No command, option, spec field or state file changes; no state migration.
+
 ### Added
 
+- Augur `--provider local` for OpenAI-compatible servers on the same machine (rapid-mlx,
+  `mlx_lm.server`, Ollama, LM Studio). No API key is resolved; `AUGUR_LOCAL_BASE_URL`
+  (default `http://localhost:8000/v1`), `AUGUR_LOCAL_API_KEY` (sent only when set) and
+  `AUGUR_LOCAL_TIMEOUT` (default 600 seconds) configure it, and `--model` is required. Runs are
+  recorded as `local:<model>`, so `augur report` lists local models next to Claude and OpenAI.
+  Local requests carry `max_tokens: 1024`; `--provider openai` requests are unchanged.
 - Agent guides for every pipeline stage. Four new guides in the `de-arsenal` plugin (0.3.0):
   `evaluate` (Censor), `stream` (Hasta), `dispatch` (Pilum) and `detect` (Vigil); `ask` gains an
   Augur section, `transform` a Ballista section and `operate` the Aquila catalog commands. Every
