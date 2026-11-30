@@ -31,13 +31,28 @@ gladius query "SELECT failure_mode, count(*) FROM './data/augur/eval/*.parquet' 
 (TTY라면) 실행 시 숨김 프롬프트 순으로 찾는다. 인자로는 받지 않는다 — 셸 히스토리에 남는다.
 파일 위치는 `AUGUR_HOME`으로 바꿀 수 있다. 키는 trace·로그·`repr`에 절대 찍히지 않는다.
 
-OpenAI 호환 API(Gemini, Groq, OpenRouter, 로컬 서버)는 `--provider openai`에 `OPENAI_BASE_URL`을
+원격 OpenAI 호환 API(Gemini, Groq, OpenRouter)는 `--provider openai`에 `OPENAI_BASE_URL`을
 준다. 키는 그대로 `OPENAI_API_KEY`에 넣는다.
 
 ```bash
 export OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 augur eval packages/augur/eval/cases.yaml --provider openai --model gemini-flash-latest
 ```
+
+내 컴퓨터의 모델(rapid-mlx, `mlx_lm.server`, Ollama, LM Studio)은 `--provider local`을 쓴다.
+키가 필요 없고, 질문과 스키마가 컴퓨터 밖으로 나가지 않는다. `--model`에는 서버가 제공하는 모델 id를 준다.
+
+```bash
+export AUGUR_LOCAL_BASE_URL=http://localhost:8000/v1   # 기본값. Ollama는 http://localhost:11434/v1
+augur eval packages/augur/eval/cases.yaml --provider local --model <모델-id>
+augur report   # provider 열이 local:<모델-id>로 남아 Claude·OpenAI 실행과 나란히 비교된다
+```
+
+| 환경변수 | 기본값 | 뜻 |
+|---|---|---|
+| `AUGUR_LOCAL_BASE_URL` | `http://localhost:8000/v1` | 서버 주소 |
+| `AUGUR_LOCAL_API_KEY` | (없음) | 서버가 키를 요구할 때만 |
+| `AUGUR_LOCAL_TIMEOUT` | `600` | 호출당 초. 로컬 모델은 프롬프트 처리가 느리다 |
 
 ## 읽기 전용 가드
 

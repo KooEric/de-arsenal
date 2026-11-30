@@ -10,6 +10,18 @@ sources, then `aquila lineage published --direction up --format mermaid`.
 Explain the published data period and latest attempt separately. JSON lineage
 also lists the input files from the successful publication.
 
+The same catalog answers "where is the table with X" and keeps notes on datasets:
+
+```bash
+aquila search customer                       # datasets and columns matching a word
+aquila show <ref>                            # schema, location, tags, contract
+aquila describe <ref> "Daily orders, one row per order"
+aquila tag <ref> owner=sales pii=true
+```
+
+`<ref>` is a `name` from the JSON `aquila search` prints. Run `aquila scan` again after a
+spec changes; the catalog does not follow it on its own.
+
 For a job using `.arsenal/dataset.duckdb`, run `arsenal status` in its folder.
 Report last success, the event-time range if configured, and any recorded error.
 For a scheduled dataset refresh run `arsenal dataset apply` with the saved rules.
@@ -118,3 +130,11 @@ Local directories only. It backs up originals until the rewrite succeeds.
 - What runs, when, and where the log is.
 - Where the alert goes, and that they should see one test alert arrive.
 - That moving the project to another machine means moving `.arsenal/` with it.
+
+## Done when
+
+- The scheduled command is `arsenal check && arsenal run` and it ran once by hand
+  from the scheduler's environment with exit 0.
+- A failure path is wired: a forced failure reaches the person (Slack, mail or log).
+- `pugio status <spec> --max-age-seconds <limit>` or `arsenal status` exits 0 on
+  fresh data and 1 when the limit is passed.

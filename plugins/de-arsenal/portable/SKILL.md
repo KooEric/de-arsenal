@@ -28,6 +28,10 @@ For a specific task, read the relevant guide:
 - [Check data quality](references/trust.md)
 - [Schedule and monitor](references/operate.md)
 - [Diagnose a failure or unexpected count](references/doctor.md)
+- [Stream a growing feed or a Postgres outbox](references/stream.md)
+- [Send records to an API or Slack](references/dispatch.md)
+- [Grade a project or dataset](references/evaluate.md)
+- [Run security detection rules](references/detect.md)
 
 Use a shell with DE Arsenal 0.6.7 or later and access to the inputs. In a hosted chat,
 use uploaded files available to that session. If execution is unavailable,

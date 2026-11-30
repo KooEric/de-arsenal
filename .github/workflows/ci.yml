@@ -30,6 +30,7 @@ jobs:
       - run: uv run pyright
       - run: uv run python scripts/check_release_metadata.py
       - run: uv run python scripts/gen_schema_docs.py --check
+      - run: uv run python scripts/build_skill.py --check
       - run: uv run pytest
 
   portable-equivalence:

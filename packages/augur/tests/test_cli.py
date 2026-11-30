@@ -107,3 +107,41 @@ def test_eval_and_report(tmp_path: Path, data_dir: Path, monkeypatch: pytest.Mon
     result = runner.invoke(cli.app, ["report", "--out", str(out)])
     assert result.exit_code == 0, result.output
     assert "oracle" in result.output
+
+
+def test_ask_with_local_provider_skips_key_resolution(
+    tmp_path: Path, data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """local은 키가 필요 없다 — resolve_api_key를 부르면 실패해야 한다."""
+    catalog = _index(tmp_path, data_dir)
+    orders = Catalog.load(catalog).get("orders")
+    assert orders is not None
+    fake = FakeProvider({"How many": f"SELECT count(*) FROM '{orders.path}'"})
+    seen: dict[str, object] = {}
+
+    def factory(name: str, model: str | None = None, api_key: str = "") -> Provider:
+        seen.update(name=name, model=model, api_key=api_key)
+        return fake
+
+    def resolve(provider: str, *, prompt: bool = True) -> str:
+        raise AssertionError("local provider must not resolve an API key")
+
+    monkeypatch.setattr(cli, "resolve_api_key", resolve)
+    monkeypatch.setattr(cli, "provider_from_name", factory)
+    result = runner.invoke(
+        cli.app,
+        [
+            "ask",
+            "How many orders are there?",
+            "--catalog",
+            str(catalog),
+            "--traces",
+            str(tmp_path / "t.jsonl"),
+            "--provider",
+            "local",
+            "--model",
+            "qwen",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert seen == {"name": "local", "model": "qwen", "api_key": ""}

@@ -11,9 +11,14 @@ from httpx import Response
 from arsenal_core.errors import AuthExpiredError, FatalError
 from augur.llm import (
     ANTHROPIC_URL,
+    DEFAULT_MAX_TOKENS,
+    LOCAL_BASE_URL,
+    LOCAL_TIMEOUT_SECONDS,
     OPENAI_URL,
     AnthropicProvider,
+    LocalProvider,
     OpenAIProvider,
+    needs_api_key,
     openai_chat_url,
     provider_from_name,
 )
@@ -98,6 +103,15 @@ def test_openai_base_url_env_targets_compatible_api(
     assert route.called
 
 
+@respx.mock
+def test_openai_request_has_no_max_tokens(keys: None) -> None:
+    """OpenAI 추론 모델은 max_tokens를 400으로 거부한다 — 로컬 전용 상한이 새지 않아야 한다."""
+    route = respx.post(OPENAI_URL).mock(return_value=Response(200, json=OPENAI_OK))
+    OpenAIProvider().complete("sys", "user")
+    body = json.loads(t.cast(httpx.Request, route.calls[0].request).content)  # pyright: ignore[reportUnknownMemberType]
+    assert "max_tokens" not in body
+
+
 def test_openai_url_defaults_to_openai(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     assert openai_chat_url() == OPENAI_URL
@@ -114,3 +128,66 @@ def test_provider_from_name() -> None:
     assert provider_from_name("openai").name == "openai"
     with pytest.raises(FatalError, match="unknown provider"):
         provider_from_name("gemini")
+
+
+# --- local: OpenAI 호환 로컬 서버(rapid-mlx, mlx_lm.server, Ollama, LM Studio) ---
+
+
+@pytest.fixture
+def no_local_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("AUGUR_LOCAL_BASE_URL", "AUGUR_LOCAL_API_KEY", "AUGUR_LOCAL_TIMEOUT"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+
+@respx.mock
+def test_local_needs_no_api_key_and_hits_default_url(no_local_env: None) -> None:
+    route = respx.post(f"{LOCAL_BASE_URL}/chat/completions").mock(
+        return_value=Response(200, json=OPENAI_OK)
+    )
+    c = LocalProvider(model="qwen3-coder").complete("sys", "user")
+    assert (c.text, c.input_tokens, c.output_tokens) == ("SELECT 2", 20, 4)
+    req = t.cast(httpx.Request, route.calls[0].request)  # pyright: ignore[reportUnknownMemberType]
+    assert "authorization" not in req.headers
+    body = json.loads(req.content)
+    assert body["model"] == "qwen3-coder" and body["temperature"] == 0
+    # 상한이 없으면 로컬 서버 기본값(수만 토큰)까지 생성이 폭주한다
+    assert body["max_tokens"] == DEFAULT_MAX_TOKENS
+
+
+@respx.mock
+def test_local_base_url_and_key_from_env(
+    no_local_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AUGUR_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1/")
+    monkeypatch.setenv("AUGUR_LOCAL_API_KEY", "local-secret")
+    route = respx.post("http://127.0.0.1:11434/v1/chat/completions").mock(
+        return_value=Response(200, json=OPENAI_OK)
+    )
+    LocalProvider(model="m").complete("s", "u")
+    req = t.cast(httpx.Request, route.calls[0].request)  # pyright: ignore[reportUnknownMemberType]
+    assert req.headers["authorization"] == "Bearer local-secret"
+
+
+def test_local_timeout_env(no_local_env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert LocalProvider(model="m").timeout_seconds() == LOCAL_TIMEOUT_SECONDS
+    monkeypatch.setenv("AUGUR_LOCAL_TIMEOUT", "42")
+    assert LocalProvider(model="m").timeout_seconds() == 42.0
+    monkeypatch.setenv("AUGUR_LOCAL_TIMEOUT", "soon")
+    with pytest.raises(FatalError, match="AUGUR_LOCAL_TIMEOUT"):
+        LocalProvider(model="m").timeout_seconds()
+
+
+def test_local_name_carries_model_so_reports_split_by_model() -> None:
+    assert LocalProvider(model="qwen3-coder").name == "local:qwen3-coder"
+
+
+def test_local_provider_requires_model() -> None:
+    assert provider_from_name("local", "m").name == "local:m"
+    with pytest.raises(FatalError, match="--model"):
+        provider_from_name("local")
+
+
+def test_needs_api_key() -> None:
+    assert needs_api_key("anthropic") and needs_api_key("openai")
+    assert not needs_api_key("local")

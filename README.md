@@ -94,9 +94,11 @@ every spec without running anything.
 /plugin install de-arsenal@de-arsenal
 ```
 
-That installs seven skills in Claude Code (`start`, `ingest`, `transform`, `ask`, `trust`,
-`operate`, `doctor`). The same guides build into one portable skill for ChatGPT, Claude
-and Codex. Setup, and what has and has not been run, are in
+That installs eleven skills in Claude Code, one per pipeline stage: `start`, `ingest`,
+`stream`, `transform`, `dispatch`, `trust`, `detect`, `evaluate`, `ask`, `operate` and
+`doctor`. The same guides build into a portable skill for ChatGPT, Claude and Codex, and
+into an `AGENTS.md` and Cursor rules for Codex, Cursor, Copilot and agents driven by a
+local model. Setup, and what has and has not been run, are in
 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md). For recurring work, keep
 the project on the machine that runs the job.
 
@@ -133,7 +135,7 @@ and they exchange data only as Parquet files.
 | **Hasta** | Streaming: polling microbatches from a cursor API, Postgres outbox CDC | `de-hasta` | beta |
 | **Ballista** | Runs a Gladius transform on Spark/Kubernetes and commits to Iceberg | `de-ballista` | beta |
 | **Aquila** | Catalog in one SQLite file: datasets, schema history, lineage (including `arsenal dataset` publications), contracts, tags | `de-aquila` | preview |
-| **Augur** | Natural-language questions to SQL, with an eval harness | `de-augur` | experimental |
+| **Augur** | Natural-language questions to SQL, with an eval harness; Claude, OpenAI or a local model | `de-augur` | experimental |
 | **Pilum** | Reverse ETL: send changed records to HTTP endpoints and Slack, once per change | `de-pilum` | experimental |
 | **Censor** | Audit: grades a project from its files (specs, validation rules, literal secrets, schedule, agent setup) and, with `--tier standard`, from its run state and data (failed units, freshness, duplicate keys, NULLs). Audits a bare file, DuckDB or Postgres dataset too. Read-only; names what to fix. Also runs as `arsenal eval` | `de-censor` | experimental |
 | **Vigil** | Detection: runs rule files (YAML with one SELECT and fixture cases) over a normalized security-log table, records each alert once, and reports ATT&CK techniques that have no rule. Rules without tests fail `vigil test`. Ships with a CloudTrail recipe | `de-vigil` | experimental |

@@ -124,3 +124,25 @@ not remove rows that were deleted at the source.
 arsenal query "SELECT customer, sum(amount) FROM './data/clean/*.parquet' GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
 arsenal query "..." --format csv > result.csv     # table | csv | jsonl
 ```
+
+## Beyond one machine
+
+Ballista (beta, `de-ballista`) submits a Gladius transform to Spark on
+Kubernetes. It needs a cluster, an object store and an Iceberg catalog that the
+person already runs; it installs none of them. Go only as far as the static plan:
+
+```bash
+ballista plan transform.yaml --profile ballista-k8s.yaml --input-version <snapshot>
+```
+
+`<snapshot>` is an immutable version of the input (an Iceberg snapshot id).
+`ballista run` refuses to submit without a verified cluster and an atomic
+output; leave the submission, and adding `distributed:` to `arsenal.yaml`, to
+the person who owns the cluster. Profile fields: [ballista-profile-schema.md](https://github.com/KooEric/de-arsenal/blob/main/docs/reference/ballista-profile-schema.md).
+
+## Done when
+
+- `arsenal check` exits 0 and `arsenal run` exits 0.
+- Row counts before and after the transform were reported, and every dropped or
+  merged row is explained by a rule the person agreed to.
+- The output key is unique: `count(*)` equals `count(DISTINCT <key>)` in `arsenal query`.

@@ -1,3 +1,28 @@
+# v0.8.1 패치 릴리스 절차
+
+Augur에 `--provider local`(키 없는 OpenAI 호환 로컬 서버)이 들어가고, 에이전트 가이드가 모든 단계와 모든
+에이전트 표면(Agent Skill ZIP, `AGENTS.md`, Cursor 규칙)으로 나간다. 내역은 [CHANGELOG](../CHANGELOG.md),
+설계는 [plans/2026-12-01-agent-guide-layer-design.md](plans/2026-12-01-agent-guide-layer-design.md).
+
+**patch인 이유**: 기존 명령·옵션·스펙 필드·저장 형식·상태 파일이 바뀌지 않고 상태 마이그레이션도 없다.
+`--provider`에 값 하나가 늘었고 `--provider openai`의 요청 본문은 그대로다. 교차 핀 `>=0.8,<0.9` 유지,
+신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.1",
+   산출물 30개. 추가로 `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
+3. 태그 `v0.8.1` 게시: `gh release create v0.8.1 --target <머지 커밋 SHA> --title v0.8.1 --generate-notes`
+4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.1/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 0.8.1로)
+   - [ ] 로컬 서버(rapid-mlx 등)를 띄우고 `augur index` → `augur ask "<질문>" --provider local --model <모델-id>`가
+         키 없이 답하고, `augur report`의 provider 열에 `local:<모델-id>`가 남는다.
+   - [ ] `python3 scripts/build_skill.py`가 `dist/de-arsenal.zip`과 `dist/agents/`(AGENTS.md,
+         `.agents/skills/de-arsenal/`, `.cursor/rules/`)를 만든다. Cursor에서 `dist/agents/`를 복사한 프로젝트를
+         열어 `de-arsenal.mdc`가 항상 적용되는지 본다(아직 Cursor에서 확인한 적 없음).
+   - [ ] CHANGELOG `## [0.8.1]`의 날짜 (PR에서 2026-12-01로 기입. 태그가 다른 날이면 고친다).
+
+---
+
 # v0.8.0 릴리스 절차
 
 15번째 패키지 **Vigil**(`de-vigil`, experimental)이 처음 배포된다. 정규화된 보안 로그에 탐지 룰을 실행하고

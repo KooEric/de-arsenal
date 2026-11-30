@@ -165,3 +165,10 @@ gladius query "DESCRIBE SELECT * FROM './data/raw/*.parquet'"
 
 Report the row count next to the source's row count, and the column types.
 If they differ, go to `doctor` before anything is built on top.
+
+## Done when
+
+- `arsenal check` exits 0 and `arsenal run` (or `pugio run <spec>`) exits 0.
+- `pugio status <spec> --cost` shows no failed units, and the landed row count
+  matches the source (file lines, API total, or a `count(*)` on the table).
+- `pugio dlq list <spec>` is empty, or every set-aside unit was shown to the person.
