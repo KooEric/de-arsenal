@@ -12,6 +12,52 @@ minor.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-30
+
+A 15th package, Vigil (`de-vigil`, experimental), runs detection rules over a normalized
+security-log table and reports which ATT&CK techniques have no rule. All 15 packages move to
+`0.8.0` and internal pins move to `>=0.8,<0.9`, so upgrade them together. No existing command,
+option, spec field or state file changes, and there are no state migrations. Upgrade steps:
+[docs/upgrade-0.8.md](docs/upgrade-0.8.md).
+
+### Added
+
+- Vigil (`de-vigil`, new package). A detection rule is one YAML file: metadata (severity,
+  ATT&CK technique ids, log source), one `SELECT` over the table `events`, and fixture cases.
+  Rule SQL runs on an in-memory copy of `events` with external access switched off, so a rule
+  cannot read files or the network. A rule that is not a single `SELECT`, names a column
+  `events` lacks, or does not return `event_id` is rejected when it is loaded.
+- `vigil test` runs every rule against its own cases. A case is one event or a list of events
+  evaluated together, so correlation rules can be tested. A rule without at least one `match`
+  and one `no_match` case fails.
+- `vigil run --events <glob|dir> --out <dir>` runs the rules over a Parquet lake and appends
+  alerts as Parquet. An alert is identified by a hash of the rule id and the event id, so
+  running again over the same lake adds nothing. `--fail-on <severity>` exits 1 when a new
+  alert at or above that severity is recorded.
+- `vigil coverage` lists the ATT&CK techniques that have no rule, against a packaged list of
+  20 IaaS techniques (ATT&CK v20), and with `--events` the NULL ratio of each `events` column
+  the rules read and the last event time per log source. `schemas/vigil-coverage.json` is the
+  JSON Schema of its stdout; `schemas/vigil-rule.json` is the schema of a rule file.
+- `vigil unpack <dir> --out <file.jsonl>` turns CloudTrail log files (`{"Records": [...]}`,
+  plain or gzip) into JSONL that Pugio's file source reads, one `{"raw": "..."}` line per
+  event. Files under `CloudTrail-Digest` are skipped.
+- Recipe `cloudtrail-detect` (`arsenal init cloudtrail-detect`): collect and transform specs
+  that build `events` from CloudTrail events, a synthetic 40-line sample, and five rules
+  (root console login, console login without MFA, CloudTrail logging stopped or changed, an
+  access key followed within an hour by an administrator policy, and a change to S3 exposure
+  settings). `de-arsenal` does not depend on `de-vigil`; the recipe ships files only.
+- Vigil exit codes: 0 ok; 1 a rule test failed, a rule errored during `run`, or `--fail-on`
+  matched; 2 a usage or input error.
+
+### Known limits
+
+- Vigil is batch only and loads `events` into memory. Two `vigil run` processes writing to the
+  same `--out` at once can record an alert twice. Rule SQL has no memory limit or timeout.
+- The only log source is CloudTrail management events. The reference technique list is
+  hand-picked, not the full ATT&CK matrix.
+- Vigil is experimental: the rule file format, the alert columns and the coverage report can
+  change in 0.x.
+
 ## [0.7.3] - 2026-11-27
 
 Blank cells in CSV string columns now load as NULL. All 14 packages move to `0.7.3`; internal
