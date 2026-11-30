@@ -90,8 +90,10 @@ YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무
 /plugin install de-arsenal@de-arsenal
 ```
 
-이 두 줄은 Claude Code에 스킬 7개(`start`, `ingest`, `transform`, `ask`, `trust`, `operate`,
-`doctor`)를 설치한다. 같은 문서로 ChatGPT·Claude·Codex용 휴대용 스킬 하나도 만들 수 있다. 설치
+이 두 줄은 Claude Code에 파이프라인 단계별 스킬 11개(`start`, `ingest`, `stream`, `transform`,
+`dispatch`, `trust`, `detect`, `evaluate`, `ask`, `operate`, `doctor`)를 설치한다. 같은 문서로
+ChatGPT·Claude·Codex용 휴대용 스킬과, Codex·Cursor·Copilot·로컬 모델 에이전트가 읽는 `AGENTS.md`와
+Cursor 규칙도 만든다. 설치
 방법과 실행해 본 범위는 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md)에 있다.
 반복 작업은 그 작업을 돌리는 머신에 프로젝트를 둔다.
 
@@ -127,7 +129,7 @@ sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는
 | **Hasta** | 스트리밍: cursor API 폴링 마이크로배치, Postgres outbox CDC | `de-hasta` | beta |
 | **Ballista** | Gladius 변환을 Spark/Kubernetes에서 실행하고 Iceberg에 커밋 | `de-ballista` | beta |
 | **Aquila** | SQLite 파일 하나로 된 카탈로그: 데이터셋, 스키마 이력, lineage(`arsenal dataset` 게시 포함), 계약, 태그 | `de-aquila` | preview |
-| **Augur** | 자연어 질문을 SQL로. eval 하네스 포함 | `de-augur` | experimental |
+| **Augur** | 자연어 질문을 SQL로. eval 하네스 포함. Claude·OpenAI·로컬 모델 | `de-augur` | experimental |
 | **Pilum** | Reverse ETL: 바뀐 레코드를 HTTP 끝점과 Slack으로, 변경당 한 번 보낸다 | `de-pilum` | experimental |
 | **Censor** | 감사: 프로젝트를 파일만 읽고 채점한다(스펙, 검증 규칙, 평문 비밀값, 스케줄, 에이전트 설정). `--tier standard`는 실행 상태와 데이터도 읽는다(실패 unit, 신선도, 중복 키, NULL). 파일·DuckDB·Postgres 데이터셋만 따로 평가할 수도 있다. 읽기만 하고, 고칠 곳을 근거와 함께 알려 준다. `arsenal eval`로도 실행 | `de-censor` | experimental |
 | **Vigil** | 탐지: 정규화된 보안 로그 테이블에 룰 파일(SELECT 한 개와 픽스처 케이스가 든 YAML)을 실행한다. alert는 한 번만 기록하고, 룰이 없는 ATT&CK 기법을 알려 준다. 테스트 없는 룰은 `vigil test`에서 실패. CloudTrail 레시피 포함 | `de-vigil` | experimental |

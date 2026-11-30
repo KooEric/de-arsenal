@@ -70,5 +70,14 @@ the staleness check, and `arsenal check` on valid and broken specs. REST and dat
 Actions and the container were written from the schema reference and
 `examples/deploy` and were not run here.
 
+The guides added in 0.8.1 were run against the 0.8.0 source tree on macOS:
+`evaluate` (Censor quick and standard tiers, report and compare on the `csv-cleanup`
+recipe), `detect` (Vigil test, run twice and coverage on the `cloudtrail-detect`
+recipe), `dispatch` and `stream` (Pilum and Hasta against the fake APIs in
+`examples/pilum` and `examples/hasta`), and the Aquila catalog commands in `operate`.
+`augur ask` and `augur eval` need a model server and were not run; the Ballista
+section needs a cluster and was written from its README. The generated `AGENTS.md`
+and Cursor rules have not yet been tried in Cursor or Codex.
+
 Whether an agent picks the right skill for a given sentence has not been
 measured.
