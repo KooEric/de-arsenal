@@ -348,11 +348,14 @@ up in 2025" written as an empty range (`> 2025-12-31 AND < 2026-01-01`), and `st
 'completed'` for the COMPLETED trap. The two execution errors referred to tables by name
 (`FROM orders`) instead of by path, and the one repair did not fix them.
 
-Qwen3.8-27B (`mlx-community/Qwen3.8-27B-4bit`, rapid-mlx's suggested model for a 36 GB
-Mac) ran the same cases with `--provider local` on de-augur 0.8.1, no API key, in about 4
-minutes 10 seconds, in a separate run; its three misses were not broken down case by
-case. The two local rows are different models in separate runs, one run each, so read
-them as a range, not a ranking.
+Qwen3.8-27B is rapid-mlx's suggested model for a 36 GB Mac. On the same M3 Pro, with
+`rapid-mlx/Qwen3.8-27B-4bit-MTP-MLX`, it took 143 seconds of model time, 9,471 input and
+1,026 output tokens and one repair, and scored 31 / 34; a separate run of
+`mlx-community/Qwen3.8-27B-4bit` gave the same 31 with the same failure modes. Its three
+misses are the same kinds Sonnet made: extra `product_id` and `price`
+columns for "which products are software", a `status = 'paid'` filter on "revenue by
+category" (Sonnet added the same one), and `status = 'completed'` for the COMPLETED trap.
+Both local rows ran on the same machine, but each model ran once.
 
 **8. A production Cloudflare D1 table through `arsenal dataset`** (0.6.7 from PyPI). A
 catalog table of 3,365 rows and 20 columns, exported as a snapshot by key. Two real

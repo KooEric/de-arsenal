@@ -333,9 +333,12 @@ Sonnet의 실패 4건은 SQL이 틀렸다기보다 골든 SQL과 해석이 달�
 COMPLETED 함정에 `status = 'completed'`를 쓴 것이 1건이다. 실행 오류 2건은 테이블을 경로가 아니라
 이름(`FROM orders`)으로 불렀고, 한 번의 repair로도 고치지 못했다.
 
-Qwen3.8-27B(`mlx-community/Qwen3.8-27B-4bit`, rapid-mlx가 36GB Mac에 권하는 모델)는 별도 실행에서 같은
-케이스를 de-augur 0.8.1의 `--provider local`로 API 키 없이 약 4분 10초에 돌렸다. 실패 3건은 케이스별로
-나눠 보지 않았다. 두 로컬 행은 서로 다른 모델을 따로 1회씩 돌린 것이므로 순위가 아니라 범위로 읽는다.
+Qwen3.8-27B는 rapid-mlx가 36GB Mac에 권하는 모델이다. 같은 M3 Pro에서
+`rapid-mlx/Qwen3.8-27B-4bit-MTP-MLX`로 모델 시간 143초, 입력 9,471 · 출력 1,026 토큰, repair 1회에
+31 / 34였고, `mlx-community/Qwen3.8-27B-4bit`로 따로 돌린 실행도 같은 실패 유형으로 31건이었다. 실패
+3건은 Sonnet이 틀린 것과 같은 종류다. "software 상품은?"에 `product_id`·`price` 컬럼을 더 돌려준 것,
+"카테고리별 매출"에 `status = 'paid'` 필터를 붙인 것(Sonnet도 같았다), COMPLETED 함정에
+`status = 'completed'`를 쓴 것이다. 두 로컬 행은 같은 기계에서 돌렸지만 모델마다 1회씩이다.
 
 **8. 운영 Cloudflare D1 테이블을 `arsenal dataset`으로** (PyPI의 0.6.7). 3,365행 × 20열의
 카탈로그 테이블을 키 기준 스냅샷으로 내보냈다. 테이블의 실제 두 상태를 차례로 게시했고, DB에는
