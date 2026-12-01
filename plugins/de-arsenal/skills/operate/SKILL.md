@@ -39,7 +39,7 @@ stopped, so a schedule that fires again after a crash is the retry.
 ## Before scheduling
 
 1. `arsenal check` passes and `arsenal run` succeeds by hand, twice, the second
-   doing no new work. Schedule `arsenal check && arsenal run` so a bad hand
+   collecting nothing new and leaving every output count unchanged. Schedule `arsenal check && arsenal run` so a bad hand
    edit fails before any data moves.
 2. Secrets are environment variables named in the YAML (`dsn_env: PG_DSN`,
    `token_env: API_TOKEN`, `${VAR}` in a URL). None are written in a file that

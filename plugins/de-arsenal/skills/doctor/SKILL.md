@@ -93,4 +93,4 @@ and give the smallest spec and input that reproduce it.
 - The cause was named from collected facts (`arsenal check`, the error text,
   `pugio status`, `pugio dlq list`), not guessed.
 - After the fix, `arsenal run` exits 0 and the counts match what the person expected.
-- A second `arsenal run` does no new work.
+- A second `arsenal run` collects nothing new and leaves the counts unchanged.
