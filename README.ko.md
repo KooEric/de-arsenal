@@ -311,13 +311,14 @@ rows=24000 distinct=24000 min=1 max=24000 gaps=0 dups=0
 | 스트리밍 100만 이벤트 | 2.99 s | 3.26 s |
 | 완료된 스트림 재실행 | 0.9 ms | 0.8 ms |
 
-**7. 자연어 → SQL (Augur).** 같은 평가 34건을 세 모델로 돌렸다. 점수가 높은 것은 모델이
+**7. 자연어 → SQL (Augur).** 같은 평가 34건을 네 모델로 돌렸다. 점수가 높은 것은 모델이
 완벽하다는 뜻이 아니라 평가 세트(작은 테이블 3개)가 너무 쉽다는 뜻으로 읽는다.
 
 | 모델 | 정답 | 실패 |
 |---|---:|---|
 | `gemini-3.1-flash-lite` | 34 / 34 | 없음 |
 | `claude-sonnet-5-5` | 30 / 34 | WRONG_SHAPE 2, WRONG_RESULT 1, UNANSWERABLE 1 |
+| `Qwen3.8-27B-4bit`, 로컬 | 31 / 34 | WRONG_RESULT 2, WRONG_SHAPE 1 |
 | `Qwen3-Coder-30B-A3B-Instruct-4bit`, 로컬 | 26 / 34 | WRONG_RESULT 6, EXEC_ERROR 2 |
 
 Sonnet의 실패 4건은 SQL이 틀렸다기보다 골든 SQL과 해석이 달랐다. 컬럼을 더 돌려준 것이 2건,
@@ -331,6 +332,10 @@ Sonnet의 실패 4건은 SQL이 틀렸다기보다 골든 SQL과 해석이 달�
 "전체 주문 수"에 `GROUP BY status … LIMIT 1`을 붙인 것이 1건, "2025년 가입"을 빈 범위(`> 2025-12-31 AND < 2026-01-01`)로 쓴 것이 1건,
 COMPLETED 함정에 `status = 'completed'`를 쓴 것이 1건이다. 실행 오류 2건은 테이블을 경로가 아니라
 이름(`FROM orders`)으로 불렀고, 한 번의 repair로도 고치지 못했다.
+
+Qwen3.8-27B(`mlx-community/Qwen3.8-27B-4bit`, rapid-mlx가 36GB Mac에 권하는 모델)는 별도 실행에서 같은
+케이스를 de-augur 0.8.1의 `--provider local`로 API 키 없이 약 4분 10초에 돌렸다. 실패 3건은 케이스별로
+나눠 보지 않았다. 두 로컬 행은 서로 다른 모델을 따로 1회씩 돌린 것이므로 순위가 아니라 범위로 읽는다.
 
 **8. 운영 Cloudflare D1 테이블을 `arsenal dataset`으로** (PyPI의 0.6.7). 3,365행 × 20열의
 카탈로그 테이블을 키 기준 스냅샷으로 내보냈다. 테이블의 실제 두 상태를 차례로 게시했고, DB에는
