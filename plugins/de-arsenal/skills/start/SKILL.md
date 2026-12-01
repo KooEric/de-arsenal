@@ -182,12 +182,15 @@ arsenal check
 arsenal run
 arsenal query "SELECT count(*) FROM './data/clean/*.parquet'"
 arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
-arsenal run          # again: must do no new work (fetched=0 or skipped=N)
+arsenal run          # again: same counts; collection reports fetched=0 or skipped=N
 ```
 
 Compare the output count with the source count and account for the
 difference. "It ran without errors" is not evidence; matching numbers are.
-The clean second run is what makes it safe to repeat or schedule.
+The clean second run is what makes it safe to repeat or schedule. On a second
+run, collection skips what it already has. A transform without `incremental:`
+recomputes its whole output every run and prints no "skipped"; for it, the
+check is that the output counts are the same as after the first run.
 
 ## Using it at work
 
@@ -226,4 +229,5 @@ The clean second run is what makes it safe to repeat or schedule.
 - `arsenal check` exits 0 and `arsenal run` exits 0.
 - `arsenal query` row counts for the raw and clean output were reported, with what
   was removed and why.
-- A second `arsenal run` does no new work and the counts are unchanged.
+- A second `arsenal run` collects nothing new (fetched=0 or skipped) and every
+  output count is unchanged.

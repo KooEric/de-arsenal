@@ -15,6 +15,12 @@ in the first hundred rows, and guessing costs a rerun.
 
 ## Files
 
+The collect step reads CSV and other delimited text, JSONL and Excel. Parquet is
+already the format everything downstream reads, so it needs no collect step:
+point a transform's `input:` at the Parquet folder (transform guide) and leave
+`pipelines:` out of `arsenal.yaml`. To review and publish a folder of Parquet
+files that keeps changing, use `arsenal dataset` (start guide).
+
 ### 1. Profile
 
 For delimited text, resolve `PROFILE_FILE` to the bundled script's absolute
