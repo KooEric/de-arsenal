@@ -1,0 +1,9 @@
+name: partners
+source:
+  type: file
+  path: ./input/*.csv
+  format: csv
+  encoding: cp949
+sink:
+  type: parquet
+  path: ./data/raw

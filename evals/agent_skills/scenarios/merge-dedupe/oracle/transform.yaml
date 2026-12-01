@@ -1,0 +1,6 @@
+name: clean-orders
+input: ./data/raw
+steps:
+  - dedup: [order_id]
+  - select: [order_id, customer, order_date, amount]
+output: ./data/clean

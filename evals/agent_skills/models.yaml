@@ -1,0 +1,38 @@
+# Models the harness can drive. Pick with --models sonnet,haiku,...
+#
+# claude-cli   uses your Claude Code login (`claude -p`); cost comes from Claude Code itself.
+# openai-chat  any OpenAI Chat Completions endpoint with tool calling. Cost is computed from
+#              price_*_per_mtok (USD per million tokens); leave them out and cost shows "-".
+#              The agent's shell never sees *_API_KEY variables.
+
+models:
+  sonnet:
+    driver: claude-cli
+    model: claude-sonnet-5-5
+  haiku:
+    driver: claude-cli
+    model: claude-haiku-5-5
+  opus:
+    driver: claude-cli
+    model: claude-opus-5-5
+
+  # OpenAI or any hosted OpenAI-compatible API (OPENAI_BASE_URL overrides the URL).
+  openai:
+    driver: openai-chat
+    model: gpt-5            # set to the model you want to measure
+    base_url: https://api.openai.com/v1
+    base_url_env: OPENAI_BASE_URL
+    api_key_env: OPENAI_API_KEY
+
+  # Local servers: no key, no cost. Start the server first, with a tool-calling model.
+  ollama:
+    driver: openai-chat
+    model: qwen3-coder:30b  # `ollama pull <model>` first
+    base_url: http://localhost:11434/v1
+    timeout_s: 1800
+  mlx:
+    driver: openai-chat
+    model: local            # mlx_lm.server / rapid-mlx serve whatever model they loaded
+    base_url: http://localhost:8000/v1
+    base_url_env: AUGUR_LOCAL_BASE_URL
+    timeout_s: 1800

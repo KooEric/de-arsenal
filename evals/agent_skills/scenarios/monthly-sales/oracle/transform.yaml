@@ -1,0 +1,11 @@
+name: monthly-sales
+input: ./data/raw
+steps:
+  - filter: "status <> 'cancelled'"
+  - sql: >
+      SELECT customer,
+             date_trunc('month', CAST(try_strptime(CAST(order_dt AS VARCHAR), '%Y.%m.%d') AS DATE)) AS month,
+             sum(TRY_CAST(replace(CAST(amount AS VARCHAR), ',', '') AS BIGINT)) AS revenue
+      FROM {input}
+      GROUP BY ALL
+output: ./data/marts/monthly_sales
