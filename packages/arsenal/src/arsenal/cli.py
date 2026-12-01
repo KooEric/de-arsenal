@@ -19,10 +19,11 @@ import duckdb
 import pyarrow.csv as pa_csv
 import typer
 
-from arsenal import dataset, stages, transforms
+from arsenal import __version__, dataset, stages, transforms
 from arsenal.project import ArsenalProject, DbtProjectRef, DistributedRef, StreamRef, load_project
 from arsenal_core.errors import ArsenalError, FatalError
 from arsenal_core.spec import load_pipeline
+from arsenal_core.version import installed_versions, version_callback
 from gladius import engine as gladius_engine
 from gladius.cli import app as gladius_app
 from gladius.compile import compile_sql
@@ -31,6 +32,42 @@ from pugio.cli import app as pugio_app
 from pugio.runner import run_pipeline as _pugio_run_pipeline
 
 app = typer.Typer(help="Arsenal — 원클릭 데이터 스택. init → run → query.")
+
+# `arsenal --version` also lists whichever sibling distributions are installed.
+_SIBLING_DISTRIBUTIONS = (
+    "arsenal-core",
+    "pugio",
+    "de-gladius",
+    "de-scorpio",
+    "de-scutum",
+    "spatha",
+    "de-augur",
+    "de-aquila",
+    "de-ballista",
+    "de-censor",
+    "de-hasta",
+    "de-onager",
+    "de-pilum",
+    "de-vigil",
+)
+
+
+def _sibling_versions() -> list[str]:
+    return [f"  {line}" for line in installed_versions(_SIBLING_DISTRIBUTIONS)]
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-arsenal", __version__, extra=_sibling_versions),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
 
 _RECIPES_DIRNAME = "recipes"
 

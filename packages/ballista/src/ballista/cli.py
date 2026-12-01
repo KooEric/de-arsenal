@@ -22,6 +22,8 @@ from arsenal_core.execution import (
     spec_revision,
 )
 from arsenal_core.state import RunRecord, StateStore
+from arsenal_core.version import version_callback
+from ballista import __version__
 from ballista.artifacts import ArtifactRepository
 from ballista.config import BallistaProfile, load_profile
 from ballista.executors.spark_kubernetes import (
@@ -45,6 +47,19 @@ app = typer.Typer(
     no_args_is_help=True,
     help="Ballista — capability-gated remote execution of portable Gladius plans.",
 )
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-ballista", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
 
 
 def _state_path(state_dir: Path) -> Path:

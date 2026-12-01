@@ -9,11 +9,27 @@ from typing import Any
 import typer
 
 from arsenal_core.errors import ArsenalError
+from arsenal_core.version import version_callback
+from pilum import __version__
 from pilum.ledger import Ledger, RunLock, ledger_path
 from pilum.loader import load_dispatch
 from pilum.runner import dispatch_status, plan_dispatch, run_dispatch
 
 app = typer.Typer(help="Pilum (experimental) — send changed records to HTTP endpoints and Slack.")
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-pilum", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
 
 _SAMPLE = 3
 

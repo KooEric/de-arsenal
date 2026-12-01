@@ -12,6 +12,8 @@ from scorpio import assess_freshness
 from arsenal_core.errors import ArsenalError, FatalError
 from arsenal_core.spec import load_pipeline
 from arsenal_core.state import StateStore
+from arsenal_core.version import version_callback
+from pugio import __version__
 from pugio.ddl import trino_hive_external_table
 from pugio.dlq import dlq_dir, read_reason, remove_dlq, split_rejected_rows
 from pugio.runner import run_pipeline
@@ -19,6 +21,21 @@ from pugio.transfer.runner import run_transfer, transfer_status
 from pugio.transfer.spec import load_transfer, with_range
 
 app = typer.Typer(help="Pugio — 수집·전송. 재실행은 곧 재개다.")
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("pugio", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
+
 dlq_app = typer.Typer(help="dead-letter queue — 격리된 unit 조회·재시도")
 app.add_typer(dlq_app, name="dlq")
 transfer_app = typer.Typer(

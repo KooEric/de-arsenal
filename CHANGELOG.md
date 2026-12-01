@@ -28,6 +28,12 @@ minor.
   and exits 1 when one is stale. There is no default limit; without the flag, pipeline entries
   are unchanged. A pipeline or transform that never ran reports `unknown` and does not alert,
   as in `pugio status`.
+- `--version` on every CLI: `arsenal`, `pugio`, `gladius`, `augur`, `aquila`, `ballista`,
+  `censor`, `hasta`, `onager`, `pilum` and `vigil`. Each prints `<distribution> <version>`
+  (e.g. `de-arsenal 0.8.1`, `pugio 0.8.1`, `de-censor 0.8.1`) and exits 0; `arsenal --version`
+  also lists the sibling DE Arsenal distributions it finds installed, one per indented line.
+  The shared helper is `arsenal_core.version`. Agents following the guides can now check the
+  minimum version with the command itself instead of `uv tool list` or `pip show`.
 
 ## [0.8.1] - 2026-12-01
 
