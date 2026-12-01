@@ -322,7 +322,7 @@ bound for the engine, not an expected production rate).
 | Stream 1M events | 2.99 s | 3.26 s |
 | Re-run a finished stream | 0.9 ms | 0.8 ms |
 
-**7. Natural language to SQL (Augur).** The same 34 evaluation cases on three models.
+**7. Natural language to SQL (Augur).** The same 34 evaluation cases on four models.
 Read a high score as "the evaluation set is too easy" (3 small tables), not as "the
 model is perfect".
 
@@ -330,6 +330,7 @@ model is perfect".
 |---|---:|---|
 | `gemini-3.1-flash-lite` | 34 / 34 | none |
 | `claude-sonnet-5-5` | 30 / 34 | WRONG_SHAPE 2, WRONG_RESULT 1, UNANSWERABLE 1 |
+| `Qwen3.8-27B-4bit`, local | 31 / 34 | WRONG_RESULT 2, WRONG_SHAPE 1 |
 | `Qwen3-Coder-30B-A3B-Instruct-4bit`, local | 26 / 34 | WRONG_RESULT 6, EXEC_ERROR 2 |
 
 Sonnet's four misses are disagreements with the golden SQL more than wrong SQL: it
@@ -346,6 +347,15 @@ did not ask for one, a `GROUP BY status … LIMIT 1` on "how many orders in tota
 up in 2025" written as an empty range (`> 2025-12-31 AND < 2026-01-01`), and `status =
 'completed'` for the COMPLETED trap. The two execution errors referred to tables by name
 (`FROM orders`) instead of by path, and the one repair did not fix them.
+
+Qwen3.8-27B is rapid-mlx's suggested model for a 36 GB Mac. On the same M3 Pro, with
+`rapid-mlx/Qwen3.8-27B-4bit-MTP-MLX`, it took 143 seconds of model time, 9,471 input and
+1,026 output tokens and one repair, and scored 31 / 34; a separate run of
+`mlx-community/Qwen3.8-27B-4bit` gave the same 31 with the same failure modes. Its three
+misses are the same kinds Sonnet made: extra `product_id` and `price`
+columns for "which products are software", a `status = 'paid'` filter on "revenue by
+category" (Sonnet added the same one), and `status = 'completed'` for the COMPLETED trap.
+Both local rows ran on the same machine, but each model ran once.
 
 **8. A production Cloudflare D1 table through `arsenal dataset`** (0.6.7 from PyPI). A
 catalog table of 3,365 rows and 20 columns, exported as a snapshot by key. Two real
