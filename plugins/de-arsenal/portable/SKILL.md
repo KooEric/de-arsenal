@@ -33,11 +33,11 @@ For a specific task, read the relevant guide:
 - [Grade a project or dataset](references/evaluate.md)
 - [Run security detection rules](references/detect.md)
 
-Use a shell with DE Arsenal 0.8.1 or later and access to the inputs. Check the
+Use a shell with DE Arsenal 0.8.2 or later and access to the inputs. Check the
 installed version with `arsenal --version` (first line: `de-arsenal <version>`;
 a build without that option exits 2, so fall back to
 `uv tool list | grep de-arsenal`), and install or
-upgrade with `uv tool install de-arsenal==0.8.1`. In a hosted chat,
+upgrade with `uv tool install de-arsenal==0.8.2`. In a hosted chat,
 use uploaded files available to that session. If execution is unavailable,
 deliver the project files and the exact local verification command, and identify
 which checks still need to run. For recurring jobs use the user's persistent

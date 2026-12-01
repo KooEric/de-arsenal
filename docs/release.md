@@ -1,3 +1,28 @@
+# v0.8.2 패치 릴리스 절차
+
+`arsenal status`가 transform의 신선도를 보고하고(#70), 모든 CLI에 `--version`이 생기고(#71), 로컬 모델
+에이전트가 가이드를 따라 하다 걸린 두 곳(Parquet 입력, 두 번째 실행 기준)을 가이드에서 고쳤다(#69). 내역은
+[CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 기존 명령·옵션·스펙 필드·저장 형식·상태 파일의 뜻이 바뀌지 않는다. `arsenal status`의
+`transforms` 키, `--max-age-seconds`, 각 CLI의 `--version`은 추가다. `arsenal run`이
+`.arsenal/transform_runs.json`을 새로 쓰지만 기존 상태 파일은 그대로이고 상태 마이그레이션은 없다. 교차 핀
+`>=0.8,<0.9` 유지, 신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.2",
+   산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
+3. 태그 `v0.8.2` 게시: `gh release create v0.8.2 --target <머지 커밋 SHA> --title v0.8.2 --generate-notes`
+4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.2/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 0.8.2로)
+   - [ ] `arsenal --version`의 첫 줄이 `de-arsenal 0.8.2`이고 종료 코드 0이다. `pugio --version`,
+         `censor --version`도 같은 형식이다.
+   - [ ] `transforms:`만 있는 프로젝트에서 `arsenal run` 뒤 `arsenal status`가 `transforms`에 출력·행 수·마지막
+         성공을 보이고, `--max-age-seconds 1`을 주면 종료 코드 1이다.
+   - [ ] CHANGELOG `## [0.8.2]`의 날짜 (PR에서 2026-12-01로 기입. 태그가 다른 날이면 고친다).
+
+---
+
 # v0.8.1 패치 릴리스 절차
 
 Augur에 `--provider local`(키 없는 OpenAI 호환 로컬 서버)이 들어가고, 에이전트 가이드가 모든 단계와 모든

@@ -100,8 +100,8 @@ arsenal status --max-age-seconds 90000               # pipelines, streams, trans
 non-zero exit to the same alert as a failed run.
 
 A project whose input is already Parquet has no pipelines, only transforms.
-Use `arsenal status --max-age-seconds <limit>` for it (unreleased; on 0.8.1 and
-earlier `arsenal status` lists no transforms). Each transform shows its output,
+Use `arsenal status --max-age-seconds <limit>` for it (0.8.2 or later; on 0.8.1
+and earlier `arsenal status` lists no transforms). Each transform shows its output,
 row count, last success and last failure. Run transforms with `arsenal run`, not
 `gladius run`: only `arsenal run` records failures. A transform run with
 `gladius run` is dated by its output files instead. Without `--max-age-seconds`
