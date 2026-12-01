@@ -12,6 +12,23 @@ minor.
 
 ## [Unreleased]
 
+### Added
+
+- `arsenal status` lists the transforms in `arsenal.yaml` under `transforms`, so a project
+  that reads Parquet directly with Gladius, with no Pugio pipeline, is no longer invisible to
+  monitoring. Each Gladius transform reports its output, Parquet file and row counts, last
+  success and last failure; a dbt project is listed by name with its run record. A failed
+  transform raises the top-level `alert` and exits 1 until its next success.
+- `arsenal run` records each transform's outcome in `.arsenal/transform_runs.json`, because
+  Gladius keeps no run history for a full transform and a failed run leaves nothing behind. A
+  transform run with `gladius run` has no record; its output files' modification time stands
+  in for the last success.
+- `arsenal status --max-age-seconds <limit>` checks freshness for pipelines and transforms with
+  the same Scorpio check as `pugio status --max-age-seconds`, adds a `freshness` block to each,
+  and exits 1 when one is stale. There is no default limit; without the flag, pipeline entries
+  are unchanged. A pipeline or transform that never ran reports `unknown` and does not alert,
+  as in `pugio status`.
+
 ## [0.8.1] - 2026-12-01
 
 Augur can ask a model running on your own computer, and the agent guides now cover every
