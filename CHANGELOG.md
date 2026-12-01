@@ -12,6 +12,13 @@ minor.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-01
+
+`arsenal status` now watches transforms, every CLI answers `--version`, and the agent guides
+fix two things an agent following them ran into. All 15 packages move to `0.8.2`; internal
+pins stay `>=0.8,<0.9`. Nothing existing changes meaning; the new `transforms` key and
+`--max-age-seconds` option are additions, and there is no state migration.
+
 ### Added
 
 - `arsenal status` lists the transforms in `arsenal.yaml` under `transforms`, so a project
@@ -30,10 +37,20 @@ minor.
   as in `pugio status`.
 - `--version` on every CLI: `arsenal`, `pugio`, `gladius`, `augur`, `aquila`, `ballista`,
   `censor`, `hasta`, `onager`, `pilum` and `vigil`. Each prints `<distribution> <version>`
-  (e.g. `de-arsenal 0.8.1`, `pugio 0.8.1`, `de-censor 0.8.1`) and exits 0; `arsenal --version`
+  (e.g. `de-arsenal 0.8.2`, `pugio 0.8.2`, `de-censor 0.8.2`) and exits 0; `arsenal --version`
   also lists the sibling DE Arsenal distributions it finds installed, one per indented line.
   The shared helper is `arsenal_core.version`. Agents following the guides can now check the
   minimum version with the command itself instead of `uv tool list` or `pip show`.
+
+### Changed
+
+- Agent guides (plugin and generated `AGENTS.md`/Cursor rules), from a local-model agent that
+  built a pipeline from them: `ingest` says Parquet needs no collect step (point a transform's
+  `input:` at it), `start`, `operate` and `doctor` say a second run collects nothing new while
+  a transform without `incremental:` recomputes with equal counts, and the entry point asks for
+  0.8.2 and `arsenal --version`.
+- README benchmark 7 adds two local models run with `augur eval --provider local` on an M3 Pro:
+  Qwen3.8-27B 31/34 and Qwen3-Coder-30B-A3B 26/34.
 
 ## [0.8.1] - 2026-12-01
 
