@@ -138,7 +138,7 @@ def check_output(scenario: Scenario, project: Path, expected: list[Row]) -> Grad
         return Grade("MISSING_COLUMNS", f"missing {missing}; output has {columns}")
     key = ", ".join(_quote(k) for k in checks.key)
     total, distinct = t.cast(
-        Row, con.sql(f"SELECT count(*), count(DISTINCT ({key})) FROM {source}").fetchone()
+        Row, con.sql(f"SELECT count(*), count(DISTINCT ({key})) FROM {source}").fetchall()[0]
     )
     if total != distinct:
         return Grade("KEY_NOT_UNIQUE", f"{total} rows, {distinct} distinct keys", None, total)
