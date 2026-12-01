@@ -93,11 +93,19 @@ check a little after the run:
 
 ```bash
 pugio status collect.yaml --max-age-seconds 90000    # exits 1 when stale (0.6.6+)
-arsenal status                                       # pipelines (0.6.12+), streams, distributed runs; JSON, exits 1 on failed units
+arsenal status --max-age-seconds 90000               # pipelines, streams, transforms, distributed runs; JSON, exits 1 on failed or stale
 ```
 
 90000 seconds is 25 hours: a daily job with an hour of slack. Wire the
 non-zero exit to the same alert as a failed run.
+
+A project whose input is already Parquet has no pipelines, only transforms.
+Use `arsenal status --max-age-seconds <limit>` for it (unreleased; on 0.8.1 and
+earlier `arsenal status` lists no transforms). Each transform shows its output,
+row count, last success and last failure. Run transforms with `arsenal run`, not
+`gladius run`: only `arsenal run` records failures. A transform run with
+`gladius run` is dated by its output files instead. Without `--max-age-seconds`
+nothing is checked for staleness, and a transform that never ran does not alert.
 
 On 0.6.5 and earlier the command prints the alert but exits 0, so test the
 output instead:
@@ -136,5 +144,6 @@ Local directories only. It backs up originals until the rewrite succeeds.
 - The scheduled command is `arsenal check && arsenal run` and it ran once by hand
   from the scheduler's environment with exit 0.
 - A failure path is wired: a forced failure reaches the person (Slack, mail or log).
-- `pugio status <spec> --max-age-seconds <limit>` or `arsenal status` exits 0 on
-  fresh data and 1 when the limit is passed.
+- `pugio status <spec> --max-age-seconds <limit>` or
+  `arsenal status --max-age-seconds <limit>` exits 0 on fresh data and 1 when
+  the limit is passed.

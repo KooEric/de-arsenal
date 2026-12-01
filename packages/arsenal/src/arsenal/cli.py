@@ -19,7 +19,7 @@ import duckdb
 import pyarrow.csv as pa_csv
 import typer
 
-from arsenal import dataset, stages
+from arsenal import dataset, stages, transforms
 from arsenal.project import ArsenalProject, DbtProjectRef, DistributedRef, StreamRef, load_project
 from arsenal_core.errors import ArsenalError, FatalError
 from arsenal_core.spec import load_pipeline
@@ -171,6 +171,26 @@ def _run_distributed(project_name: str, ref: DistributedRef) -> None:
     )
 
 
+def _record_transform(proj_dir: Path, ref: Path | DbtProjectRef, error: str | None) -> None:
+    try:
+        transforms.record_run(proj_dir, ref, error=error)
+    except (ArsenalError, OSError) as exc:  # the run's own outcome matters more than its record
+        typer.echo(f"warning: could not record the transform run: {exc}", err=True)
+
+
+def _run_recorded_transform(proj_dir: Path, ref: Path | DbtProjectRef) -> None:
+    """Run one transform and record the outcome for `arsenal status`."""
+    try:
+        if isinstance(ref, DbtProjectRef):
+            _run_dbt(ref.dbt)
+        else:
+            _run_transform(ref)
+    except Exception as exc:
+        _record_transform(proj_dir, ref, str(exc) or type(exc).__name__)
+        raise
+    _record_transform(proj_dir, ref, None)
+
+
 @app.command()
 def run(project: Path = Path(".")) -> None:
     """arsenal.yaml 순서대로 수집→스트림→변환→분산 제출. 재실행 = 재개."""
@@ -184,10 +204,7 @@ def run(project: Path = Path(".")) -> None:
             for stream in proj.streams:
                 _run_stream(stream)
             for transform in proj.transforms:
-                if isinstance(transform, DbtProjectRef):
-                    _run_dbt(transform.dbt)
-                else:
-                    _run_transform(transform)
+                _run_recorded_transform(proj_dir, transform)
             for distributed in proj.distributed:
                 _run_distributed(proj.name, distributed)
     except ArsenalError as e:
@@ -257,8 +274,16 @@ def check(project: Path = Path(".")) -> None:
 
 
 @app.command()
-def status(project: Path = Path(".")) -> None:
-    """Pipelines, streams and distributed runs in arsenal.yaml: units, health, run state (JSON)."""
+def status(
+    project: Path = Path("."),
+    max_age_seconds: float | None = typer.Option(
+        None,
+        "--max-age-seconds",
+        min=0.001,
+        help="Freshness limit for pipelines and transforms, as in `pugio status`; stale exits 1",
+    ),
+) -> None:
+    """Pipelines, streams, transforms and distributed runs in arsenal.yaml (JSON)."""
     try:
         proj_dir = project if project.is_absolute() else project.absolute()
         dataset_path = proj_dir / dataset.STORE
@@ -272,8 +297,16 @@ def status(project: Path = Path(".")) -> None:
         proj = load_project(proj_dir / "arsenal.yaml")
         _check_optional_tools(proj)
         with _chdir(proj_dir):
-            pipelines = [stages.pipeline_status(path) for path in proj.pipelines]
+            pipelines = [
+                transforms.apply_freshness(entry, entry["last_completed_at"], max_age_seconds)
+                for entry in (stages.pipeline_status(path) for path in proj.pipelines)
+            ]
             streams = [stages.stream_status(ref) for ref in proj.streams]
+            journal = transforms.read_journal(proj_dir)
+            transform_entries = [
+                transforms.transform_status(proj_dir, ref, journal, max_age_seconds)
+                for ref in proj.transforms
+            ]
             distributed = [stages.distributed_status(proj.name, ref) for ref in proj.distributed]
         catalog = stages.catalog_status(proj_dir)
     except duckdb.Error as exc:
@@ -282,6 +315,7 @@ def status(project: Path = Path(".")) -> None:
         raise _fatal(e) from e
     alerts = (
         [p for p in pipelines if p["alert"]]
+        + [t for t in transform_entries if t["alert"]]
         + [s for s in streams if stages.needs_attention(s)]
         + [d for d in distributed if stages.needs_attention(d)]
     )
@@ -289,6 +323,7 @@ def status(project: Path = Path(".")) -> None:
         "project": proj.name,
         "pipelines": pipelines,
         "streams": streams,
+        "transforms": transform_entries,
         "distributed": distributed,
         "alert": bool(alerts) or bool(catalog and catalog["alert"]),
     }
