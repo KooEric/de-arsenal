@@ -1,0 +1,5 @@
+name: korean-cp949
+pipelines:
+  - collect.yaml
+transforms:
+  - transform.yaml

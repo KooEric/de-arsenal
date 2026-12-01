@@ -1,0 +1,5 @@
+name: clean-partners
+input: ./data/raw
+steps:
+  - dedup: [거래처코드]
+output: ./data/clean

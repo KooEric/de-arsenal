@@ -1,0 +1,5 @@
+name: merge-dedupe
+pipelines:
+  - collect.yaml
+transforms:
+  - transform.yaml

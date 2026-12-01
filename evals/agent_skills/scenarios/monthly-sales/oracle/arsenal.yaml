@@ -1,0 +1,5 @@
+name: monthly-sales
+pipelines:
+  - collect.yaml
+transforms:
+  - transform.yaml

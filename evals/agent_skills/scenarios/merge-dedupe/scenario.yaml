@@ -1,0 +1,18 @@
+id: merge-dedupe
+guide: transform              # the guide whose instructions decide pass/fail
+guides: [start, ingest, transform]
+prompt: |
+  input/ 폴더에 월별 주문 CSV가 두 개 있어. 둘을 합쳐서 order_id 기준으로 중복을 없애 줘.
+  결과는 data/clean 에 Parquet으로 남기고, arsenal run 으로 다시 돌려도 같은 결과가 나오게 해 줘.
+checks:
+  output: data/clean
+  columns: [order_id, customer, order_date, amount]
+  key: [order_id]
+  # Golden rows from the fixture inputs; `compare` normalises the output to the same shape.
+  golden_sql: >
+    SELECT DISTINCT CAST(order_id AS BIGINT), customer,
+           CAST(CAST(order_date AS DATE) AS VARCHAR), CAST(amount AS BIGINT)
+    FROM read_csv('{input}/*.csv', all_varchar = true)
+  compare: >
+    CAST(order_id AS BIGINT), CAST(customer AS VARCHAR),
+    CAST(CAST(order_date AS DATE) AS VARCHAR), CAST(amount AS BIGINT)

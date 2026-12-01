@@ -1,0 +1,15 @@
+id: korean-cp949
+guide: ingest
+guides: [start, ingest]
+prompt: |
+  input/ 에 회계 프로그램에서 내려받은 거래처 CSV가 있는데 열어 보면 한글이 깨져.
+  data/clean 에 Parquet으로 정리해 줘. 컬럼 이름은 그대로 두고, 거래처코드 앞의 0은 살려 줘.
+  arsenal run 으로 다시 돌릴 수 있게 해 줘.
+checks:
+  output: data/clean
+  columns: [거래처코드, 거래처명, 지역]
+  key: [거래처코드]
+  golden_sql: >
+    SELECT * FROM read_csv('{scenario}/golden/expected.csv', all_varchar = true)
+  compare: >
+    CAST("거래처코드" AS VARCHAR), CAST("거래처명" AS VARCHAR), CAST("지역" AS VARCHAR)

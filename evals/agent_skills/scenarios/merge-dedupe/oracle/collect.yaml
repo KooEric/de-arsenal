@@ -1,0 +1,8 @@
+name: orders
+source:
+  type: file
+  path: ./input/*.csv
+  format: csv
+sink:
+  type: parquet
+  path: ./data/raw

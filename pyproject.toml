@@ -75,7 +75,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 known-first-party = ["arsenal_core", "pugio", "gladius", "augur", "aquila", "pilum", "censor", "vigil"]
 
 [tool.pyright]
-include = ["packages", "benchmarks", "scripts"]
+include = ["packages", "benchmarks", "scripts", "evals"]
 typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
