@@ -5,14 +5,25 @@ from pathlib import Path
 import typer
 
 from arsenal_core.errors import ArsenalError
+from arsenal_core.version import version_callback
+from onager import __version__
 from onager.compact import compact_dataset
 
 app = typer.Typer(help="Onager — safe Parquet small-file compaction.")
 
 
 @app.callback()
-def main() -> None:
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-onager", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
     """Safely compact local Parquet datasets."""
+    del version
 
 
 @app.command()

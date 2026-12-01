@@ -13,6 +13,8 @@ import pyarrow.csv as pa_csv
 import typer
 
 from arsenal_core.errors import ArsenalError
+from arsenal_core.version import version_callback
+from gladius import __version__
 from gladius.compile import compile_sql
 from gladius.engine import query as run_query
 from gladius.engine import run_transform
@@ -20,6 +22,19 @@ from gladius.engine import show as show_table
 from gladius.loader import load_transform
 
 app = typer.Typer(help="Gladius — 변환·쿼리. 선언이 SQL로 컴파일된다.")
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-gladius", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
 
 
 @app.command(name="compile")

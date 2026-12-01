@@ -16,11 +16,28 @@ import typer
 
 from arsenal_core.errors import ArsenalError
 from arsenal_core.state import StateStore
+from arsenal_core.version import version_callback
+from hasta import __version__
 from hasta.loader import load_stream
 from hasta.runner import StreamRunner
 from hasta.status import state_path, stream_resource, stream_status
 
 app = typer.Typer(help="Hasta — leased REST microbatch streaming.")
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-hasta", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
+
 checkpoint_app = typer.Typer(help="Inspect or reset a stream's durable checkpoint.")
 app.add_typer(checkpoint_app, name="checkpoint")
 

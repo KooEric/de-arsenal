@@ -8,14 +8,29 @@ from typing import Any
 
 import typer
 
-from aquila import service
+from aquila import __version__, service
 from aquila.lineage import Direction, to_mermaid, walk
 from aquila.remote import iceberg_loader
 from aquila.store import CatalogStore, Dataset
+from arsenal_core.version import version_callback
 
 app = typer.Typer(
     help="Aquila — datasets, schema history, lineage, contracts and tags in one file."
 )
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-aquila", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
 
 DbOption = typer.Option(
     service.DEFAULT_DB, "--db", help="Catalog file (default: .arsenal/aquila.db)"

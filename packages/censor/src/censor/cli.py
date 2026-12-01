@@ -11,6 +11,8 @@ from typing import Annotated, Final
 import typer
 
 from arsenal_core.errors import ArsenalError, FatalError
+from arsenal_core.version import version_callback
+from censor import __version__
 from censor.audit import AuditRequest, run_audit
 from censor.history import diff_reports, list_reports, load_report, save_report, unique_run_id
 from censor.report import Lang, render_markdown
@@ -27,6 +29,20 @@ from censor.target import (
 app = typer.Typer(
     help="Censor — audit a DE Arsenal project or dataset and grade it.", no_args_is_help=True
 )
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-censor", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
 
 EXIT_FAILURES = 1
 EXIT_TOOL_ERROR = 2

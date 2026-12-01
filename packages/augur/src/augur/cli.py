@@ -12,6 +12,8 @@ import typer
 import yaml
 
 from arsenal_core.errors import ArsenalError, FatalError
+from arsenal_core.version import version_callback
+from augur import __version__
 from augur.aquila_source import tables_from_aquila
 from augur.catalog import Catalog, build_catalog
 from augur.evaluate import load_cases, run_eval, summarize
@@ -27,6 +29,21 @@ from augur.keys import (
 from augur.llm import Provider, needs_api_key, provider_from_name
 
 app = typer.Typer(help="Augur — 자연어 → SQL (schema RAG) + eval")
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-augur", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    del version
+
+
 auth_app = typer.Typer(help="API 키 설정 — 환경변수 → ~/.config/augur → 프롬프트 순으로 찾는다.")
 app.add_typer(auth_app, name="auth")
 DEFAULT_CATALOG = Path("./data/augur/catalog.json")
