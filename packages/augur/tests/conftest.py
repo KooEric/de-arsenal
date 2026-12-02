@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,7 +14,7 @@ from augur.catalog import Catalog, build_catalog
 from augur.fixture import TABLE_NAMES, make
 from augur.llm import Completion, FakeProvider
 
-WriteParquet = Callable[[Path, dict[str, list[object]]], str]
+WriteParquet = Callable[[Path, Mapping[str, Sequence[object]]], str]
 
 
 @pytest.fixture(scope="session")
@@ -29,9 +29,9 @@ def catalog(data_dir: Path) -> Catalog:
     return build_catalog({n: f"{data_dir}/{n}/*.parquet" for n in TABLE_NAMES})
 
 
-def _write_parquet(directory: Path, columns: dict[str, list[object]]) -> str:
+def _write_parquet(directory: Path, columns: Mapping[str, Sequence[object]]) -> str:
     path = directory / "part-0.parquet"
-    pq.write_table(pa.table(columns), path)  # pyright: ignore[reportUnknownMemberType]
+    pq.write_table(pa.table(dict(columns)), path)  # pyright: ignore[reportUnknownMemberType]
     return path.as_posix()
 
 

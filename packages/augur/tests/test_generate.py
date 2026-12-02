@@ -6,7 +6,15 @@ import duckdb
 import pytest
 
 from augur.catalog import Catalog
-from augur.generate import allowed_dirs, ask, execute, extract_sql, is_select, safe_error
+from augur.generate import (
+    allowed_dirs,
+    ask,
+    execute,
+    extract_sql,
+    is_select,
+    known_identifiers,
+    safe_error,
+)
 from augur.llm import Completion, FakeProvider
 
 
@@ -148,3 +156,56 @@ def test_repair_error_text_pinned() -> None:
     # Review Focus #5: the exact DuckDB wording, masked by the same helper ask() uses.
     raw = "Conversion Error: Could not convert string 'kim@example.com' to INT32"
     assert safe_error(raw) == "Conversion Error: Could not convert string '***' to INT32"
+
+
+ANTHROPIC_KEY = "sk-ant-api03-" + "x" * 40
+GITHUB_TOKEN = "ghp_" + "A" * 36
+
+
+@pytest.mark.parametrize(
+    ("raw", "leaked"),
+    [
+        (f"Conversion Error: Could not convert string '{ANTHROPIC_KEY}' to INT32", ANTHROPIC_KEY),
+        (f"Conversion Error: Could not convert string '{GITHUB_TOKEN}' to INT32", GITHUB_TOKEN),
+        (f"Invalid Input Error: token {GITHUB_TOKEN} rejected", GITHUB_TOKEN),
+        ("Conversion Error: Could not convert string 'Kim Minsu' to DOUBLE", "Kim Minsu"),
+        ('Invalid Input Error: Malformed JSON at byte 0 of input. Input: "kim lee"', "kim lee"),
+        ("Conversion Error: Could not convert string 'it''s me' to INT32", "s me"),
+    ],
+)
+def test_safe_error_masks_quoted_literals_and_secrets(raw: str, leaked: str) -> None:
+    masked = safe_error(raw)
+    assert leaked not in masked and "***" in masked
+
+
+def test_safe_error_masks_quoted_literals_exactly() -> None:
+    assert safe_error("Could not convert string 'Kim Minsu' to DOUBLE") == (
+        "Could not convert string '***' to DOUBLE"
+    )
+    assert safe_error('Malformed JSON. Input: "kim lee"') == 'Malformed JSON. Input: "***"'
+
+
+def test_safe_error_keeps_known_identifiers(catalog: Catalog) -> None:
+    orders = catalog.get("orders")
+    assert orders is not None
+    raw = (
+        'Binder Error: Referenced column "Status2" not found in FROM clause!'
+        ' Candidate bindings: "status", "ORDERS.amount"'
+        f" in '{orders.path}'\nLINE 1: second line is dropped"
+    )
+    masked = safe_error(raw, known_identifiers(catalog))
+    assert '"status"' in masked and f"'{orders.path}'" in masked
+    assert '"Status2"' not in masked and "second line" not in masked
+
+
+def test_known_identifiers_include_sql_words(catalog: Catalog) -> None:
+    known = known_identifiers(catalog, "SELECT nope, 'paid' FROM t")
+    assert {"nope", "paid", "orders", "status"} <= known
+
+
+def test_trace_error_keeps_identifiers_the_llm_wrote(pii_catalog: Catalog) -> None:
+    people = pii_catalog.get("people")
+    assert people is not None
+    bad = f"SELECT missing_col FROM '{people.path}'"
+    trace, _ = ask("How many contacts?", pii_catalog, FakeProvider({"How many": bad}))
+    assert trace.error is not None and '"missing_col"' in trace.error

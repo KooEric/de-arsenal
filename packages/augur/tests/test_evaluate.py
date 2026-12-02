@@ -3,8 +3,9 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from arsenal_core.errors import FatalError
 from augur.catalog import Catalog
-from augur.evaluate import EvalCase, load_cases, rows_equal, run_eval, summarize
+from augur.evaluate import EvalCase, load_cases, rows_equal, run_case, run_eval, summarize
 from augur.llm import FakeProvider
 
 CASES = Path(__file__).resolve().parents[1] / "eval" / "cases.yaml"
@@ -72,3 +73,18 @@ def test_retrieval_miss_wins_over_correct_result(catalog: Catalog, tmp_path: Pat
     results = run_eval((case,), catalog, prov, top_k=1, run_id="t", out_dir=tmp_path)
     assert results[0].failure_mode == "RETRIEVAL_MISS"
     assert summarize(results)["RETRIEVAL_MISS"] == 1
+
+
+def test_golden_sql_error_is_masked(catalog: Catalog) -> None:
+    orders = catalog.get("orders")
+    assert orders is not None
+    case = EvalCase(
+        id="leak",
+        question="q",
+        tables=("orders",),
+        golden_sql=f"SELECT CAST('kim@example.com' AS INTEGER) FROM '{orders.path}'",
+    )
+    with pytest.raises(FatalError) as info:
+        run_case(case, catalog, FakeProvider({}), top_k=1)
+    assert "kim@example.com" not in str(info.value) and "***" in str(info.value)
+    assert info.value.__cause__ is None

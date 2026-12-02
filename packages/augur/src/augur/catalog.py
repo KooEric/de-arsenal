@@ -96,26 +96,44 @@ def _quote_ident(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def _quote_path(path: str) -> str:
+    """A path as a SQL string literal (``'`` doubled)."""
+    return "'" + path.replace("'", "''") + "'"
+
+
+ColumnStats = tuple[tuple[str, ...], int | None, int, int | None]
+
+
 def _column_stats(
     con: duckdb.DuckDBPyConnection, path: str, column: str, dtype: str
-) -> tuple[tuple[str, ...], int | None]:
-    """(most frequent values, distinct non-null count) over the first SAMPLE_ROW_LIMIT rows.
+) -> ColumnStats:
+    """(most frequent values, distinct count, non-null rows, rarest value's count).
 
-    Plain dtypes (numbers, dates, booleans, …) are not read: ``((), None)``. The distinct
-    count is taken over the same limited rows that ``describe`` uses as ``row_count`` for
-    classification, so their ratio is consistent."""
+    All four are counted over the same first SAMPLE_ROW_LIMIT rows, NULLs excluded, as
+    ``ColumnProfile`` requires. Plain dtypes (numbers, dates, booleans, …) are not read:
+    ``((), None, 0, None)``."""
     if is_plain_dtype(dtype):
-        return (), None
+        return (), None, 0, None
     col = _quote_ident(column)
     sql = (
-        "SELECT v, count(*) OVER () AS d FROM ("
-        f"  SELECT CAST({col} AS VARCHAR) AS v, count(*) AS n"
-        f"  FROM (SELECT {col} FROM '{path}' LIMIT {SAMPLE_ROW_LIMIT})"
-        f"  WHERE {col} IS NOT NULL GROUP BY 1"
-        f") ORDER BY n DESC, v LIMIT {CLASSIFY_SAMPLE_VALUES}"
+        f"WITH base AS (SELECT {col} AS raw FROM {_quote_path(path)} LIMIT {SAMPLE_ROW_LIMIT}),"
+        " grouped AS (SELECT raw, count(*) AS n FROM base WHERE raw IS NOT NULL GROUP BY raw)"
+        " SELECT CAST(raw AS VARCHAR) AS v, count(*) OVER () AS d,"
+        " sum(n) OVER () AS non_null, min(n) OVER () AS least"
+        f" FROM grouped ORDER BY n DESC, v LIMIT {CLASSIFY_SAMPLE_VALUES}"
     )
-    rows = t.cast(list[tuple[t.Any, int]], con.execute(sql).fetchall())
-    return tuple(str(r[0]) for r in rows), (int(rows[0][1]) if rows else 0)
+    rows = t.cast(list[tuple[t.Any, int, int, int]], con.execute(sql).fetchall())
+    if not rows:
+        return (), 0, 0, None
+    _, distinct, non_null, least = rows[0]
+    return tuple(str(r[0]) for r in rows), int(distinct), int(non_null), int(least)
+
+
+def _stored_samples(values: tuple[str, ...], name: str, dtype: str) -> tuple[str, ...]:
+    """The samples ``render`` would send (``llm_columns`` filter), so disk equals egress."""
+    profile = ColumnProfile(name=name, dtype=dtype, samples=values)
+    (view,) = llm_columns([(profile, Sensitivity.CATEGORICAL)])
+    return view.samples[:MAX_SAMPLE_VALUES]
 
 
 def _column_doc(
@@ -125,21 +143,25 @@ def _column_doc(
     name: str,
     dtype: str,
     *,
-    sampled_rows: int,
     overrides: Overrides,
     dataset_pii: bool,
     samples: bool,
 ) -> ColumnDoc:
-    values, distinct = _column_stats(con, path, name, dtype)
+    values, distinct, non_null, least = _column_stats(con, path, name, dtype)
     profile = ColumnProfile(
-        name=name, dtype=dtype, samples=values, distinct_count=distinct, row_count=sampled_rows
+        name=name,
+        dtype=dtype,
+        samples=values,
+        distinct_count=distinct,
+        row_count=non_null,
+        min_value_count=least,
     )
     sensitivity = classify(profile, override=overrides.lookup(table, name), dataset_pii=dataset_pii)
     keep = samples and sensitivity is Sensitivity.CATEGORICAL
     return ColumnDoc(
         name=name,
         dtype=dtype,
-        samples=values[:MAX_SAMPLE_VALUES] if keep else (),
+        samples=_stored_samples(values, name, dtype) if keep else (),
         sensitivity=sensitivity,
     )
 
@@ -158,9 +180,9 @@ def describe(
     ``samples=False``면 분류는 하되 표본은 하나도 저장하지 않는다."""
     con = duckdb.connect()
     try:
-        desc = con.execute(f"DESCRIBE SELECT * FROM '{path}'").fetchall()
-        count_row = t.cast(tuple[int], con.execute(f"SELECT count(*) FROM '{path}'").fetchone())
-        row_count = int(count_row[0])
+        source = _quote_path(path)
+        desc = con.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+        count_row = t.cast(tuple[int], con.execute(f"SELECT count(*) FROM {source}").fetchone())
         columns = tuple(
             _column_doc(
                 con,
@@ -168,14 +190,13 @@ def describe(
                 path,
                 str(r[0]),
                 str(r[1]),
-                sampled_rows=min(row_count, SAMPLE_ROW_LIMIT),
                 overrides=overrides,
                 dataset_pii=dataset_pii,
                 samples=samples,
             )
             for r in desc
         )
-        return SchemaDoc(table=table, path=path, row_count=row_count, columns=columns)
+        return SchemaDoc(table=table, path=path, row_count=int(count_row[0]), columns=columns)
     except duckdb.Error as e:
         raise FatalError(f"describe failed for {table} ({path}): {e}") from e
     finally:

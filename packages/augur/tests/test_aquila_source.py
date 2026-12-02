@@ -119,3 +119,17 @@ def test_index_from_aquila_promotes_free_text_of_pii_datasets(
     assert kinds("products")["product_name"] is Sensitivity.SENSITIVE  # free_text promoted
     assert kinds("orders")["status"] is Sensitivity.CATEGORICAL  # categorical stays
     assert kinds("customers")["city"] is Sensitivity.CATEGORICAL  # pii=false: untouched
+
+
+def test_pii_tag_key_and_value_are_case_insensitive(aquila_db_with_pii_tag: Path) -> None:
+    store = CatalogStore(aquila_db_with_pii_tag)
+    try:
+        for name, tags in (("products", {" PII ": "TRUE"}), ("customers", {"pii": "on"})):
+            dataset = store.resolve(name)
+            assert dataset is not None
+            store.set_tags(dataset.dataset_id, tags)
+    finally:
+        store.close()
+    assert pii_datasets_from_aquila(aquila_db_with_pii_tag) == frozenset(
+        {"orders", "products", "customers"}
+    )

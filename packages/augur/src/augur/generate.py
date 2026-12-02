@@ -20,13 +20,17 @@ from pathlib import Path
 
 import duckdb
 
-from arsenal_core.security import mask_pii
+from arsenal_core.security import mask_pii, mask_secrets
 from augur.catalog import Catalog, SchemaDoc
 from augur.llm import Provider
 from augur.retrieve import retrieve
 
 MAX_REPAIR_ATTEMPTS = 1
 FENCE_RE = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+# A single- or double-quoted span in an error line ('' / "" escapes; an unterminated
+# quote runs to the end of the line, since DuckDB may cut a long value short).
+QUOTED_RE = re.compile(r"'((?:[^']|'')*)(?:'|$)|\"((?:[^\"]|\"\")*)(?:\"|$)")
+SQL_WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 WRITE_RE = re.compile(
     r"^\s*(insert|update|delete|create|drop|alter|truncate|copy|attach|detach|pragma|set|call"
     r"|export|import|install|load|vacuum|merge)\b",
@@ -135,13 +139,41 @@ def execute(
         con.close()
 
 
-def safe_error(message: str) -> str:
-    """DuckDB 오류 첫 줄에서 PII 값을 가린다. 변환 오류는 실제 값을 인용한다
+def known_identifiers(catalog: Catalog, sql: str = "") -> frozenset[str]:
+    """Quoted text an error may repeat without leaking data, casefolded: the catalog's
+    table names, column names and paths, plus words and quoted spans of ``sql`` (the
+    LLM wrote that SQL, so echoing it back tells the LLM nothing new)."""
+    names: set[str] = set()
+    for doc in catalog.tables:
+        names.update((doc.table, doc.path), (c.name for c in doc.columns))
+    names.update(SQL_WORD_RE.findall(sql))
+    for single, double in QUOTED_RE.findall(sql):
+        names.update((single.replace("''", "'"), double.replace('""', '"')))
+    return frozenset(name.casefold() for name in names if name)
+
+
+def _mask_quoted(match: re.Match[str], known: frozenset[str]) -> str:
+    single, double = match.group(1), match.group(2)
+    quote, body = ("'", single) if single is not None else ('"', double)
+    text = body.replace(quote * 2, quote)
+    if text.casefold() in known:
+        return match.group(0)
+    closed = match.group(0).endswith(quote) and len(match.group(0)) > 1
+    return f"{quote}***{quote}" if closed else f"{quote}***"
+
+
+def safe_error(message: str, known: frozenset[str] = frozenset()) -> str:
+    """DuckDB 오류 첫 줄에서 값을 가린다. 변환·JSON 오류는 실제 값을 인용한다
     (`Could not convert string 'kim@example.com' to INT32`). 이 문구는 수정 프롬프트로
-    LLM에, trace로 디스크에 가므로 둘 다 이 함수를 거친다. 알려진 시크릿은 이 경로에
-    없어(키는 프로바이더 헤더에만 있다) ``redact``는 쓰지 않는다."""
+    LLM에, trace로 디스크에 가므로 둘 다 이 함수를 거친다.
+
+    따옴표 안의 글자는 ``known``(카탈로그 식별자·LLM이 쓴 SQL)에 없으면 모두 ``***``가
+    되고, 그 뒤 따옴표 밖의 시크릿 패턴과 PII 패턴도 가린다."""
     lines = message.splitlines()
-    return mask_pii(lines[0]) if lines else ""
+    if not lines:
+        return ""
+    line = QUOTED_RE.sub(lambda m: _mask_quoted(m, known), lines[0])
+    return mask_pii(mask_secrets(line))
 
 
 def _hash(text: str) -> str:
@@ -173,14 +205,15 @@ def ask(
     if not is_select(sql):
         trace.error = "NON_SELECT: statement rejected before execution"
     else:
-        rows = _execute_with_repair(trace, user, provider, allowed_dirs(catalog))
+        rows = _execute_with_repair(trace, user, provider, catalog)
     trace.latency_ms = int((time.perf_counter() - started) * 1000)
     return trace, rows
 
 
 def _execute_with_repair(
-    trace: Trace, user: str, provider: Provider, dirs: tuple[str, ...]
+    trace: Trace, user: str, provider: Provider, catalog: Catalog
 ) -> list[tuple[t.Any, ...]]:
+    dirs = allowed_dirs(catalog)
     sql = trace.sql
     for attempt in range(MAX_REPAIR_ATTEMPTS + 1):
         try:
@@ -189,7 +222,7 @@ def _execute_with_repair(
             trace.error = None
             return rows
         except duckdb.Error as e:
-            trace.error = safe_error(str(e))
+            trace.error = safe_error(str(e), known_identifiers(catalog, sql))
             if attempt >= MAX_REPAIR_ATTEMPTS:
                 return []
             repair_user = f"{user}\n\nPrevious SQL:\n{sql}\nDuckDB error: {trace.error}\nFixed SQL:"

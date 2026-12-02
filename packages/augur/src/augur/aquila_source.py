@@ -14,7 +14,7 @@ from pathlib import Path
 from arsenal_core.errors import FatalError
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_TRUE_VALUES = ("true", "yes", "1")
+_TRUE_VALUES = ("true", "yes", "y", "on", "1")
 
 
 def _glob(directory: Path) -> str | None:
@@ -42,12 +42,15 @@ def _query(db: Path, sql: str, params: tuple[str, ...] = ()) -> list[tuple[objec
 def pii_datasets_from_aquila(db: Path) -> frozenset[str]:
     """Names of datasets tagged ``pii=true`` (``aquila tag orders pii=true``).
 
+    Key and value are trimmed and case-insensitive; true/yes/y/on/1 count as true.
+
     Their free-text columns are indexed as sensitive (design G2, rule 4/5 promotion)."""
     placeholders = ", ".join("?" for _ in _TRUE_VALUES)
     rows = _query(
         db,
         "SELECT d.name FROM datasets d JOIN dataset_tags t ON t.dataset_id = d.dataset_id "
-        f"WHERE t.key = 'pii' AND lower(trim(t.value)) IN ({placeholders})",
+        "WHERE lower(trim(t.key)) = 'pii' "
+        f"AND lower(trim(t.value)) IN ({placeholders})",
         _TRUE_VALUES,
     )
     return frozenset(str(row[0]) for row in rows)
