@@ -76,6 +76,11 @@ Safety rails stop a run and say why; do not add the override flag on your own:
 An empty or mis-pointed source looks like "everything was deleted". Check the
 source row count with `arsenal query` before approving `--confirm-deletes`.
 
+A column classified sensitive (email, phone, card number, ...) among those sent
+stops the run with no flag to skip it (0.9.0+; `pilum plan` warns first). Send
+only the columns needed with `body`, or ask the person whether the column may
+leave; if yes, they list it under `safety.allow_sensitive` in the spec.
+
 ## 4. Failures
 
 `pilum run` exits 1 when any record was not delivered. Read `pilum status`:
