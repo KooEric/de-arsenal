@@ -32,8 +32,9 @@ Existing API and database projects can review their collected Parquet files here
    from the next snapshot. If all files are missing, publication fails.
 4. Read `arsenal status` in the job folder for last success, observed data period,
    input freshness and recovery. A failed apply preserves the last published
-   table. To answer questions run `arsenal query "ATTACH '.arsenal/dataset.duckdb'
-   AS ds (READ_ONLY); SELECT * FROM ds.published LIMIT 10"` as one command.
+   table. Look at it with `arsenal peek '.arsenal/dataset.duckdb:published'`; to
+   answer questions run `arsenal query "ATTACH '.arsenal/dataset.duckdb' AS ds
+   (READ_ONLY); SELECT count(*) FROM ds.published"` as one command.
    Keep this DuckDB file on persistent storage.
 
 ## How the conversation goes
@@ -181,7 +182,7 @@ Then use the skill for the part being built:
 arsenal check
 arsenal run
 arsenal query "SELECT count(*) FROM './data/clean/*.parquet'"
-arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
+arsenal peek './data/clean/*.parquet' --rows 10
 arsenal run          # again: same counts; collection reports fetched=0 or skipped=N
 ```
 

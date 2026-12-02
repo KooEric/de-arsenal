@@ -16,7 +16,7 @@ keep their steps and comments, and run `gladius compile` after any edit.
 
 ```bash
 gladius query "DESCRIBE SELECT * FROM './data/raw/*.parquet'"
-gladius query "SELECT * FROM './data/raw/*.parquet' LIMIT 10"
+arsenal peek './data/raw/*.parquet' --rows 10
 gladius query "SELECT count(*) FROM './data/raw/*.parquet'"
 ```
 

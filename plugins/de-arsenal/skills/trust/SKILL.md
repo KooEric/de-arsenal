@@ -81,7 +81,7 @@ pugio dlq list collect.yaml
 The rows themselves are kept, with the reason beside them:
 
 ```bash
-gladius query "SELECT * FROM '.arsenal/dlq/<pipeline name>/*.parquet'"
+arsenal peek '.arsenal/dlq/<pipeline name>/*.parquet' --rows 20
 ```
 
 Show the person the rows and the rule each broke. Then one of:

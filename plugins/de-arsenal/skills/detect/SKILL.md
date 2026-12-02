@@ -49,7 +49,7 @@ alert at that severity or above. Exit 2 is an input problem: a missing column,
 `event_time` that is a string, a bad rule file.
 
 Report alerts in words: which rule, how many events, the actor and time of a
-few. Query them with `arsenal query "SELECT * FROM './data/alerts/*.parquet' LIMIT 20"`.
+few. Look at them with `arsenal peek './data/alerts/*.parquet' --rows 20`.
 
 From `coverage`, say which techniques have no rule and which columns are mostly
 NULL. A rule that reads a NULL column cannot fire.
