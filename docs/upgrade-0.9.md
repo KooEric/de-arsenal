@@ -81,9 +81,19 @@ augur index sources.yaml --no-samples   # 표본을 하나도 저장하지 않�
 
 - `sensitivity.yaml`을 고친 뒤에도 다시 색인한다. 색인 때와 다르면 `augur ask`가 경고한다.
 - Aquila에서 `pii=true` 태그가 붙은 데이터셋은 자유 텍스트 컬럼도 `sensitive`로 본다.
-- 정확도: 상품 이름처럼 `free_text`로 분류된 컬럼의 값은 이제 프롬프트에 없다. 그런 값으로 거르는 질문은
-  SQL이 틀릴 수 있다. 이 릴리스에서는 API 키가 없어 `augur eval` 전후 비교를 돌리지 못했다. 쓰는 질문 세트가
-  있으면 업그레이드 전후로 `augur eval`을 돌려 비교한다.
+- 정확도: 상품 이름처럼 `free_text`로 분류된 컬럼의 값은 이제 프롬프트에 없다. 값이 행마다 다른 작은
+  차원 테이블의 이름 컬럼(7행에 7개 상품명)이 이렇게 분류된다. 그런 값으로 거르는 질문은 SQL이 틀릴 수 있다.
+  검색도 질문 단어를 표본과 맞춰 테이블을 고르므로 테이블을 놓칠 수 있다. 이름 리터럴 eval 8건
+  (claude-sonnet-5-5, 3회 평균)에서 정답이 0.8 기준 2.0건 → 0.9 기본값 1.3건이었다. 고객 이름은 형식
+  (`cust_001`)을 몰라 모델이 `UNANSWERABLE`로 답한다. 개인정보가 아닌 라벨 컬럼은 `sensitivity.yaml`에서
+  `categorical`로 올린다. `products.product_name: categorical`을 넣으면 2.7건으로 0.8보다 나았다. 기존 34건은
+  30 → 31건으로 떨어지지 않았다. 쓰는 질문 세트가 있으면 업그레이드 전후로 `augur eval`을 돌려 비교한다.
+
+  ```yaml
+  # sensitivity.yaml
+  columns:
+    products.product_name: categorical
+  ```
 - 수정 프롬프트로 다시 보내는 DuckDB 오류의 따옴표 안 값, PII, 시크릿은 가려진다. `trace.error`도 같다.
 
 ## 4. 에이전트 가이드: `arsenal peek`
