@@ -109,6 +109,11 @@ def test_bad_line_reports_line_number(tmp_path: Path) -> None:
         json.dumps(_event(target="sk-SECRETVALUE", observed_at="2026-12-02T01:02:03")),
         json.dumps(_event(target="sk-SECRETVALUE", id=7)),
         json.dumps(_event(agent_id={"token": "sk-SECRETVALUE"})),
+        json.dumps(_event(target="sk-SECRETVALUE", observed_at="0001-01-01T00:00:00+01:00")),
+        '{"id":"e2","action":"secret.read","observed_at":"2026-12-02T01:02:03Z",'
+        '"agent_id":"sk-SECRETVALUE","target":"\\ud800"}',
+        '{"id":"\\udfff","action":"secret.read","observed_at":"2026-12-02T01:02:03Z",'
+        '"target":"sk-SECRETVALUE"}',
         json.dumps(["sk-SECRETVALUE"]),
         '{"target": "sk-SECRETVALUE", ',
     ],
@@ -127,6 +132,11 @@ def test_invalid_line_names_line_but_not_content(tmp_path: Path, line: str) -> N
 def test_missing_source_is_fatal(tmp_path: Path) -> None:
     with pytest.raises(FatalError, match="not found"):
         unpack_clawscan(tmp_path / "nope.jsonl", tmp_path / "o.parquet")
+
+
+def test_directory_source_has_its_own_message(tmp_path: Path) -> None:
+    with pytest.raises(FatalError, match="is a directory"):
+        unpack_clawscan(tmp_path, tmp_path / "o.parquet")
 
 
 def test_run_without_events_writes_an_empty_lake_file(tmp_path: Path) -> None:
@@ -174,3 +184,16 @@ def test_unpack_command_clawscan_format(tmp_path: Path) -> None:
     result = runner.invoke(app, ["unpack", str(bad), "--out", str(out), "--format", "clawscan"])
     assert result.exit_code == 2
     assert "line 1" in result.output
+
+
+def test_unpack_command_warns_when_out_is_not_parquet(tmp_path: Path) -> None:
+    src = _write(tmp_path / "events.jsonl", json.dumps(_event()))
+    good = runner.invoke(
+        app, ["unpack", str(src), "--out", str(tmp_path / "e.parquet"), "--format", "clawscan"]
+    )
+    assert "*.parquet" not in good.stderr
+    out = tmp_path / "events.pq"
+    result = runner.invoke(app, ["unpack", str(src), "--out", str(out), "--format", "clawscan"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == {"events": 1, "out": str(out)}
+    assert "*.parquet" in result.stderr

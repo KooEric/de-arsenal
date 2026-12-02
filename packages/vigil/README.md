@@ -20,7 +20,14 @@ vigil run --events data/events --out data/alerts    # 새 alert만 기록 (다�
 vigil coverage --events data/events                 # 룰이 없는 ATT&CK 기법, 컬럼 NULL 비율
 vigil unpack ./cloudtrail-logs --out input/ct.jsonl # CloudTrail 원본(*.json.gz)을 JSONL로
                                                     # (CloudTrail-Digest/ 아래 다이제스트 파일은 건너뜀)
+vigil unpack events.jsonl --format clawscan --out data/events/clawscan.parquet
+                                                    # clawscan GuardEvent → events Parquet
 ```
+
+clawscan 시작용 룰 3개(에이전트의 `secret.read`, `curl|wget ... | sh`, 거부 뒤 같은 세션 재시도)는 패키지
+안 `vigil/reference/clawscan-rules/`에 있다. 소스 트리에서는
+`packages/vigil/src/vigil/reference/clawscan-rules/`다. 복사해서 쓰거나 `vigil test --rules`로 그 경로를
+가리킨다. `--out`은 `.parquet`로 끝나야 `vigil run`이 읽는다(아니면 경고만 낸다).
 
 ## 룰 파일
 

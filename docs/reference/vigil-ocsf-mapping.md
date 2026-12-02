@@ -36,7 +36,7 @@ OCSF 필드명은 https://schema.ocsf.io/ 의 API Activity 클래스 기준이�
 | `source` | 상수 `clawscan` |
 | `service` | 상수 `clawscan` |
 | `action` | `action` (필수, 예: `secret.read`, `exec.spawn`) |
-| `actor_type` | 상수 `agent` |
+| `actor_type` | 상수 `agent`. GuardEvent 값과 상관없이 항상 `agent`라서 사람과 에이전트를 가르는 데 쓸 수 없다. `agent_id`가 없는 이벤트도 `agent`다 |
 | `actor_id` | `agent_id` |
 | `src_ip` | NULL |
 | `region` | NULL |
@@ -45,6 +45,7 @@ OCSF 필드명은 https://schema.ocsf.io/ 의 API Activity 클래스 기준이�
 | `resource` | `target` |
 | `raw` | 원본 JSON 줄 전체(앞뒤 공백만 뺌) |
 
-빈 줄은 건너뛴다. JSON이 아니거나 필수 필드가 없거나 `observed_at`을 읽을 수 없는 줄이 있으면 줄 번호를
+빈 줄은 건너뛴다. JSON이 아니거나 필수 필드가 없거나, `observed_at`을 읽을 수 없거나 UTC로 바꿀 수 없거나,
+문자열 필드에 짝 없는 서로게이트(`"\ud800"`)가 있는 줄이 있으면 줄 번호를
 알리고 멈춘다. GuardEvent에는 명령줄이나 경로 같은 비밀이 들어 있을 수 있어서 오류 메시지에 줄 내용은
 넣지 않는다.

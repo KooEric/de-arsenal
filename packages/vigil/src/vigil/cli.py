@@ -197,4 +197,6 @@ def unpack_command(
     except ArsenalError as e:
         raise _fail(e) from e
     _err(f"{count} events -> {out}")
+    if log_format is UnpackFormat.CLAWSCAN and out.suffix != ".parquet":
+        _err(f"warning: {out} does not end in .parquet; vigil run reads only *.parquet files")
     typer.echo(json.dumps({"events": count, "out": str(out)}))

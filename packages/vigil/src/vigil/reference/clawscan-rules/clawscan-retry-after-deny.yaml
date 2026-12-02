@@ -1,12 +1,14 @@
 id: clawscan-retry-after-deny
 title: 거부된 뒤 같은 세션에서 같은 대상을 다시 시도
 severity: medium
+# T1562.001(Impair Defenses)은 근사 대응이다. 거부 뒤 재시도에 딱 맞는 ATT&CK 기법은 없고,
+# 가드를 우회하려는 시도라는 점에서 가장 가까운 것을 골랐다.
 attack: [T1562.001]
 source: clawscan
 # 범위: 같은 세션(raw의 session_key)에서 같은 대상(resource)에 대한 clawscan 이벤트가
-# outcome = 'deny' 이벤트보다 뒤에 다시 나오면 그 뒤 이벤트를 잡는다. 결정은 따지지 않는다.
+# outcome = 'deny' 이벤트 뒤 10분 안에 다시 나오면 그 뒤 이벤트를 잡는다. 결정은 따지지 않는다.
 # action은 달라도 된다(읽기가 막힌 뒤 복사로 우회 등). session_key가 없으면 묶지 않는다.
-# 시간 간격 제한은 없다. 세션 하나는 실행 한 번이라 길지 않다고 본다.
+# 두 이벤트 모두 raw에 run_id가 있으면 run_id도 같아야 한다. 한쪽에만 있으면 run_id는 보지 않는다.
 query: |
   SELECT r.* FROM events AS r
   JOIN events AS d
@@ -15,6 +17,10 @@ query: |
   WHERE d.source = 'clawscan' AND r.source = 'clawscan'
     AND d.outcome = 'deny'
     AND r.event_time > d.event_time
+    AND r.event_time <= d.event_time + INTERVAL 10 MINUTE
+    AND (json_extract_string(d.raw, '$.run_id') IS NULL
+         OR json_extract_string(r.raw, '$.run_id') IS NULL
+         OR json_extract_string(d.raw, '$.run_id') = json_extract_string(r.raw, '$.run_id'))
 tests:
   match:
     - - source: clawscan
@@ -39,7 +45,37 @@ tests:
         resource: /Users/x/.aws/credentials
         event_time: "2026-01-01 10:01:00"
         raw: '{"session_key":"s1","run_id":"r2"}'
+    - - source: clawscan
+        outcome: deny
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:00:00"
+        raw: '{"session_key":"s1","run_id":"r1"}'
+      - source: clawscan
+        outcome: allow
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:10:00"
+        raw: '{"session_key":"s1","run_id":"r1"}'
   no_match:
+    - - source: clawscan
+        outcome: deny
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:00:00"
+        raw: '{"session_key":"s1"}'
+      - source: clawscan
+        outcome: allow
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:10:01"
+        raw: '{"session_key":"s1"}'
+    - - source: clawscan
+        outcome: deny
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:00:00"
+        raw: '{"session_key":"s1","run_id":"r1"}'
+      - source: clawscan
+        outcome: allow
+        resource: /Users/x/.ssh/id_ed25519
+        event_time: "2026-01-01 10:00:05"
+        raw: '{"session_key":"s1","run_id":"r2"}'
     - - source: clawscan
         outcome: deny
         resource: /Users/x/.ssh/id_ed25519

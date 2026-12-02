@@ -102,6 +102,8 @@ def unpack_clawscan(src_file: Path, out_file: Path) -> int:
     Blank lines are skipped. Error messages name the line number only: a GuardEvent can hold
     a secret (a command line, a file path), so line content never reaches an error message.
     """
+    if src_file.is_dir():
+        raise FatalError(f"{src_file} is a directory; --format clawscan reads one events.jsonl")
     if not src_file.is_file():
         raise FatalError(f"source file not found: {src_file}")
     try:
@@ -135,15 +137,12 @@ def _guard_event(src_file: Path, number: int, line: str) -> dict[str, Any]:
     if not isinstance(event, dict):
         raise FatalError(f"{where}: not a JSON object")
     fields: dict[str, Any] = event  # pyright: ignore[reportUnknownVariableType]
-    for name in ("id", "action", "observed_at"):
-        if not isinstance(fields.get(name), str) or not fields[name]:
-            raise FatalError(f"{where}: {name!r} is missing or not a string")
     return {
-        "event_id": fields["id"],
-        "event_time": _utc(where, fields["observed_at"]),
+        "event_id": _required_text(where, fields, "id"),
+        "event_time": _utc(where, _required_text(where, fields, "observed_at")),
         "source": "clawscan",
         "service": "clawscan",
-        "action": fields["action"],
+        "action": _required_text(where, fields, "action"),
         "actor_type": "agent",
         "actor_id": _optional_text(where, fields, "agent_id"),
         "outcome": _optional_text(where, fields, "decision"),
@@ -160,11 +159,28 @@ def _utc(where: str, value: str) -> datetime:
         raise FatalError(f"{where}: 'observed_at' is not an ISO 8601 timestamp") from None
     if moment.tzinfo is None:
         raise FatalError(f"{where}: 'observed_at' has no time zone offset")
-    return moment.astimezone(UTC).replace(tzinfo=None)
+    try:
+        return moment.astimezone(UTC).replace(tzinfo=None)
+    except OverflowError:
+        raise FatalError(f"{where}: 'observed_at' is out of range in UTC") from None
+
+
+def _required_text(where: str, fields: dict[str, Any], name: str) -> str:
+    value = _optional_text(where, fields, name)
+    if not value:
+        raise FatalError(f"{where}: {name!r} is missing or empty")
+    return value
 
 
 def _optional_text(where: str, fields: dict[str, Any], name: str) -> str | None:
+    """A string field, checked here so Arrow never meets a lone surrogate (`"\\ud800"`)."""
     value = fields.get(name)
-    if value is None or isinstance(value, str):
-        return value
-    raise FatalError(f"{where}: {name!r} is not a string")
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise FatalError(f"{where}: {name!r} is not a string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise FatalError(f"{where}: {name!r} is not valid Unicode (lone surrogate)") from None
+    return value
