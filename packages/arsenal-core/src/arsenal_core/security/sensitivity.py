@@ -277,8 +277,8 @@ def _is_boolean_dtype(dtype: str) -> bool:
     return _normalized_dtype(dtype) in _BOOLEAN_DTYPES
 
 
-def _as_text(value: object) -> str | None:
-    """A sample as text for PII matching; ``None`` when it has no usable text form."""
+def sample_text(value: object) -> str | None:
+    """A sample as text (bytes decoded as UTF-8); ``None`` when it has no usable text form."""
     if value is None:
         return None
     if isinstance(value, str):
@@ -295,7 +295,7 @@ def _as_text(value: object) -> str | None:
 
 def has_pii_sample(samples: tuple[object, ...]) -> bool:
     for sample in samples:
-        text = _as_text(sample)
+        text = sample_text(sample)
         if text and match_pii(text) is not None:
             return True
     return False

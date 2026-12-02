@@ -1,5 +1,12 @@
-"""Egress boundary: secret/PII patterns, redaction, and column sensitivity."""
+"""Egress boundary: secret/PII patterns, redaction, column sensitivity, LLM view."""
 
+from arsenal_core.security.egress import (
+    FREE_TEXT_PREVIEW_CHARS,
+    LlmColumn,
+    llm_columns,
+    preview_value,
+)
+from arsenal_core.security.injection import InjectionHit, find_injection
 from arsenal_core.security.overrides import Overrides, load_overrides
 from arsenal_core.security.patterns import (
     MASK,
@@ -21,17 +28,23 @@ from arsenal_core.security.sensitivity import (
 __all__ = [
     "CATEGORICAL_MAX_DISTINCT",
     "CATEGORICAL_MAX_RATIO",
+    "FREE_TEXT_PREVIEW_CHARS",
     "MASK",
     "ColumnProfile",
+    "InjectionHit",
+    "LlmColumn",
     "Overrides",
     "Pattern",
     "Sensitivity",
     "classify",
+    "find_injection",
+    "llm_columns",
     "load_overrides",
     "load_patterns",
     "mask_pii",
     "match_pii",
     "match_secret",
+    "preview_value",
     "redact",
     "redact_url",
 ]
