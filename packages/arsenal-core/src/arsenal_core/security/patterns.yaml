@@ -1,0 +1,69 @@
+# Secret and PII value patterns shared by every egress path (LLM prompts, previews,
+# error text, Pilum endpoints). Format follows clawscan `rules/builtin.yaml`.
+#
+#   id         stable identifier
+#   name       human label; secret names are Censor's existing evidence strings
+#   kind       secret | pii
+#   severity   high | medium | low (informational; not used for matching)
+#   regex      Python `re` syntax, matched with `search` (anywhere in the text)
+#   validator  optional post-check on a match: luhn
+#
+# Order matters: `match_secret` / `match_pii` return the first pattern that matches.
+# The generic `sk-` entry precedes `sk-ant-` so Censor keeps reporting "API secret key".
+#
+# Bank account numbers are deliberately NOT listed. Korean account formats vary by
+# bank (10-14 digits, arbitrary dash grouping) and a candidate regex also matches
+# order ids, phone numbers, invoice and tracking numbers, with no checksum to
+# filter them. Account columns are caught by column name (`account`) instead.
+patterns:
+  - id: aws-access-key
+    name: AWS access key
+    kind: secret
+    severity: high
+    regex: '\bAKIA[0-9A-Z]{16}\b'
+  - id: github-token
+    name: GitHub token
+    kind: secret
+    severity: high
+    regex: '\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,})\b'
+  - id: slack-token
+    name: Slack token
+    kind: secret
+    severity: high
+    regex: '\bxox[baprs]-[A-Za-z0-9-]{10,}\b'
+  - id: api-secret-key
+    name: API secret key
+    kind: secret
+    severity: high
+    regex: '(?<![\w/.-])sk-[A-Za-z0-9_-]{20,}\b'
+  - id: anthropic-api-key
+    name: Anthropic API key
+    kind: secret
+    severity: high
+    regex: '(?<![\w/.-])sk-ant-[A-Za-z0-9_-]{20,}\b'
+  - id: private-key
+    name: private key
+    kind: secret
+    severity: high
+    regex: '-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----'
+  - id: email
+    name: email address
+    kind: pii
+    severity: medium
+    regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+  - id: kr-mobile
+    name: Korean mobile number
+    kind: pii
+    severity: medium
+    regex: '(?<!\d)01[016789]-?\d{3,4}-?\d{4}(?!\d)'
+  - id: kr-rrn
+    name: resident registration number
+    kind: pii
+    severity: high
+    regex: '(?<!\d)\d{6}-?[1-4]\d{6}(?!\d)'
+  - id: card-number
+    name: card number
+    kind: pii
+    severity: high
+    regex: '(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d])'
+    validator: luhn
