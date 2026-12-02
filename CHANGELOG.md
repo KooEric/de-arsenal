@@ -23,9 +23,11 @@ covered: README [Security model](README.md#security-model).
 
 ### Added
 
-- `arsenal_core.security`: shared `redact`/`redact_url`; secret patterns (AWS, GitHub, Slack,
-  `sk-`, `sk-ant-`, private keys, URL and DSN passwords) and PII value patterns (email, Korean
-  mobile, resident registration number, Luhn-valid card number) in `patterns.yaml`;
+- `arsenal_core.security`: shared `redact`, which masks the secrets a tool holds (and the
+  password inside a URL-shaped secret), and `redact_url`, which masks a URL's password and
+  query values; URL and DSN passwords are masked this way, not by pattern; secret patterns (AWS,
+  GitHub, Slack, `sk-`, `sk-ant-`, private keys) and PII value patterns (email, Korean mobile,
+  resident registration number, Luhn-valid card number) in `patterns.yaml`;
   `classify`, which labels a column `sensitive`, `categorical`, `free_text` or `plain` from
   its name (English and Korean), dtype and sample values; project overrides from
   `sensitivity.yaml` in the working directory (`columns: {"*.memo": sensitive}`, keys
@@ -43,7 +45,9 @@ covered: README [Security model](README.md#security-model).
 - `augur index --no-samples` stores no sample values at all.
 - Censor security items: `sensitivity.yaml` entries that downgrade a sensitive-named column to
   `plain` or `categorical` (warn, every tier); `--dispatch <spec>` (repeatable) lists each
-  Pilum spec's `safety.allow_sensitive` columns (information; a missing path is an error);
+  Pilum spec's `safety.allow_sensitive` columns (information; needs `de-pilum` in Censor's
+  environment, e.g. `uv tool install "de-arsenal[dispatch]" --with de-censor`; a missing path
+  is an error);
   with `--tier standard`, sensitive columns per data target (information) and free-text values
   that look like prompt injection (warn in a project, information for a bare dataset).
   Classification reads the first 10,000 rows and, if it fails or times out, reports "not
@@ -64,6 +68,10 @@ covered: README [Security model](README.md#security-model).
   checks even when nothing would be sent. There is no flag that skips it. `pilum plan` prints
   the same finding to stderr as a warning and exits 0. Fix a refused spec by sending only the
   needed columns with `body`, or by listing the column under `safety.allow_sensitive`.
+  Number, date and boolean columns are judged by name only (their values are not matched
+  against PII patterns, so a 19-digit id or a 13-digit sequence is not a card or resident
+  number), as in Augur, `arsenal peek` and Censor. `pilum plan` shows non-numeric sample keys
+  the way `arsenal peek` shows cells, so a sensitive key column prints `***`.
   Rolling back to 0.8 requires removing `allow_sensitive`, which 0.8 rejects as unknown.
 - Augur classifies columns at `augur index` and keeps sample values only for `categorical`,
   non-sensitive columns, in `catalog.json` and in the prompt; samples over 100 characters or
@@ -83,8 +91,10 @@ covered: README [Security model](README.md#security-model).
 
 - Augur's repair prompt and `trace.error` no longer carry data values from DuckDB errors:
   quoted literals are masked unless they are catalog or SQL identifiers, then secrets and PII.
-- `arsenal peek` and Augur error messages keep only the first line and mask quoted values,
-  PII and secrets.
+- `arsenal peek`, `augur index` and Augur repair/trace errors keep only DuckDB's first line
+  and mask quoted values, PII and secrets; `pilum` source errors keep the first line with PII
+  and secrets masked. Error text from other commands (`arsenal run`, Gladius, Pugio sources,
+  Pilum endpoint responses) can still quote data values; see README Security model.
 - PII regexes use bounded quantifiers so a scan stays linear on adversarial input.
 
 ## [0.8.2] - 2026-12-01

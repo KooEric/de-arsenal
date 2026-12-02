@@ -28,7 +28,10 @@ uv tool install --force de-vigil                      # Vigil을 쓰고 있었�
 - 나가는 컬럼: `body`와 `text`가 없으면 레코드 전체. 있으면 `url`, `text`, `delete.url`, `body`(중첩 포함)에서
   `{column}`으로 쓴 컬럼. `${NAME}`과 헤더는 세지 않는다.
 - 분류: 컬럼 이름, 보낼 레코드부터 최대 1,000건의 값(이메일, 휴대폰, 주민등록번호, 카드번호, 시크릿 패턴),
-  작업 디렉터리의 `sensitivity.yaml`(데이터셋 이름은 스펙의 `name`).
+  작업 디렉터리의 `sensitivity.yaml`(데이터셋 이름은 스펙의 `name`). 숫자·날짜·불리언 컬럼은 값을 보지 않고
+  이름으로만 판단한다(19자리 id가 카드번호로 걸리지 않게).
+- `pilum plan`의 `sample_keys`에서 숫자가 아닌 키 값은 미리보기 규칙을 따른다. 민감한 키 컬럼(예: `key: [email]`)은
+  `***`로 보인다.
 - 보낼 것이 없는 실행도 점검한다. 업그레이드 뒤 첫 실행에서 멈추지, 데이터가 바뀌는 날 멈추지 않는다.
 - 건너뛰는 실행 옵션은 없다. `--confirm-*`로 풀리지 않는다.
 
@@ -57,7 +60,7 @@ pilum plan dispatch/alerts.yaml
      allow_sensitive: [email]   # 컬럼 이름 전체, 대소문자 무시
    ```
 
-3. 분류가 틀렸다면(예: `account_type`이 아닌데 이름 때문에 걸린 컬럼) 작업 디렉터리의
+3. 분류가 틀렸다면(예: 개인 정보가 없는 내부 참조 번호인데 이름 때문에 걸린 `account_ref`) 작업 디렉터리의
    `sensitivity.yaml`로 바로잡는다. 민감한 이름의 컬럼을 `plain`·`categorical`로 낮추면 Censor가 경고한다.
 
    ```yaml
@@ -110,7 +113,10 @@ arsenal peek '.arsenal/dataset.duckdb:published'
 정보 항목은 점수에 들어가지 않는다. 그래서 `sensitivity.yaml`이 없고 인젝션 의심 텍스트도 없는
 프로젝트의 등급은 0.8과 같다. `sensitivity.yaml`이 있으면 override 항목이 security 점수에 들어가고(낮춘
 것이 없으면 통과), 인젝션 의심 텍스트는 찾았을 때만 경고로 들어간다.
-`--dispatch`로 준 경로가 없으면 오류(종료 코드 2)다. 근거에는 컬럼 이름과 건수만 남고 값은 없다.
+
+`--dispatch`를 쓰려면 Censor와 같은 환경에 `de-pilum`이 있어야 한다
+(`uv tool install "de-arsenal[dispatch]" --with de-censor`). `--dispatch`로 준 경로가 없으면 오류(종료
+코드 2)다. 근거에는 컬럼 이름과 건수만 남고 값은 없다.
 
 ## 6. 선택 — Vigil에서 clawscan 이벤트 읽기
 

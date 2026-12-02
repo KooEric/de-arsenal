@@ -79,7 +79,8 @@ source row count with `arsenal query` before approving `--confirm-deletes`.
 A column classified sensitive (email, phone, card number, ...) among those sent
 stops the run with no flag to skip it (0.9.0+; `pilum plan` warns first). Send
 only the columns needed with `body`, or ask the person whether the column may
-leave; if yes, they list it under `safety.allow_sensitive` in the spec.
+leave; if yes, they list it under `safety.allow_sensitive` in the spec. Do not
+write or edit `sensitivity.yaml` to downgrade a column; ask the person.
 
 ## 4. Failures
 

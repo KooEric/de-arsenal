@@ -20,7 +20,8 @@ pipx install de-arsenal
 ```bash
 arsenal init csv-cleanup      # 레시피로 프로젝트 스캐폴드 (arsenal init --list로 목록)
 arsenal run                   # arsenal.yaml 순서대로 수집→변환 일괄 실행. 재실행 = 재개
-arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
+arsenal peek './data/clean/*.parquet'   # 스키마·NULL 비율·표본 행 (민감한 값은 ***)
+arsenal query "SELECT count(*) FROM './data/clean/*.parquet'"
 ```
 
 `arsenal.yaml` 매니페스트:

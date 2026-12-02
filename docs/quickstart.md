@@ -2,12 +2,12 @@
 
 ## 한 바퀴 돌기
 
-샘플 CSV로 수집 → 변환 → 쿼리 → 검증까지 명령 4개면 된다.
+샘플 CSV로 수집 → 변환 → 미리보기 → 검증까지 명령 4개면 된다.
 
 ```bash
 arsenal init csv-cleanup     # input/sample.csv가 든 프로젝트를 만든다
 arsenal run                  # collect.yaml로 수집한 뒤 transform.yaml로 변환
-arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
+arsenal peek './data/clean/*.parquet'  # 스키마·NULL 비율·표본 행, 민감한 값은 ***
 arsenal check                # 모든 스펙을 실행 없이 검증
 ```
 
@@ -31,7 +31,7 @@ all specs valid
 
 | CLI | 맡는 일 | 명령 |
 |---|---|---|
-| `arsenal` | 프로젝트 전체 (`arsenal.yaml`) | `init`, `check`, `run`, `status`, `query`, `dataset preview` / `apply` / `status` |
+| `arsenal` | 프로젝트 전체 (`arsenal.yaml`) | `init`, `check`, `run`, `status`, `query`, `peek`, `dataset preview` / `apply` / `status` |
 | `pugio` | 수집. 스펙 파일 하나 단위 | `run <spec>`, `status <spec>`, `dlq list <spec>`, `dlq retry <spec> --unit <id>`, `ddl <spec>` |
 | `gladius` | 변환. 스펙 파일 하나 단위 | `compile <spec>`, `run <spec>`, `query <sql>` |
 

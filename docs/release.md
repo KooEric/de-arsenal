@@ -13,7 +13,7 @@ Vigil이 clawscan GuardEvent를 읽는다. 내역은 [CHANGELOG](../CHANGELOG.md
 마이그레이션도 없다. `catalog.json`에 `overrides_digest`가 붙지만 0.8 Augur도 읽는다. 신규 PyPI 프로젝트 없음.
 
 1. 이 PR CI green → `main` 머지
-2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.9.0",
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.9.0",
    산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`. 추가로
    `unzip -l dist/arsenal_core-0.9.0-py3-none-any.whl | grep security/patterns.yaml`(없으면 모든 가리기가
    설치 환경에서 실패한다)와 `unzip -l dist/de_vigil-0.9.0-py3-none-any.whl | grep clawscan`(시작용 룰).
@@ -46,7 +46,7 @@ Vigil이 clawscan GuardEvent를 읽는다. 내역은 [CHANGELOG](../CHANGELOG.md
 `>=0.8,<0.9` 유지, 신규 PyPI 프로젝트 없음.
 
 1. 이 PR CI green → `main` 머지
-2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.2",
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.2",
    산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
 3. 태그 `v0.8.2` 게시: `gh release create v0.8.2 --target <머지 커밋 SHA> --title v0.8.2 --generate-notes`
 4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.2/json`이 모두 `200`.
@@ -70,7 +70,7 @@ Augur에 `--provider local`(키 없는 OpenAI 호환 로컬 서버)이 들어가
 신규 PyPI 프로젝트 없음.
 
 1. 이 PR CI green → `main` 머지
-2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.1",
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.1",
    산출물 30개. 추가로 `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
 3. 태그 `v0.8.1` 게시: `gh release create v0.8.1 --target <머지 커밋 SHA> --title v0.8.1 --generate-notes`
 4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.1/json`이 모두 `200`.
