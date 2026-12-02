@@ -17,12 +17,14 @@ from typer.testing import CliRunner
 from arsenal_core.errors import FatalError
 from arsenal_core.security import Overrides, load_overrides
 from pilum.cli import app
-from pilum.runner import run_dispatch
+from pilum.diff import Action, DispatchPlan
+from pilum.runner import review_dispatch, run_dispatch
 from pilum.sensitive import (
     SENSITIVE_SAMPLE_ROWS,
     blocked_columns,
     check_sensitive,
     column_profiles,
+    sensitivity_sample,
     sent_columns,
 )
 from pilum.spec import DestinationSpec, DispatchSpec
@@ -176,7 +178,8 @@ def test_boolean_column_with_a_sensitive_name_is_plain() -> None:
 
 def test_profiles_count_non_null_values_over_the_sample_only() -> None:
     rows = [{"id": i, "tier": "gold" if i % 2 else None} for i in range(SENSITIVE_SAMPLE_ROWS + 50)]
-    profiles = {profile.name: profile for profile in column_profiles(rows, ["id", "tier"])}
+    sample = sensitivity_sample(DispatchPlan(), rows)
+    profiles = {profile.name: profile for profile in column_profiles(sample, ["id", "tier"])}
     tier, ident = profiles["tier"], profiles["id"]
     assert (tier.dtype, tier.row_count, tier.distinct_count, tier.min_value_count) == (
         "VARCHAR",
@@ -246,3 +249,55 @@ def test_profiles_infer_dates_and_survive_values_json_cannot_hold() -> None:
     profiles = {profile.name: profile for profile in column_profiles(rows, ["at", "on", "x"])}
     assert (profiles["at"].dtype, profiles["on"].dtype) == ("TIMESTAMP", "DATE")
     assert profiles["x"].dtype == "VARCHAR" and profiles["x"].distinct_count == 2
+
+
+def _action(kind: Any, record: dict[str, Any]) -> Action:
+    return Action(
+        kind=kind,
+        record_key=json.dumps({"id": record["id"]}),
+        content_hash=None if kind == "delete" else "h",
+        dispatch_id=f"d{record['id']}",
+        record=record,
+    )
+
+
+def test_sample_takes_records_being_sent_first_then_fills_from_the_head() -> None:
+    rows = [{"id": i} for i in range(SENSITIVE_SAMPLE_ROWS + 10)]
+    tail = rows[-3:]
+    plan = DispatchPlan(
+        actions=[*(_action("update", row) for row in tail), _action("delete", {"id": -1})]
+    )
+    sample = sensitivity_sample(plan, rows)
+    assert len(sample) == SENSITIVE_SAMPLE_ROWS
+    assert list(sample[:3]) == tail  # sent records lead; the delete's key-only record is not a row
+    assert [row["id"] for row in sample[3:6]] == [0, 1, 2]
+    assert len({id(row) for row in sample}) == len(sample)  # no record twice
+
+
+def test_sample_is_capped_when_more_records_are_sent_than_the_limit() -> None:
+    rows = [{"id": i} for i in range(SENSITIVE_SAMPLE_ROWS + 10)]
+    plan = DispatchPlan(actions=[_action("insert", row) for row in rows])
+    assert list(sensitivity_sample(plan, rows)) == rows[:SENSITIVE_SAMPLE_ROWS]
+
+
+def test_a_pii_record_appended_after_a_clean_head_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    clean = [{"id": i, "memo": "note"} for i in range(SENSITIVE_SAMPLE_ROWS)]
+    write_rows(tmp_path, clean)
+    requests: list[httpx.Request] = []
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: requests.append(r) or httpx.Response(200))
+    )
+    spec = dispatch_spec(root=tmp_path)
+    assert run_dispatch(spec, client=client).inserted == SENSITIVE_SAMPLE_ROWS
+
+    leaked = {"id": SENSITIVE_SAMPLE_ROWS, "memo": "kim@example.com 010-1234-5678"}
+    write_rows(tmp_path, [*clean, leaked])
+    _, blocked = review_dispatch(spec, Overrides.empty())
+    assert blocked == ("memo",)
+    with pytest.raises(FatalError, match="memo") as err:
+        run_dispatch(spec, client=client)
+    assert "kim@example.com" not in str(err.value)
+    assert len(requests) == SENSITIVE_SAMPLE_ROWS

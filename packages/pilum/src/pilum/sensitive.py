@@ -1,8 +1,9 @@
 """PL-ADR-6: refuse to send sensitive columns the spec does not allow.
 
 Which columns leave is read from the destination templates; each one is classified
-with ``arsenal_core.security.classify`` over the first ``SENSITIVE_SAMPLE_ROWS``
-source rows and ``sensitivity.yaml`` (dataset name = the dispatch name). A
+with ``arsenal_core.security.classify`` over up to ``SENSITIVE_SAMPLE_ROWS`` records
+(the ones this run sends first, then the source head) and ``sensitivity.yaml``
+(dataset name = the dispatch name). A
 ``sensitive`` column must be listed in ``safety.allow_sensitive``; there is no
 run-time flag that skips this, so every allowance is in the reviewed spec file.
 Messages carry column names only, never values.
@@ -11,13 +12,15 @@ Messages carry column names only, never values.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date, datetime
+from itertools import chain, islice
 from typing import Any, Final
 
 from arsenal_core.errors import FatalError
 from arsenal_core.execution.canonical import canonical_json
 from arsenal_core.security import ColumnProfile, Overrides, Sensitivity, classify
+from pilum.diff import DispatchPlan
 from pilum.spec import DestinationSpec, DispatchSpec, body_fields, record_fields
 
 SENSITIVE_SAMPLE_ROWS: Final = 1000
@@ -78,18 +81,40 @@ def _profile(name: str, values: list[object]) -> ColumnProfile:
     )
 
 
+def sensitivity_sample(
+    plan: DispatchPlan, rows: Sequence[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """Up to ``SENSITIVE_SAMPLE_ROWS`` records: those the run sends, then the source head.
+
+    The records being sent come first, so a PII value in a newly added row is
+    seen even when the already-sent head is clean. Delete actions carry key
+    columns only and are not source rows; those keys are checked by name.
+    This is the only place the sample size is applied.
+    """
+
+    sent = (action.record for action in plan.actions if action.kind != "delete")
+    seen: set[int] = set()
+
+    def unique(records: Iterator[Mapping[str, Any]]) -> Iterator[Mapping[str, Any]]:
+        for record in records:
+            if id(record) not in seen:
+                seen.add(id(record))
+                yield record
+
+    return list(islice(unique(chain(sent, rows)), SENSITIVE_SAMPLE_ROWS))
+
+
 def column_profiles(
     rows: Sequence[Mapping[str, Any]], columns: Sequence[str]
 ) -> tuple[ColumnProfile, ...]:
-    """One profile per column, all counted over the same first-N-rows sample.
+    """One profile per column, all counted over the same rows (the sample).
 
     Rows are the JSON-safe records Pilum sends, so the dtype is inferred from the
     Python values (dates arrive as ISO strings and take the string path; only
     the boolean/plain distinction matters once name and value rules have run).
     """
 
-    sample = rows[:SENSITIVE_SAMPLE_ROWS]
-    return tuple(_profile(name, [row.get(name) for row in sample]) for name in columns)
+    return tuple(_profile(name, [row.get(name) for row in rows]) for name in columns)
 
 
 def blocked_columns(
@@ -97,6 +122,7 @@ def blocked_columns(
 ) -> tuple[str, ...]:
     """Sent columns that classify ``sensitive`` and are not in ``safety.allow_sensitive``.
 
+    ``rows`` is the sample to classify over, normally ``sensitivity_sample(plan, rows)``.
     ``allow_sensitive`` matches column names case-insensitively, like
     ``sensitivity.yaml`` keys and DuckDB identifiers.
     """

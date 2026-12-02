@@ -78,7 +78,8 @@ new version is sent normally and the dead letter is dropped.
   like "every record was removed".
 - **Sensitive columns.** A run whose sent columns (the whole record without a
   `body`, otherwise the `{column}`s the templates use) include one classified
-  `sensitive` — by name, by a PII or secret value in the first 1,000 rows, or by
+  `sensitive` — by name, by a PII or secret value in up to 1,000 records (those
+  being sent first, then the source head), or by
   `sensitivity.yaml` (dataset name = dispatch `name`) — is refused unless the
   column is listed in `safety.allow_sensitive`. There is no flag that skips this;
   `pilum plan` shows the same finding as a warning.

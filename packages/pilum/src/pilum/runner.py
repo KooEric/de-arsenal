@@ -14,7 +14,7 @@ from arsenal_core.security import Overrides, load_overrides
 from pilum.destination import DeliveryExhausted, Destination, RecordRejected
 from pilum.diff import DispatchPlan, build_plan, read_source
 from pilum.ledger import Ledger, RunLock, ledger_path
-from pilum.sensitive import SENSITIVE_SAMPLE_ROWS, blocked_columns, check_sensitive
+from pilum.sensitive import blocked_columns, check_sensitive, sensitivity_sample
 from pilum.spec import DispatchSpec
 
 
@@ -56,7 +56,7 @@ def review_dispatch(
         overrides = load_overrides(Path.cwd())
     rows = read_source(spec.source)
     plan = _plan(spec, rows)
-    return plan, blocked_columns(spec, rows[:SENSITIVE_SAMPLE_ROWS], overrides)
+    return plan, blocked_columns(spec, sensitivity_sample(plan, rows), overrides)
 
 
 def _plan(spec: DispatchSpec, rows: list[dict[str, Any]]) -> DispatchPlan:
@@ -119,7 +119,7 @@ def run_dispatch(
                 confirm_deletes=confirm_deletes,
             )
             # PL-ADR-6: before the first request; no flag skips it.
-            check_sensitive(spec, rows[:SENSITIVE_SAMPLE_ROWS], overrides)
+            check_sensitive(spec, sensitivity_sample(plan, rows), overrides)
             report = RunReport(dispatch=spec.name, unchanged=plan.unchanged, dead=plan.dead)
             try:
                 _send_all(spec, plan, ledger, destination, report)
