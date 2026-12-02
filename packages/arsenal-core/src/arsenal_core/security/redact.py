@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from urllib.parse import parse_qsl, quote_plus, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote_plus, unquote, urlsplit, urlunsplit
 
 from arsenal_core.security.patterns import MASK
 
@@ -28,27 +28,51 @@ def redact_url(url: str, *, mask: str = MASK) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
 
 
-def _url_password(secret: str) -> str | None:
+def _url_passwords(secret: str) -> tuple[str, ...]:
     if "://" not in secret:
-        return None
+        return ()
     try:
-        return urlsplit(secret).password
+        password = urlsplit(secret).password
     except ValueError:
-        return None
+        return ()
+    return (password, unquote(password)) if password else ()
 
 
-def _needles(secrets: Iterable[str]) -> list[str]:
+def _needles(secrets: Iterable[str]) -> set[str]:
     found: set[str] = set()
     for secret in secrets:
-        for needle in (secret, _url_password(secret)):
-            if needle and len(needle) >= _MIN_SECRET:
+        for needle in (secret, *_url_passwords(secret)):
+            if len(needle) >= _MIN_SECRET:
                 found.add(needle)
-    return sorted(found, key=lambda needle: (-len(needle), needle))
+    return found
+
+
+def _spans(text: str, needles: Iterable[str]) -> list[tuple[int, int]]:
+    """Every occurrence of every needle, overlapping ones merged."""
+    hits: list[tuple[int, int]] = []
+    for needle in needles:
+        start = text.find(needle)
+        while start != -1:
+            hits.append((start, start + len(needle)))
+            start = text.find(needle, start + 1)
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(hits):
+        if merged and start < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 def redact(text: str, secrets: Iterable[str], *, mask: str = MASK) -> str:
-    """Replace every secret of 4+ chars (and a URL secret's password), longest first."""
+    """Mask every secret of 4+ chars (and a URL secret's password) in one pass.
 
-    for needle in _needles(secrets):
-        text = text.replace(needle, mask)
-    return text
+    Overlapping occurrences, of one secret or of several, become a single mask.
+    """
+
+    pieces: list[str] = []
+    cursor = 0
+    for start, end in _spans(text, _needles(secrets)):
+        pieces += [text[cursor:start], mask]
+        cursor = end
+    return "".join(pieces) + text[cursor:]

@@ -6,7 +6,11 @@
 #   kind       secret | pii
 #   severity   high | medium | low (informational; not used for matching)
 #   regex      Python `re` syntax, matched with `search` (anywhere in the text)
-#   validator  optional post-check on a match: luhn
+#   validator  optional post-check on a match: luhn, rrn_date
+#
+# Every quantifier on a PII regex is bounded and each pattern refuses to start in
+# the middle of a run it could have started earlier, so a scan stays linear on
+# adversarial input (long runs of letters, digits, `1-1-1-...`).
 #
 # Order matters: `match_secret` / `match_pii` return the first pattern that matches.
 # The generic `sk-` entry precedes `sk-ant-` so Censor keeps reporting "API secret key".
@@ -50,7 +54,7 @@ patterns:
     name: email address
     kind: pii
     severity: medium
-    regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+    regex: '(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,63}'
   - id: kr-mobile
     name: Korean mobile number
     kind: pii
@@ -61,9 +65,11 @@ patterns:
     kind: pii
     severity: high
     regex: '(?<!\d)\d{6}-?[1-4]\d{6}(?!\d)'
+    validator: rrn_date
   - id: card-number
     name: card number
     kind: pii
     severity: high
-    regex: '(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d])'
+    # Not after a digit or a digit plus separator (`7-4111...`); a letter plus dash is fine.
+    regex: '(?<!\d)(?<!\d[ -])\d(?:[ -]?\d){12,18}(?!\d)'
     validator: luhn

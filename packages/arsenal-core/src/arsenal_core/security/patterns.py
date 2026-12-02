@@ -14,10 +14,10 @@ import yaml
 MASK: Final = "***"
 _RESOURCE: Final = "patterns.yaml"
 _KINDS: Final = frozenset({"secret", "pii"})
-_VALIDATORS: Final = frozenset({"luhn"})
+_VALIDATORS: Final = frozenset({"luhn", "rrn_date"})
 
 Kind = Literal["secret", "pii"]
-Validator = Literal["luhn"]
+Validator = Literal["luhn", "rrn_date"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,11 +30,44 @@ class Pattern:
     regex: re.Pattern[str]
     validator: Validator | None = None
 
-    def matches(self, text: str) -> Iterator[re.Match[str]]:
-        """Regex matches that also pass the validator."""
+    def matches(self, text: str) -> Iterator[tuple[int, int]]:
+        """``(start, end)`` spans of regex matches that pass the validator.
+
+        A validator may accept a shorter prefix of the match (a card number followed
+        by more digit groups), so the span can end before the regex match does.
+        """
         for found in self.regex.finditer(text):
-            if self.validator is None or _luhn(found.group()):
-                yield found
+            end = _validated_end(self.validator, found.group())
+            if end is not None:
+                yield found.start(), found.start() + end
+
+
+def _validated_end(validator: Validator | None, candidate: str) -> int | None:
+    if validator is None:
+        return len(candidate)
+    if validator == "rrn_date":
+        return len(candidate) if _plausible_yymmdd(candidate[:6]) else None
+    return _luhn_end(candidate)
+
+
+def _plausible_yymmdd(digits: str) -> bool:
+    month, day = int(digits[2:4]), int(digits[4:6])
+    return 1 <= month <= 12 and 1 <= day <= 31
+
+
+def _luhn_end(candidate: str) -> int | None:
+    """Longest 13-19 digit prefix ending at a group boundary that passes Luhn."""
+    ends = [len(candidate)]
+    count = 0
+    for index, char in enumerate(candidate):
+        if char.isdigit():
+            count += 1
+        elif 13 <= count <= 19:
+            ends.append(index)
+    for end in sorted(set(ends), reverse=True):
+        if _luhn(candidate[:end]):
+            return end
+    return None
 
 
 def _luhn(candidate: str) -> bool:
@@ -44,7 +77,7 @@ def _luhn(candidate: str) -> bool:
         if index % 2 == 1:
             digit = digit * 2 - 9 if digit > 4 else digit * 2
         total += digit
-    return bool(digits) and total % 10 == 0
+    return 13 <= len(digits) <= 19 and total % 10 == 0
 
 
 def _parse_entry(entry: object, position: int) -> Pattern:
@@ -113,7 +146,11 @@ def match_pii(value: str) -> str | None:
 def mask_pii(text: str, *, mask: str = MASK) -> str:
     """Replace every validated PII match in ``text`` with ``mask``."""
     for pattern in _of_kind("pii"):
-        spans = [found.span() for found in pattern.matches(text)]
-        for start, end in reversed(spans):
-            text = text[:start] + mask + text[end:]
+        pieces: list[str] = []
+        cursor = 0
+        for start, end in pattern.matches(text):
+            pieces += [text[cursor:start], mask]
+            cursor = end
+        if pieces:
+            text = "".join(pieces) + text[cursor:]
     return text

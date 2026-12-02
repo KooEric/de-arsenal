@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from arsenal_core.security import (
@@ -98,3 +100,68 @@ _ENTRY = "patterns:\n  - {id: x, name: x, kind: pii, regex: a"
 def test_malformed_patterns_raise(document: str, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         parse_patterns(document)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "QUJD" * 50_000,
+        "1-" * 100_000,
+        "1 " * 100_000,
+        "a@" * 100_000,
+        "a." * 100_000 + "@",
+        "x@" + "a." * 100_000,
+        "-----BEGIN " + "A " * 100_000,
+        "1" * 200_000,
+    ],
+    ids=[
+        "letters",
+        "digit-dash",
+        "digit-space",
+        "at-runs",
+        "dotted-local",
+        "dotted-domain",
+        "key-header",
+        "digits",
+    ],
+)
+def test_adversarial_input_is_fast(text: str) -> None:
+    started = time.perf_counter()
+    match_pii(text)
+    mask_pii(text)
+    match_secret(text)
+    assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize("value", ["1764633600000", "order 1234561234567"])
+def test_rrn_requires_plausible_birth_date(value: str) -> None:
+    assert match_pii(value) is None
+
+
+def test_rrn_with_valid_date_matches() -> None:
+    assert match_pii("900101-1234567") == "resident registration number"
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("4111 1111 1111 1111 12", "*** 12"),
+        ("card 4111 1111 1111 1111 03 26", "card *** 03 26"),
+        ("x-4111111111111111", "x-***"),
+    ],
+)
+def test_card_found_in_longer_digit_runs(text: str, masked: str) -> None:
+    assert match_pii(text) == "card number"
+    assert mask_pii(text) == masked
+
+
+def test_card_not_matched_after_digit_dash() -> None:
+    assert match_pii("7-4111111111111111") is None
+
+
+def test_redact_overlapping_secrets() -> None:
+    assert redact("abcdefghi", ["abcdef", "defghi"]) == "***"
+
+
+def test_redact_masks_percent_decoded_url_password() -> None:
+    assert redact("auth p@ss!word failed", ["postgres://u:p%40ss%21word@h/db"]) == "auth *** failed"
