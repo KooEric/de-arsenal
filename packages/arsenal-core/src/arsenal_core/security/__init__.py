@@ -5,6 +5,7 @@ from arsenal_core.security.egress import (
     LlmColumn,
     llm_columns,
     preview_value,
+    printable,
 )
 from arsenal_core.security.injection import InjectionHit, find_injection
 from arsenal_core.security.overrides import Overrides, load_overrides
@@ -50,6 +51,7 @@ __all__ = [
     "match_pii",
     "match_secret",
     "preview_value",
+    "printable",
     "redact",
     "redact_url",
 ]

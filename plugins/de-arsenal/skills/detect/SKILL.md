@@ -50,6 +50,8 @@ alert at that severity or above. Exit 2 is an input problem: a missing column,
 
 Report alerts in words: which rule, how many events, the actor and time of a
 few. Look at them with `arsenal peek './data/alerts/*.parquet' --rows 20`.
+Personal fields such as the actor may show as `***`; report those by count and
+rule, not by value.
 
 From `coverage`, say which techniques have no rule and which columns are mostly
 NULL. A rule that reads a NULL column cannot fire.

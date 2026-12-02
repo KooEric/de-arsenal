@@ -30,6 +30,7 @@ from arsenal_core.security import (
     mask_pii,
     mask_secrets,
     preview_value,
+    printable,
 )
 from arsenal_core.security.sensitivity import is_plain_dtype, sample_text
 
@@ -40,8 +41,6 @@ MAX_LINE_CHARS: t.Final = 120
 
 _GLOB_CHARS: t.Final = frozenset("*?[{")
 _DUCKDB_TABLE: t.Final = re.compile(r"^(?P<db>.+\.duckdb):(?P<table>[^:/\\]+)$", re.IGNORECASE)
-# Same set as arsenal_core.security.egress: controls and bidi overrides become spaces.
-_UNSAFE_CHARS: t.Final = re.compile(r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]")
 _QUOTED: t.Final = re.compile(r"'(?:[^']|'')*'?|\"(?:[^\"]|\"\")*\"?")
 _ALIAS: t.Final = "peek_src"
 
@@ -62,10 +61,6 @@ class PeekReport:
     columns: tuple[PeekColumn, ...]
     rows: tuple[tuple[str, ...], ...]
     row_count: int = 0
-
-
-def _printable(text: str) -> str:
-    return _UNSAFE_CHARS.sub(" ", text)
 
 
 def default_dataset(source: str) -> str:
@@ -161,13 +156,16 @@ def _cell(value: object, sensitivity: Sensitivity, show_sensitive: bool) -> str:
     if not show_sensitive:
         return preview_value(value, sensitivity)
     text = sample_text(value)
-    return "" if text is None else _printable(text)
+    return "" if text is None else printable(text)
 
 
 def _safe_error(exc: Exception, source: str) -> str:
-    """DuckDB's first line with every quoted span except the source path masked."""
+    """DuckDB's first line with every quoted span masked except the source path (and,
+    for ``<file>.duckdb:<table>``, the database path)."""
     line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-    keep = {f"'{source}'", f'"{source}"', _quote_literal(source)}
+    found = _DUCKDB_TABLE.match(source)
+    paths = (source, found["db"]) if found else (source,)
+    keep = {quoted for p in paths for quoted in (f"'{p}'", f'"{p}"', _quote_literal(p))}
     return _QUOTED.sub(lambda m: m[0] if m[0] in keep else MASK, line)
 
 
@@ -214,7 +212,7 @@ def peek_source(
 
 
 def _clip(text: str, width: int = MAX_CELL_CHARS) -> str:
-    text = _printable(text)
+    text = printable(text)
     return text if len(text) <= width else text[: width - 1] + "…"
 
 

@@ -301,3 +301,31 @@ def test_llm_columns_drop_secret_categorical_samples():
     )
     (column,) = llm_columns([(profile, Sensitivity.CATEGORICAL)])
     assert column.samples == ("paid",)
+
+
+AWS_KEY = "AKIAIOSFODNN7EXAMPLE"
+ANTHROPIC_KEY = "sk-ant-api03-" + "Q" * 40
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        f"zzz secret {AWS_KEY}",
+        f"please rotate this key now: {ANTHROPIC_KEY} thanks",
+    ],
+)
+@pytest.mark.parametrize(
+    "sensitivity", [Sensitivity.FREE_TEXT, Sensitivity.CATEGORICAL, Sensitivity.PLAIN]
+)
+def test_preview_masks_secrets_before_truncation(value: str, sensitivity: Sensitivity) -> None:
+    shown = preview_value(value, sensitivity)
+    assert MASK in shown
+    for prefix in ("AKIAIOSF", "sk-ant-api"):
+        assert prefix not in shown
+
+
+def test_printable_replaces_control_and_bidi_characters() -> None:
+    from arsenal_core.security import printable
+
+    assert printable("a\x1b[2J\nb‮c⁦d") == "a [2J b c d"
+    assert printable("plain text") == "plain text"

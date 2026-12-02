@@ -9,7 +9,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from arsenal_core.security.injection import find_injection
-from arsenal_core.security.patterns import MASK, mask_pii, match_pii, match_secret
+from arsenal_core.security.patterns import MASK, mask_pii, mask_secrets, match_pii, match_secret
 from arsenal_core.security.sensitivity import ColumnProfile, Sensitivity, sample_text
 
 FREE_TEXT_PREVIEW_CHARS: Final = 40
@@ -20,8 +20,14 @@ LLM_SAMPLE_MAX_CHARS: Final = 100
 _UNSAFE_CHARS: Final = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 
-def _printable(text: str) -> str:
+def printable(text: str) -> str:
+    """``text`` with control and bidi characters replaced by spaces, safe for a terminal."""
     return _UNSAFE_CHARS.sub(" ", text)
+
+
+def _masked(text: str) -> str:
+    """Secrets and PII masked, then made printable (before any truncation)."""
+    return printable(mask_pii(mask_secrets(text)))
 
 
 class LlmColumn(BaseModel):
@@ -43,7 +49,7 @@ def _llm_sample(sample: object) -> str | None:
         return None
     if match_pii(text) is not None or match_secret(text) is not None:
         return None
-    return _printable(text)
+    return printable(text)
 
 
 def _llm_samples(samples: tuple[object, ...]) -> tuple[str, ...]:
@@ -70,7 +76,7 @@ def llm_columns(
 def _free_text_preview(text: str) -> str:
     if find_injection(text) is not None:
         return f"[의심 텍스트 생략: {len(text)}자]"
-    shown = _printable(mask_pii(text))
+    shown = _masked(text)
     if len(shown) <= FREE_TEXT_PREVIEW_CHARS:
         return shown
     return shown[:FREE_TEXT_PREVIEW_CHARS] + "…"
@@ -79,7 +85,7 @@ def _free_text_preview(text: str) -> str:
 def preview_value(value: object, sensitivity: Sensitivity) -> str:
     """A cell as it may be shown: sensitive masked, free text cut and injection hidden.
 
-    PII inside any shown text is masked, and control and bidi characters become spaces.
+    Secrets and PII inside any shown text are masked, and control and bidi characters become spaces.
     Never raises: ``None`` and values whose ``__str__`` fails become ``""``.
     """
     if value is None:
@@ -91,4 +97,4 @@ def preview_value(value: object, sensitivity: Sensitivity) -> str:
         return ""
     if sensitivity is Sensitivity.FREE_TEXT:
         return _free_text_preview(text)
-    return _printable(mask_pii(text))
+    return _masked(text)

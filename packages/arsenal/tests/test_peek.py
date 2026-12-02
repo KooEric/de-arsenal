@@ -184,3 +184,20 @@ def test_no_skill_previews_raw_rows() -> None:
         assert "--show-sensitive" not in text, skill
         for line in text.splitlines():
             assert not ("SELECT *" in line and "LIMIT" in line), (skill, line)
+
+
+def test_peek_hides_secret_in_free_text_row(tmp_path: Path) -> None:
+    memo = [f"delivery note {i:05d}" for i in range(20_000)]
+    memo[1] = "zzz secret AKIAIOSFODNN7EXAMPLE"
+    src = write_parquet(tmp_path / "clean", {"memo": memo})
+    result = runner.invoke(app, ["peek", src, "--rows", "3"])
+    assert result.exit_code == 0, result.output
+    assert "free_text" in result.output
+    assert "AKIAIOSF" not in result.output
+
+
+def test_error_keeps_duckdb_path_readable(tmp_path: Path) -> None:
+    source = str(tmp_path / "nope.duckdb") + ":t"
+    with pytest.raises(FatalError) as excinfo:
+        peek_source(source, overrides=Overrides.empty())
+    assert str(tmp_path / "nope.duckdb") in str(excinfo.value)
