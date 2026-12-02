@@ -507,3 +507,18 @@ def test_min_value_count_must_not_be_negative() -> None:
 def test_secret_sample_is_sensitive(secret: str) -> None:
     profile = col("status", samples=("paid", secret), distinct=2, rows=100, min_count=2)
     assert classify(profile) is Sensitivity.SENSITIVE
+
+
+def test_original_items_keep_the_key_as_written(tmp_path: Path) -> None:
+    o = load_overrides(
+        _write(tmp_path, "columns:\n  orders.cardNo: plain\n  '*.homeAddr': sensitive\n")
+    )
+    assert o.original_items() == (
+        ("*.homeAddr", Sensitivity.SENSITIVE),
+        ("orders.cardNo", Sensitivity.PLAIN),
+    )
+    assert o.items() == (
+        ("*.homeaddr", Sensitivity.SENSITIVE),
+        ("orders.cardno", Sensitivity.PLAIN),
+    )
+    assert o.lookup("ORDERS", "CARDNO") is Sensitivity.PLAIN

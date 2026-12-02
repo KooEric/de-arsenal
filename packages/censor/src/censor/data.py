@@ -13,7 +13,6 @@ from typing import Any, Final
 import duckdb
 
 from arsenal_core.errors import FatalError
-from arsenal_core.security import CATEGORICAL_MAX_DISTINCT
 from arsenal_core.security.sensitivity import is_plain_dtype
 from censor.limits import Scale, list_files, measure_files
 from censor.reading import Profile
@@ -21,7 +20,9 @@ from censor.target import DataTarget, DuckDBTarget, FilesTarget, ScanOptions
 from gladius.compile.ident import quote_ident
 
 SAMPLE_SEED: Final = 42
-SAMPLE_VALUES: Final = 20  # non-null values kept per string-ish column, for classification
+# Egress classification reads the first rows only, as Augur's catalog does.
+EGRESS_ROW_LIMIT: Final = 10_000
+EGRESS_SAMPLE_VALUES: Final = 100  # most frequent non-null values kept per text column
 _HASH_BUCKETS: Final = 10_000
 _COMPRESSION_SUFFIXES: Final = (".gz", ".zst", ".bz2")
 _READERS: Final = {
@@ -249,50 +250,60 @@ def _moment(epoch: object) -> datetime | None:
 
 def _text_columns(source: DataSource) -> list[str]:
     """Columns whose dtype is not plain: the ones whose values could carry text."""
-    return [c for c, t in zip(source.columns, source.types, strict=False) if not is_plain_dtype(t)]
+    pairs = zip(source.columns, source.types, strict=True)
+    return [c for c, t in pairs if not is_plain_dtype(t)]
+
+
+ColumnStats = tuple[tuple[str, ...], int, int, int | None]
+
+
+def _column_stats(source: DataSource, column: str) -> ColumnStats:
+    """(most frequent values, distinct count, non-null rows, rarest value's count).
+
+    Bounded like Augur's catalog: all four are counted over the first
+    `EGRESS_ROW_LIMIT` rows of the narrowed relation, NULLs excluded, and at most
+    `EGRESS_SAMPLE_VALUES` values come back, so a huge table costs one small scan.
+    """
+    q = quote_ident(column)
+    sql = (
+        f"WITH base AS (SELECT {q} AS raw FROM {source.relation} LIMIT {EGRESS_ROW_LIMIT}),"
+        " grouped AS (SELECT raw, count(*) AS n FROM base WHERE raw IS NOT NULL GROUP BY raw)"
+        " SELECT CAST(raw AS VARCHAR) AS v, count(*) OVER () AS d,"
+        " sum(n) OVER () AS non_null, min(n) OVER () AS least"
+        f" FROM grouped ORDER BY n DESC, v LIMIT {EGRESS_SAMPLE_VALUES}"
+    )
+    rows = run_query(source, sql, source.timeout_seconds)
+    if not rows:
+        return (), 0, 0, None
+    _, distinct, non_null, least = rows[0]
+    return tuple(str(r[0]) for r in rows), int(distinct), int(non_null), int(least)
 
 
 def _egress_inputs(source: DataSource) -> dict[str, Any]:
-    """Samples and counts that `classify` needs, over the same rows `profile` reads.
-
-    Counts cover non-null rows only; the rarest-value count is read only for columns
-    with few enough distinct values to be categorical, so no wide GROUP BY runs.
-    """
-    columns = _text_columns(source)
-    types = dict(zip(source.columns, source.types, strict=False))
-    if not columns:
-        return {"column_types": types}
-    timeout, relation = source.timeout_seconds, source.relation
-    select = [f"count(DISTINCT {quote_ident(c)}), count({quote_ident(c)})" for c in columns]
-    row = run_query(source, f"SELECT {', '.join(select)} FROM {relation}", timeout)[0]
-    distinct = {c: int(row[2 * i]) for i, c in enumerate(columns)}
-    non_null = {c: int(row[2 * i + 1]) for i, c in enumerate(columns)}
+    """Samples and counts that `classify` needs, one bounded query per text column."""
     samples: dict[str, tuple[str, ...]] = {}
+    distinct: dict[str, int] = {}
+    non_null: dict[str, int] = {}
     least: dict[str, int] = {}
-    for c in columns:
-        q = quote_ident(c)
-        values = run_query(
-            source,
-            f"SELECT {q}::VARCHAR FROM {relation} WHERE {q} IS NOT NULL LIMIT {SAMPLE_VALUES}",
-            timeout,
-        )
-        samples[c] = tuple(str(v[0]) for v in values)
-        if 0 < distinct[c] <= CATEGORICAL_MAX_DISTINCT:
-            least[c] = int(
-                run_query(
-                    source,
-                    f"SELECT min(n) FROM (SELECT count(*) AS n FROM {relation} "
-                    f"WHERE {q} IS NOT NULL GROUP BY {q})",
-                    timeout,
-                )[0][0]
-            )
+    for c in _text_columns(source):
+        samples[c], distinct[c], non_null[c], rarest = _column_stats(source, c)
+        if rarest is not None:
+            least[c] = rarest
     return {
-        "column_types": types,
         "column_samples": samples,
         "distinct_counts": distinct,
         "non_null_counts": non_null,
         "min_value_counts": least,
     }
+
+
+def _safe_egress_inputs(source: DataSource) -> dict[str, Any]:
+    """`_egress_inputs`, or only the failure's type name: it must never cost the profile."""
+    types = dict(zip(source.columns, source.types, strict=True))
+    try:
+        return {"column_types": types, **_egress_inputs(source)}
+    except (QueryTimeout, duckdb.Error) as e:  # OutOfMemoryException is a duckdb.Error
+        return {"column_types": types, "egress_error": type(e).__name__}
 
 
 def profile(source: DataSource) -> Profile:
@@ -331,7 +342,7 @@ def profile(source: DataSource) -> Profile:
             )[0][0]
         )
     return Profile(
-        **_egress_inputs(source),
+        **_safe_egress_inputs(source),
         rows=int(row[0]),
         null_counts=nulls,
         key_null_rows=int(row[-1]) if key else None,

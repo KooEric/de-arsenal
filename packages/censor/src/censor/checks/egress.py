@@ -12,6 +12,7 @@ warnings (weight 3) count, and only where the condition is present. A project wi
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -69,7 +70,7 @@ def check_override_downgrades(ctx: ProjectContext) -> list[CheckResult]:
         return [_result("security.override", _INFO_WEIGHT, Status.NA, FILENAME, f"no {FILENAME}")]
     downgraded = [
         (key, label)
-        for key, label in load_overrides(ctx.root).items()
+        for key, label in load_overrides(ctx.root).original_items()
         if label in _DOWNGRADES and is_sensitive_name(key.rpartition(".")[2])
     ]
     if not downgraded:
@@ -119,13 +120,14 @@ def _pilum_loader() -> Callable[[Path], DispatchSpec] | None:
 def _dispatch_result(load_dispatch: Callable[[Path], DispatchSpec], path: Path) -> CheckResult:
     try:
         spec = load_dispatch(path)
-    except FatalError as error:
+    except (FatalError, UnicodeDecodeError) as error:
+        reason = _spec_failure(error) if isinstance(error, FatalError) else "the file is not UTF-8"
         return _result(
             f"security.dispatch:{path.name}",
             _INFO_WEIGHT,
             Status.NA,
             str(path),
-            f"could not read: {_spec_failure(error)}",
+            f"could not read: {reason}",
         )
     allowed = spec.safety.allow_sensitive
     evidence = (
@@ -145,7 +147,15 @@ def check_dispatch(ctx: AuditContext) -> list[CheckResult]:
         evidence = "pilum is not installed, so the dispatch specs were not read"
         subject = ", ".join(str(p) for p in ctx.dispatch_specs)
         return [_result("security.dispatch", _INFO_WEIGHT, Status.NA, subject, evidence)]
-    return [_dispatch_result(load_dispatch, path) for path in ctx.dispatch_specs]
+    results: list[CheckResult] = []
+    seen: dict[str, int] = {}
+    for path in ctx.dispatch_specs:
+        result = _dispatch_result(load_dispatch, path)
+        seen[result.id] = seen.get(result.id, 0) + 1
+        if seen[result.id] > 1:  # two specs with one name: keep ids unique
+            result = result.model_copy(update={"id": f"{result.id}#{seen[result.id]}"})
+        results.append(result)
+    return results
 
 
 # --- Standard: output data -----------------------------------------------------------
@@ -173,54 +183,86 @@ def _classified(
     }
 
 
-def _injected(profile: Profile, columns: list[str]) -> dict[str, int]:
-    counts = {
-        c: sum(1 for v in profile.column_samples.get(c, ()) if find_injection(v)) for c in columns
-    }
-    return {c: n for c, n in counts.items() if n}
+def _values(count: int) -> str:
+    return f"{count} sampled value" + ("" if count == 1 else "s")
 
 
-def _reading_results(
-    reading: DataReading, profile: Profile, overrides: Overrides
-) -> list[CheckResult]:
-    labels = _classified(reading, profile, overrides)
-    sensitive = sorted(c for c, s in labels.items() if s is Sensitivity.SENSITIVE)
-    listed = (
-        f"sensitive columns: {', '.join(sensitive)}" if sensitive else "no sensitive column found"
-    )
-    results = [
-        _result(
-            f"security.sensitive_columns:{reading.label}",
-            _INFO_WEIGHT,
-            Status.NA,
-            reading.label,
-            f"{listed} (classified from a sample)",
-        )
-    ]
-    free_text = sorted(c for c, s in labels.items() if s is Sensitivity.FREE_TEXT)
-    hits = _injected(profile, free_text)
-    check_id = f"security.injection:{reading.label}"
-    if hits:
-        total = sum(hits.values())
-        where = ", ".join(f"{c} {n}" for c, n in sorted(hits.items()))
-        evidence = f"{total} sampled values look like prompt injection ({where})"
-        results.append(
-            _result(check_id, _WARN_WEIGHT, Status.WARN, reading.label, evidence, _INJECTION_FIX)
-        )
+@dataclass
+class _Scan:
+    """Injection tally for one column name, over every reading that has it as free text."""
+
+    hits: int = 0
+    scanned: int = 0
+    readings: list[str] = field(default_factory=list[str])
+
+
+def _sensitive_columns(
+    reading: DataReading, profile: Profile, labels: dict[str, Sensitivity]
+) -> CheckResult:
+    if profile.egress_error is not None:
+        listed = f"not classified ({profile.egress_error})"
     else:
-        scanned = sum(len(profile.column_samples.get(c, ())) for c in free_text)
-        evidence = f"no prompt injection in {scanned} sampled free-text values"
-        results.append(_result(check_id, _INFO_WEIGHT, Status.NA, reading.label, evidence))
-    return results
+        sensitive = sorted(c for c, s in labels.items() if s is Sensitivity.SENSITIVE)
+        found = ", ".join(sensitive) if sensitive else "none found"
+        listed = f"sensitive columns: {found} (classified from a sample)"
+    return _result(
+        f"security.sensitive_columns:{reading.label}",
+        _INFO_WEIGHT,
+        Status.NA,
+        reading.label,
+        listed,
+    )
+
+
+def _tally(scans: dict[str, _Scan], label: str, profile: Profile, columns: list[str]) -> None:
+    for c in columns:
+        values = profile.column_samples.get(c, ())
+        scan = scans.setdefault(c, _Scan())
+        scan.hits += sum(1 for v in values if find_injection(v))
+        scan.scanned += len(values)
+        scan.readings.append(label)
+
+
+def _injection_results(scans: dict[str, _Scan], *, project: bool) -> list[CheckResult]:
+    """One item per column with hits: WARN for a project, NA for a bare data target.
+
+    A bare target has no security checks of its own, so a false positive there must not
+    create a security score that was not there before.
+    """
+    flagged = {c: s for c, s in scans.items() if s.hits}
+    if not flagged:
+        scanned = sum(s.scanned for s in scans.values())
+        evidence = f"0 of {_values(scanned)} in free-text columns look like prompt injection"
+        subject = ", ".join(sorted({r for s in scans.values() for r in s.readings})) or "-"
+        return [_result("security.injection", _INFO_WEIGHT, Status.NA, subject, evidence)]
+    status, weight = (Status.WARN, _WARN_WEIGHT) if project else (Status.NA, _INFO_WEIGHT)
+    return [
+        _result(
+            f"security.injection:{column}",
+            weight,
+            status,
+            ", ".join(scan.readings),
+            f"{scan.hits} of {_values(scan.scanned)} in {column} look like prompt injection",
+            _INJECTION_FIX,
+        )
+        for column, scan in sorted(flagged.items())
+    ]
 
 
 def check_egress(ctx: AuditContext) -> list[CheckResult]:
-    """Per profiled reading: its sensitive columns, and injection phrases in free text."""
+    """Sensitive columns per profiled reading; injection phrases per free-text column."""
     profiled = [(r, r.profile) for r in ctx.readings if r.profile is not None]
     if not profiled:
         return []
     overrides = load_overrides(ctx.root)
     results: list[CheckResult] = []
+    scans: dict[str, _Scan] = {}
     for reading, profile in profiled:
-        results.extend(_reading_results(reading, profile, overrides))
+        labels = _classified(reading, profile, overrides)
+        results.append(_sensitive_columns(reading, profile, labels))
+        if profile.egress_error is None:
+            free_text = sorted(c for c, s in labels.items() if s is Sensitivity.FREE_TEXT)
+            _tally(scans, reading.label, profile, free_text)
+    if any(p.egress_error is None for _, p in profiled):
+        results += _injection_results(scans, project=ctx.project is not None)
     return results

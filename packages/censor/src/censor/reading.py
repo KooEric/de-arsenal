@@ -16,19 +16,20 @@ class Profile:
     time_min: str | None = None
     time_max: str | None = None
     time_max_at: datetime | None = None
-    # Egress inputs. `column_types` covers every column; the rest cover string-ish columns
-    # only (dtype not plain) and are counted over the same rows as `rows`.
-    # `column_samples` holds up to 20 non-null values as text: it feeds classification and
-    # the injection scan only and must never reach evidence or a report.
+    # Egress inputs. `column_types` covers every column; the rest cover text columns only
+    # (dtype not plain) and are counted over the same rows: the first 10,000 of the
+    # narrowed relation, NULLs excluded (`ColumnProfile` semantics). `column_samples` holds
+    # each column's 100 most frequent values as text; it feeds classification and the
+    # injection scan only and must never reach evidence, a report, or a repr.
     column_types: Mapping[str, str] = field(default_factory=dict[str, str])
     column_samples: Mapping[str, tuple[str, ...]] = field(
-        default_factory=dict[str, tuple[str, ...]]
+        default_factory=dict[str, tuple[str, ...]], repr=False
     )
-    distinct_counts: Mapping[str, int] = field(default_factory=dict[str, int])
-    non_null_counts: Mapping[str, int] = field(default_factory=dict[str, int])
-    # Occurrences of the rarest value; only for columns with few enough distinct values
-    # to be categorical (others are left out).
-    min_value_counts: Mapping[str, int] = field(default_factory=dict[str, int])
+    distinct_counts: Mapping[str, int] = field(default_factory=dict[str, int], repr=False)
+    non_null_counts: Mapping[str, int] = field(default_factory=dict[str, int], repr=False)
+    min_value_counts: Mapping[str, int] = field(default_factory=dict[str, int], repr=False)
+    # Why the egress inputs are missing (an exception type name); the profile itself stands.
+    egress_error: str | None = None
 
 
 @dataclass(frozen=True)

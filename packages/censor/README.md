@@ -37,6 +37,28 @@ attached read-only, Postgres is attached `READ_ONLY`).
   fail when a column is entirely NULL), and the period a time column covers. For a project the
   data is found from the specs: Parquet and DuckDB sinks, and transform outputs.
 
+## What can leave (egress)
+
+The security dimension also reports what could leave the project:
+
+- **Overrides** (every tier): an entry in `sensitivity.yaml` that labels a sensitive-named
+  column (`email`, `cardNo`, `userNm`, ...) `plain` or `categorical` warns, since its values
+  can then reach an LLM prompt.
+- **Dispatch allowances** (`--dispatch spec.yaml`, repeatable): the columns each Pilum spec
+  lists under `safety.allow_sensitive`, as information. Needs `de-pilum` installed; a missing
+  path is an error.
+- **Sensitive columns and injected text** (`standard`): each data target's columns are
+  classified from its first 10,000 rows (the 100 most frequent values per text column, as
+  Augur does), and free-text values are scanned for prompt-injection phrases. Sensitive
+  columns are information. Injection warns in a project; for a bare dataset it is information
+  only. Only column names and counts are reported, never values.
+
+`sensitivity.yaml` is read from the audited root: the project directory, or for a bare dataset
+the directory given as `DIR` (the current directory by default). Keys are
+`<dataset>.<column>`, where the dataset is the spec file the data comes from in a project, and
+the `--files` pattern or `--duckdb` path and table for a bare dataset, so for a bare dataset
+write keys as `*.<column>`.
+
 ## Auditing a dataset without a project
 
 ```bash

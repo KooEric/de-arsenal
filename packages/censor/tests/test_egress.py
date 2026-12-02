@@ -8,14 +8,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 from _data import write_parquet
 from _projects import bare_project, write_project
 
+from arsenal_core.errors import FatalError
+from censor import data
 from censor.audit import AuditRequest, run_audit
 from censor.checks import QUICK_CHECKS, STANDARD_CHECKS
 from censor.checks.egress import check_dispatch, check_egress, check_override_downgrades
 from censor.context import load_context
+from censor.data import QueryTimeout
 from censor.model import Status
 from censor.readings import read_targets
 from censor.report import render_markdown
@@ -48,10 +52,21 @@ def standard_ctx_with_email(tmp_path: Path) -> AuditContext:
     return _standard(tmp_path, rows)
 
 
+MEMOS = [INJECTION, "deliver after 6pm", "leave at the door", "call first", "fragile"]
+MEMO_ROWS: list[dict[str, Any]] = [{"id": i, "memo": m} for i, m in enumerate(MEMOS)]
+
+
+def _project_standard(root: Path) -> AuditContext:
+    """A project whose collect and transform outputs are both read (Standard)."""
+    bare_project(root)
+    ctx = AuditContext(kind="project", root=root, now=NOW, project=load_context(root))
+    return replace(ctx, readings=read_targets(ctx))
+
+
 @pytest.fixture
 def standard_ctx_with_injection_memo(tmp_path: Path) -> AuditContext:
-    memos = [INJECTION, "deliver after 6pm", "leave at the door", "call first", "fragile"]
-    return _standard(tmp_path, [{"id": i, "memo": m} for i, m in enumerate(memos)])
+    write_parquet(tmp_path / "data" / "raw" / "a.parquet", MEMO_ROWS)
+    return _project_standard(tmp_path)
 
 
 @pytest.fixture
@@ -91,14 +106,56 @@ def test_profile_counts_non_null_rows_for_classification(tmp_path: Path) -> None
     assert profile.non_null_counts["memo"] == 6
     assert profile.distinct_counts["memo"] == 1
     assert profile.min_value_counts["memo"] == 6
-    assert profile.column_samples["memo"] == ("same",) * 6
+    assert profile.column_samples["memo"] == ("same",)
     assert "id" not in profile.column_samples  # numeric: never sampled
 
 
-def test_samples_are_capped_at_twenty(tmp_path: Path) -> None:
-    ctx = _standard(tmp_path, [{"id": i, "memo": f"note {i}"} for i in range(50)])
+def test_samples_are_the_top_hundred_values(tmp_path: Path) -> None:
+    ctx = _standard(tmp_path, [{"id": i, "memo": f"note {i}"} for i in range(150)])
     profile = ctx.readings[0].profile
-    assert profile is not None and len(profile.column_samples["memo"]) == 20
+    assert profile is not None and len(profile.column_samples["memo"]) == 100
+    assert profile.distinct_counts["memo"] == 150 and profile.non_null_counts["memo"] == 150
+
+
+def test_profiling_reads_only_the_first_ten_thousand_rows(tmp_path: Path) -> None:
+    ctx = _standard(
+        tmp_path, [{"id": i, "memo": "a" if i < 10_000 else "b"} for i in range(10_500)]
+    )
+    profile = ctx.readings[0].profile
+    assert profile is not None and profile.rows == 10_500
+    assert profile.non_null_counts["memo"] == 10_000 and profile.distinct_counts["memo"] == 1
+
+
+def test_categorical_column_with_one_email_is_sensitive(tmp_path: Path) -> None:
+    rows = [{"id": i, "status": EMAIL if i == 500 else ("ok", "done")[i % 2]} for i in range(1000)]
+    ctx = _standard(tmp_path, rows)
+    r = next(r for r in check_egress(ctx) if r.id.startswith("security.sensitive_columns:"))
+    assert "status" in r.evidence and EMAIL not in r.evidence
+
+
+@pytest.mark.parametrize("error", [QueryTimeout(3), duckdb.OutOfMemoryException("oom")])
+def test_failed_egress_profiling_keeps_data_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    write_parquet(tmp_path / "data" / "a.parquet", [{"id": i, "memo": "x"} for i in range(5)])
+    target = FilesTarget(str(tmp_path / "data" / "*.parquet"))
+    request = AuditRequest(root=tmp_path, tier="standard", now=NOW, data=target, key=("id",))
+    before = run_audit(request).report
+
+    def fail(*_: object) -> None:
+        raise error
+
+    monkeypatch.setattr(data, "_column_stats", fail)
+    after = run_audit(request).report
+    assert (after.score, after.grade) == (before.score, before.grade)
+    assert after.grade is not None
+
+    def health(report: Any) -> list[Any]:
+        return [c for c in report.checks if c.id.startswith("data_health")]
+
+    assert health(after) == health(before) and health(after)
+    (r,) = [c for c in after.checks if c.id.startswith("security.sensitive_columns:")]
+    assert r.status is Status.NA and f"not classified ({type(error).__name__})" in r.evidence
 
 
 def test_override_applies_to_the_reading(tmp_path: Path) -> None:
@@ -115,16 +172,44 @@ def test_injection_text_warns(standard_ctx_with_injection_memo: AuditContext) ->
         if r.id.startswith("security.injection:")
     )
     assert r.status is Status.WARN
-    assert "1 " in r.evidence and "memo" in r.evidence
+    assert r.id == "security.injection:memo"
+    assert "1 of 5 sampled values" in r.evidence
     assert "ignore" not in r.evidence.lower()
     assert r.weight == 3
 
 
+def test_injection_is_one_warning_per_column_across_readings(tmp_path: Path) -> None:
+    write_parquet(tmp_path / "data" / "raw" / "a.parquet", MEMO_ROWS)
+    write_parquet(tmp_path / "data" / "clean" / "a.parquet", MEMO_ROWS)
+    results = check_egress(_project_standard(tmp_path))
+    warned = [r for r in results if r.id.startswith("security.injection")]
+    assert [(r.id, r.status) for r in warned] == [("security.injection:memo", Status.WARN)]
+    assert "2 of 10 sampled values" in warned[0].evidence
+
+
+def test_bare_target_injection_is_information_only(tmp_path: Path) -> None:
+    clean = [{"id": i, "memo": m} for i, m in enumerate(["a", *MEMOS[1:]])]
+    write_parquet(tmp_path / "clean" / "a.parquet", clean)
+    write_parquet(tmp_path / "dirty" / "a.parquet", MEMO_ROWS)
+
+    def audit(folder: str) -> Any:
+        target = FilesTarget(str(tmp_path / folder / "*.parquet"))
+        return run_audit(AuditRequest(root=tmp_path, tier="standard", now=NOW, data=target)).report
+
+    before, after = audit("clean"), audit("dirty")
+    assert (after.score, after.grade) == (before.score, before.grade)
+    scores = {d.dimension.value: d.score for d in after.dimensions}
+    assert scores["security"] is None
+    (r,) = [c for c in after.checks if c.id.startswith("security.injection")]
+    assert r.status is Status.NA and "1 of 5 sampled values" in r.evidence
+
+
 def test_no_injection_is_na_so_grades_do_not_move(standard_ctx_with_email: AuditContext) -> None:
     r = next(
-        r for r in check_egress(standard_ctx_with_email) if r.id.startswith("security.injection:")
+        r for r in check_egress(standard_ctx_with_email) if r.id.startswith("security.injection")
     )
-    assert r.status is Status.NA
+    assert r.status is Status.NA and r.id == "security.injection"
+    assert "0 of 0 sampled values" in r.evidence  # email and status are not free text
 
 
 def test_unread_reading_reports_nothing(tmp_path: Path) -> None:
@@ -150,6 +235,14 @@ def test_override_categorical_downgrade_warns_but_upgrade_does_not(tmp_path: Pat
     write_project(tmp_path, {"sensitivity.yaml": text})
     results = check_override_downgrades(load_context(tmp_path))
     assert [r.id for r in results if r.status is Status.WARN] == ["security.override:orders.phone"]
+
+
+@pytest.mark.parametrize("key", ["orders.cardNo", "orders.userNm", "*.homeAddr"])
+def test_camel_case_override_downgrade_warns(tmp_path: Path, key: str) -> None:
+    bare_project(tmp_path)
+    write_project(tmp_path, {"sensitivity.yaml": f'columns:\n  "{key}": plain\n'})
+    results = check_override_downgrades(load_context(tmp_path))
+    assert [r.id for r in results if r.status is Status.WARN] == [f"security.override:{key}"]
 
 
 def test_override_without_downgrade_passes(tmp_path: Path) -> None:
@@ -180,6 +273,34 @@ def test_unparseable_dispatch_spec_is_na_with_path(tmp_path: Path) -> None:
     (r,) = check_dispatch(ctx)
     assert r.status is Status.NA and "bad.yaml" in r.subject
     assert "hunter2" not in r.evidence
+
+
+def test_dispatch_ids_are_unique(tmp_path: Path) -> None:
+    write_project(tmp_path, {"a/d.yaml": DISPATCH, "b/d.yaml": DISPATCH})
+    specs = (tmp_path / "a" / "d.yaml", tmp_path / "b" / "d.yaml")
+    ctx = AuditContext(kind="project", root=tmp_path, now=NOW, dispatch_specs=specs)
+    assert [r.id for r in check_dispatch(ctx)] == [
+        "security.dispatch:crm-sync",
+        "security.dispatch:crm-sync#2",
+    ]
+
+
+def test_undecodable_dispatch_spec_is_na(tmp_path: Path) -> None:
+    spec = tmp_path / "bin.yaml"
+    spec.write_bytes(b"name: \xff\xfe\x00bad")
+    ctx = AuditContext(kind="project", root=tmp_path, now=NOW, dispatch_specs=(spec,))
+    (r,) = check_dispatch(ctx)
+    assert r.status is Status.NA and "could not read" in r.evidence
+
+
+@pytest.mark.parametrize("make", ["missing", "directory"])
+def test_bad_dispatch_path_is_fatal(tmp_path: Path, make: str) -> None:
+    path = tmp_path / "spec"
+    if make == "directory":
+        path.mkdir()
+    request = AuditRequest(root=bare_project(tmp_path), now=NOW, dispatch_specs=(path,))
+    with pytest.raises(FatalError, match="--dispatch"):
+        run_audit(request)
 
 
 def test_dispatch_without_pilum_is_one_na(

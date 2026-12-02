@@ -66,6 +66,7 @@ class _Entry:
     dataset: str
     column: str
     label: Sensitivity
+    original: str  # the key as written in the file, for messages (``orders.cardNo``)
 
     def specificity(self) -> tuple[int, int, int]:
         if self.dataset == "*":
@@ -98,6 +99,12 @@ class Overrides:
 
     def items(self) -> tuple[tuple[str, Sensitivity], ...]:
         return tuple((entry.key, entry.label) for entry in self._entries)
+
+    def original_items(self) -> tuple[tuple[str, Sensitivity], ...]:
+        """Like ``items`` but with each key as written, so ``cardNo`` keeps its camel case.
+
+        Use it where the column name is inspected again (``is_sensitive_name``)."""
+        return tuple((entry.original, entry.label) for entry in self._entries)
 
     def digest(self) -> str:
         """sha256 hex of the normalized mapping; ``""`` when there are no entries."""
@@ -176,4 +183,4 @@ def _parse_entry(path: Path, raw_key: object, raw_label: object) -> _Entry:
         raise FatalError(f"{path}: key {raw_key!r} has an unknown label; expected one of {_LABELS}")
     key = raw_key.casefold()
     dataset, _, column = key.rpartition(".")
-    return _Entry(key=key, dataset=dataset, column=column, label=label)
+    return _Entry(key=key, dataset=dataset, column=column, label=label, original=raw_key)

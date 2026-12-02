@@ -61,6 +61,9 @@ def _validate(request: AuditRequest) -> None:
         raise FatalError("--timeout must be above 0 seconds")
     if request.max_age_hours is not None and request.max_age_hours < 0:
         raise FatalError("--max-age-hours must not be negative")
+    for spec in request.dispatch_specs:
+        if not spec.is_file():
+            raise FatalError(f"--dispatch {spec}: no such file")
 
 
 def _context(request: AuditRequest, now: datetime) -> AuditContext:
