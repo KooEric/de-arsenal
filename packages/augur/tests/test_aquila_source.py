@@ -55,7 +55,7 @@ def test_eval_results_are_identical_with_and_without_aquila(tmp_path: Path, data
         c.model_copy(update={"golden_sql": c.golden_sql.replace("./data", root)})
         for c in load_cases(CASES)
     )
-    assert len(cases) == 34
+    assert len(cases) == 42
     golden = FakeProvider({c.question: c.golden_sql for c in cases})
 
     def outcomes(cat: Catalog, run: str) -> list[tuple[str, str, str]]:

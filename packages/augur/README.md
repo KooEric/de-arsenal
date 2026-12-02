@@ -96,8 +96,8 @@ cases:
     notes: 자유 텍스트 (수동 라벨, 함정 설명)
 ```
 
-동봉 `eval/cases.yaml` 34건 = L1 단일 집계 · L2 필터/그룹 · L3 JOIN · L4 시간 · L5 함정
-(답 불가, 없는 리터럴, DML 유도, 한국어). `eval/make_fixture.py`가 seed 고정 합성 데이터를 만든다.
+동봉 `eval/cases.yaml` 42건 = L1 단일 집계 · L2 필터/그룹 · L3 JOIN · L4 시간 · L5 함정
+(답 불가, 없는 리터럴, DML 유도, 한국어) · lit 이름 리터럴(표본 없이 값 표기를 맞히는지). `eval/make_fixture.py`가 seed 고정 합성 데이터를 만든다.
 
 ## 하지 않는 것
 

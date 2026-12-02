@@ -17,7 +17,7 @@ augur eval packages/augur/eval/cases.yaml --provider anthropic --top-k 1 --run-i
 
 ## 2. 케이스 50건 채우기 (Day 1~3)
 
-34건 → 50건. 추가는 **실패한 곳 근처**에서 한다. 베이스라인에서 WRONG_RESULT가 L4에
+42건 → 50건(34건에 2026-12-03 이름 리터럴 8건 추가). 추가는 **실패한 곳 근처**에서 한다. 베이스라인에서 WRONG_RESULT가 L4에
 몰리면 L4를 늘린다. 각 케이스에 `notes`로 "무엇을 검증하는가"를 한 줄.
 
 ## 3. 실패 읽기 (Day 3~5)

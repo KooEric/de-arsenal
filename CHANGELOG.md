@@ -12,7 +12,7 @@ minor.
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-02
+## [0.9.0] - 2026-12-03
 
 A data egress boundary: LLM prompts, agent previews, error text and Pilum endpoints now go
 through one set of rules in `arsenal_core.security`, and Censor reports what could leave. All
@@ -79,8 +79,12 @@ covered: README [Security model](README.md#security-model).
   Aquila have their free-text columns treated as sensitive. `catalog.json` records a digest
   of `sensitivity.yaml`; `augur ask` warns when the file changed since indexing or the
   catalog predates 0.9. Questions that filter on values of a now-`free_text` column (product
-  names, for example) may get less accurate SQL; the `augur eval` comparison was not run for
-  this release (no API key available), so run it on your own question set.
+  names, for example) may get less accurate SQL. On eight new name-literal eval cases
+  (claude-sonnet-5-5, three runs each) correct answers fell from 2.0 to 1.3 of 8: retrieval
+  also matches question words against samples, and without `cust_0xx` samples the model
+  answers `UNANSWERABLE` rather than guess a customer name's format. Marking
+  `products.product_name: categorical` in `sensitivity.yaml` brought it to 2.7 of 8; the
+  34 existing cases scored 30 → 31. Mark non-personal label columns `categorical` the same way.
 - Hasta, Pilum, the Pugio Redshift sink and Censor's Postgres target mask credentials with the
   shared `redact`. The masked output is a superset of 0.8's: overlapping secrets merge into
   one mask and a URL secret's percent-decoded password is masked too (Pilum and Pugio also
