@@ -116,6 +116,67 @@ def test_invalid_override_label_raises(tmp_path: Path) -> None:
         "mobile_no",
         "고객이름",
         "전화번호",
+        # bare name and locale-suffixed name
+        "name",
+        "NAME",
+        "name_kr",
+        "name_en",
+        "name_ko",
+        "nameEn",
+        # nm after a person prefix
+        "cust_nm",
+        "customer_nm",
+        "full_nm",
+        "customerNm",
+        "cust_name",
+        # concatenated stems
+        "useremail",
+        "contactphone",
+        "userpassword",
+        "jumin_no",
+        "homeaddress",
+        "birthday",
+        "passportno",
+        "credentialsjson",
+        "customername",
+        "membername",
+        "cardnumber",
+        "creditcard",
+        "apikey",
+        "myapikey",
+        # plurals
+        "emails",
+        "phones",
+        "addresses",
+        "cards",
+        "tokens",
+        "accounts",
+        # abbreviations
+        "addr",
+        "home_addr",
+        "hp",
+        "hp_no",
+        "mail",
+        "e_mail",
+        "eMail",
+        "acct_no",
+        "cvv",
+        "pw",
+        "api_key",
+        "access_key",
+        "secret_key",
+        "private_key",
+        "cc_num",
+        "cc_number",
+        "resident_no",
+        "social_security",
+        "social_security_no",
+        # Korean
+        "고객명",
+        "성함",
+        "핸드폰",
+        "메일주소",
+        "생일",
     ],
 )
 def test_more_sensitive_names(name: str) -> None:
@@ -125,19 +186,27 @@ def test_more_sensitive_names(name: str) -> None:
 @pytest.mark.parametrize(
     "name",
     [
-        "name",
         "table_name",
         "file_name",
         "event_name",
         "product_name",
+        "productNm",
+        "name_type",
         "card_type",
         "account_type",
         "account_status",
         "token_count",
-        "tokens",
+        "email_count",
+        "emails_count",
+        "address_type",
         "cardinal",
         "accountant",
         "status",
+        "primary_key",
+        "sort_key",
+        "keys",
+        "cc_type",
+        "security_level",
     ],
 )
 def test_non_sensitive_names(name: str) -> None:
@@ -149,14 +218,98 @@ def test_qualifier_does_not_hide_pii_values() -> None:
     assert classify(profile) is Sensitivity.SENSITIVE
 
 
-@pytest.mark.parametrize("dtype", ["VARCHAR", "text", "STRING", "CHAR(3)", "Utf8String"])
-def test_string_dtypes(dtype: str) -> None:
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        "VARCHAR",
+        "text",
+        "STRING",
+        "CHAR(3)",
+        "Utf8String",
+        "ENUM('a', 'b')",
+        "JSON",
+        "BLOB",
+        "STRUCT(a INTEGER, b VARCHAR)",
+        "INTEGER[]",
+        "VARCHAR[]",
+        "LIST",
+        "MAP(VARCHAR, VARCHAR)",
+        "object",
+        "SOMETHING_NEW",
+        "",
+    ],
+)
+def test_non_allow_listed_dtypes_take_the_string_path(dtype: str) -> None:
     assert classify(col("memo", dtype=dtype, distinct=900)) is Sensitivity.FREE_TEXT
+    assert classify(col("memo", dtype=dtype, distinct=2)) is Sensitivity.CATEGORICAL
 
 
-@pytest.mark.parametrize("dtype", ["BIGINT", "DATE", "TIMESTAMP", "BOOLEAN", "DECIMAL(10,2)"])
-def test_non_string_dtypes_are_plain(dtype: str) -> None:
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        "BIGINT",
+        "INTEGER",
+        "int",
+        "SMALLINT",
+        "TINYINT",
+        "HUGEINT",
+        "UBIGINT",
+        "UINTEGER",
+        "USMALLINT",
+        "UTINYINT",
+        "UHUGEINT",
+        "int64",
+        "uint8",
+        "INT4",
+        "DECIMAL(10,2)",
+        "NUMERIC(18, 4)",
+        "FLOAT",
+        "float64",
+        "DOUBLE",
+        "DOUBLE PRECISION",
+        "REAL",
+        "DATE",
+        "TIME",
+        "TIMETZ",
+        "TIME WITH TIME ZONE",
+        "TIMESTAMP",
+        "TIMESTAMP_NS",
+        "TIMESTAMP_MS",
+        "TIMESTAMP_S",
+        "TIMESTAMPTZ",
+        "TIMESTAMP WITH TIME ZONE",
+        "timestamp[us, tz=UTC]",
+        "datetime64[ns]",
+        "BOOLEAN",
+        "bool",
+        "UUID",
+        "INTERVAL",
+        " bigint ",
+    ],
+)
+def test_allow_listed_dtypes_are_plain(dtype: str) -> None:
     assert classify(col("memo", dtype=dtype, distinct=900)) is Sensitivity.PLAIN
+
+
+@pytest.mark.parametrize("name", ["email_verified", "has_email", "is_resident", "name"])
+@pytest.mark.parametrize("dtype", ["BOOLEAN", "bool"])
+def test_boolean_is_never_sensitive_by_name(name: str, dtype: str) -> None:
+    assert classify(col(name, dtype=dtype)) is Sensitivity.PLAIN
+
+
+def test_override_still_wins_for_boolean() -> None:
+    profile = col("has_email", dtype="BOOLEAN")
+    assert classify(profile, override=Sensitivity.SENSITIVE) is Sensitivity.SENSITIVE
+
+
+def test_numeric_column_with_sensitive_name_is_sensitive() -> None:
+    assert classify(col("phone", dtype="BIGINT")) is Sensitivity.SENSITIVE
+
+
+@pytest.mark.parametrize("field", ["distinct_count", "row_count"])
+def test_counts_must_not_be_negative(field: str) -> None:
+    with pytest.raises(ValueError):
+        ColumnProfile.model_validate({"name": "a", "dtype": "VARCHAR", field: -1})
 
 
 def test_dataset_pii_leaves_categorical_and_plain() -> None:
@@ -274,6 +427,12 @@ def test_empty_file_is_empty(tmp_path: Path, text: str) -> None:
         ("columns:\n  1: plain\n", "keys must be strings"),
         ("columns:\n  orders.memo: 3\n", "'orders.memo'"),
         ("columns:\n  orders.memo: plain\n  ORDERS.memo: sensitive\n", "conflicting"),
+        ("columns:\n  orders.memo: plain\n  orders.memo: sensitive\n", "duplicate key"),
+        ("columns:\n  orders.memo: plain\n  orders.memo: plain\n", "duplicate key"),
+        ("columns: {}\ncolumns: {}\n", "duplicate key"),
+        ("columns:\n  'orders.*': plain\n", "'orders.*'"),
+        ("columns:\n  'orders.me?o': plain\n", "'orders.me?o'"),
+        ("columns:\n  '*.[ab]': plain\n", "'*.[ab]'"),
     ],
 )
 def test_malformed_files_raise(tmp_path: Path, text: str, detail: str) -> None:
@@ -296,3 +455,14 @@ def test_unreadable_file_raises(tmp_path: Path) -> None:
     (tmp_path / "sensitivity.yaml").write_bytes(b"\xff\xfe\x00bad")
     with pytest.raises(FatalError, match="sensitivity.yaml"):
         load_overrides(tmp_path)
+
+
+def test_merge_keys_are_not_duplicates(tmp_path: Path) -> None:
+    text = "columns:\n  <<: {'*.memo': sensitive}\n  orders.memo: plain\n"
+    o = load_overrides(_write(tmp_path, text))
+    assert o.lookup("users", "memo") is Sensitivity.SENSITIVE
+
+
+def test_unhashable_key_raises(tmp_path: Path) -> None:
+    with pytest.raises(FatalError, match="sensitivity.yaml"):
+        load_overrides(_write(tmp_path, "columns:\n  ? [a, b]\n  : plain\n"))

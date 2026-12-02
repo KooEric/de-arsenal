@@ -3,6 +3,10 @@
 Rules, first match wins: override → sensitive column name → PII value in a sample →
 categorical → free_text → plain. ``dataset_pii=True`` turns a ``free_text`` result into
 ``sensitive``; an explicit override is never promoted.
+
+Only allow-listed numeric, date/time, boolean, UUID and interval dtypes are ``plain``;
+every other dtype (strings, ENUM, JSON, BLOB, nested, unknown) takes the string path.
+A boolean column is never sensitive by name alone, since its values cannot carry PII.
 """
 
 from __future__ import annotations
@@ -11,43 +15,48 @@ import re
 from enum import StrEnum
 from typing import Final, cast
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from arsenal_core.security.patterns import match_pii
 
 CATEGORICAL_MAX_DISTINCT: Final = 50
 CATEGORICAL_MAX_RATIO: Final = 0.2
 
-_STRING_DTYPES: Final = ("VARCHAR", "TEXT", "STRING", "CHAR")
-
-# A column name is sensitive when one of its tokens is one of these.
+# A column name is sensitive when one of its tokens (or the token minus a plural
+# ``s``/``es``) is one of these.
 _SENSITIVE_TOKENS: Final = frozenset(
-    {
+    [
         "email",
+        "mail",
         "phone",
         "cellphone",
         "mobile",
         "tel",
+        "hp",
         "ssn",
         "rrn",
         "jumin",
+        "resident",
         "card",
+        "cvv",
         "account",
+        "acct",
         "iban",
         "passport",
         "password",
         "passwd",
         "pwd",
+        "pw",
         "token",
         "secret",
+        "apikey",
         "credential",
-        "credentials",
         "address",
+        "addr",
         "birth",
         "birthday",
         "birthdate",
         "dob",
-        # person names written as one lowercase word
         "username",
         "fullname",
         "firstname",
@@ -57,12 +66,41 @@ _SENSITIVE_TOKENS: Final = frozenset(
         "surname",
         "nickname",
         "realname",
-    }
+    ]
 )
-# ``name`` alone is too broad (table_name, file_name, product_name); it only counts
-# right after one of these person-ish tokens (user_name, customerName, full-name).
+# Long, unambiguous stems that also count inside a concatenated token (useremail).
+_SENSITIVE_STEMS: Final = [
+    "email",
+    "phone",
+    "passw",
+    "jumin",
+    "address",
+    "birth",
+    "passport",
+    "credential",
+    "firstname",
+    "lastname",
+    "username",
+    "fullname",
+    "customername",
+    "membername",
+    "cardnumber",
+    "creditcard",
+    "apikey",
+]
+# Token pairs that are sensitive together but not apart: api_key, cc_num, social_security.
+_SENSITIVE_PAIRS: Final = {
+    "key": frozenset({"api", "access", "secret", "private"}),
+    "num": frozenset({"cc"}),
+    "number": frozenset({"cc"}),
+    "no": frozenset({"cc"}),
+    "security": frozenset({"social"}),
+}
+# ``name``/``nm`` count after a person-ish token (user_name, customerNm), or when the
+# whole column is ``name`` plus optional locale suffixes (name, name_kr, nameEn).
+_NAME_TOKENS: Final = frozenset({"name", "nm"})
 _PERSON_PREFIXES: Final = frozenset(
-    {
+    [
         "user",
         "full",
         "first",
@@ -77,6 +115,7 @@ _PERSON_PREFIXES: Final = frozenset(
         "display",
         "person",
         "customer",
+        "cust",
         "client",
         "member",
         "contact",
@@ -90,12 +129,15 @@ _PERSON_PREFIXES: Final = frozenset(
         "patient",
         "employee",
         "guardian",
-    }
+    ]
+)
+_LOCALE_SUFFIXES: Final = frozenset(
+    ["kr", "ko", "kor", "en", "eng", "ja", "jp", "jpn", "zh", "cn", "chn", "local"]
 )
 # A trailing qualifier describes the field rather than holding it: card_type,
 # account_status, token_count. PII values in such a column are still caught by samples.
 _QUALIFIERS: Final = frozenset(
-    {
+    [
         "type",
         "kind",
         "brand",
@@ -110,13 +152,15 @@ _QUALIFIERS: Final = frozenset(
         "flag",
         "len",
         "length",
-    }
+    ]
 )
 # Korean names are usually written without separators, so these match as substrings.
-_KOREAN_TERMS: Final = (
+_KOREAN_TERMS: Final = [
     "이메일",
+    "메일",
     "전화",
     "휴대폰",
+    "핸드폰",
     "연락처",
     "주민",
     "카드번호",
@@ -124,14 +168,34 @@ _KOREAN_TERMS: Final = (
     "비밀번호",
     "주소",
     "생년월일",
+    "생일",
     "이름",
     "성명",
-)
+    "고객명",
+    "성함",
+]
 
 _CAMEL_LOWER_UPPER: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _CAMEL_ACRONYM: Final = re.compile(r"(?<=[A-Z])(?=[A-Z][a-z])")
 _LETTER_DIGIT: Final = re.compile(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])")
 _SEPARATORS: Final = re.compile(r"[\W_]+")
+
+_PLAIN_DTYPE: Final = re.compile(
+    r"""
+    (?:
+        U?(?:TINY|SMALL|BIG|HUGE)?INT(?:EGER)?(?:\d+)?   # INT, INT4, UBIGINT, int64, uint8
+      | DECIMAL | NUMERIC | REAL | FLOAT\d* | DOUBLE(?:\ PRECISION)?
+      | DATE(?:32|64)? | TIME(?:TZ|_NS)? | DATETIME(?:64)?
+      | TIMESTAMP(?:TZ|_S|_MS|_US|_NS)?
+      | BOOL(?:EAN)? | UUID | INTERVAL
+    )
+    (?:\s*\([\d\s,]*\))?                 # DECIMAL(10,2)
+    (?:\[[A-Z0-9_,=/:+\-\s]+\])?         # timestamp[us, tz=UTC], datetime64[ns]
+    (?:\s+WITH(?:OUT)?\s+TIME\s+ZONE)?
+    """,
+    re.VERBOSE,
+)
+_BOOLEAN_DTYPES: Final = frozenset({"BOOLEAN", "BOOL"})
 
 
 class Sensitivity(StrEnum):
@@ -142,15 +206,19 @@ class Sensitivity(StrEnum):
 
 
 class ColumnProfile(BaseModel):
-    """What ``classify`` needs to know about one column; ``samples`` may hold any type."""
+    """What ``classify`` needs to know about one column; ``samples`` may hold any type.
+
+    ``distinct_count`` and ``row_count`` must be counted over the same rows (the whole
+    table, or the same sample), since their ratio decides ``categorical``.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     name: str
     dtype: str
     samples: tuple[object, ...] = ()
-    distinct_count: int | None = None
-    row_count: int = 0
+    distinct_count: int | None = Field(default=None, ge=0)
+    row_count: int = Field(default=0, ge=0)
 
 
 def name_tokens(name: str) -> tuple[str, ...]:
@@ -161,6 +229,31 @@ def name_tokens(name: str) -> tuple[str, ...]:
     return tuple(token.lower() for token in _SEPARATORS.split(spaced) if token)
 
 
+def _singular_forms(token: str) -> tuple[str, ...]:
+    forms = [token]
+    if token.endswith("es"):
+        forms.append(token[:-2])
+    if token.endswith("s"):
+        forms.append(token[:-1])
+    return tuple(forms)
+
+
+def _is_sensitive_token(tokens: tuple[str, ...], index: int) -> bool:
+    token = tokens[index]
+    previous = tokens[index - 1] if index > 0 else None
+    if any(form in _SENSITIVE_TOKENS for form in _singular_forms(token)):
+        return True
+    if any(stem in token for stem in _SENSITIVE_STEMS):
+        return True
+    if previous is not None and previous in _SENSITIVE_PAIRS.get(token, ()):
+        return True
+    if token not in _NAME_TOKENS:
+        return False
+    if previous is not None and previous in _PERSON_PREFIXES:
+        return True
+    return token == "name" and index == 0 and set(tokens[1:]) <= _LOCALE_SUFFIXES
+
+
 def is_sensitive_name(name: str) -> bool:
     """True when the column name says it holds personal or secret data."""
     tokens = name_tokens(name)
@@ -168,17 +261,20 @@ def is_sensitive_name(name: str) -> bool:
         return False
     if any(term in name for term in _KOREAN_TERMS):
         return True
-    for index, token in enumerate(tokens):
-        if token in _SENSITIVE_TOKENS:
-            return True
-        if token == "name" and index > 0 and tokens[index - 1] in _PERSON_PREFIXES:
-            return True
-    return False
+    return any(_is_sensitive_token(tokens, index) for index in range(len(tokens)))
 
 
-def is_string_dtype(dtype: str) -> bool:
-    upper = dtype.upper()
-    return any(marker in upper for marker in _STRING_DTYPES)
+def _normalized_dtype(dtype: str) -> str:
+    return " ".join(dtype.upper().split())
+
+
+def is_plain_dtype(dtype: str) -> bool:
+    """True for allow-listed numeric, date/time, boolean, UUID and interval dtypes."""
+    return _PLAIN_DTYPE.fullmatch(_normalized_dtype(dtype)) is not None
+
+
+def _is_boolean_dtype(dtype: str) -> bool:
+    return _normalized_dtype(dtype) in _BOOLEAN_DTYPES
 
 
 def _as_text(value: object) -> str | None:
@@ -221,9 +317,10 @@ def classify(
     """Sensitivity of one column under the design's rule order."""
     if override is not None:
         return override
-    if is_sensitive_name(column.name) or has_pii_sample(column.samples):
+    sensitive_name = not _is_boolean_dtype(column.dtype) and is_sensitive_name(column.name)
+    if sensitive_name or has_pii_sample(column.samples):
         return Sensitivity.SENSITIVE
-    if not is_string_dtype(column.dtype):
+    if is_plain_dtype(column.dtype):
         return Sensitivity.PLAIN
     if _is_categorical(column):
         return Sensitivity.CATEGORICAL

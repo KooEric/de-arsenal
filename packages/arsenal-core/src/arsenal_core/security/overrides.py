@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Hashable, Mapping
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Final, cast
+from typing import Any, Final, cast
 
 import yaml
 
@@ -39,6 +39,25 @@ _STRICTNESS: Final = {
     Sensitivity.FREE_TEXT: 2,
     Sensitivity.SENSITIVE: 3,
 }
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a mapping key written twice instead of keeping the last."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Hashable, Any]:
+        seen: set[str | int | float | bool] = set()
+        for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                continue
+            key: object = self.construct_object(key_node, deep=deep)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+            if not isinstance(key, str | int | float | bool):
+                continue  # unhashable keys are reported by SafeLoader itself
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key {key!r}", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +117,7 @@ def load_overrides(root: Path) -> Overrides:
     except (OSError, UnicodeDecodeError) as exc:
         raise FatalError(f"{path}: cannot read file ({type(exc).__name__})") from None
     try:
-        document: object = yaml.safe_load(text)
+        document: object = yaml.load(text, Loader=_UniqueKeyLoader)
     except yaml.YAMLError as exc:
         raise FatalError(f"{path}: invalid YAML: {yaml_error_summary(exc)}") from None
     return Overrides(_parse_columns(path, _columns_of(path, document)))
@@ -142,6 +161,11 @@ def _parse_entry(path: Path, raw_key: object, raw_label: object) -> _Entry:
         raise FatalError(
             f"{path}: key {raw_key!r} must be '<dataset>.<column>'"
             " (use '*.<column>' for any dataset)"
+        )
+    if not _GLOB_CHARS.isdisjoint(column):
+        raise FatalError(
+            f"{path}: key {raw_key!r} has a pattern in the column part;"
+            " only the dataset part may use '*', '?' or '['"
         )
     try:
         label = Sensitivity(raw_label) if isinstance(raw_label, str) else None
