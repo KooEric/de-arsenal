@@ -44,9 +44,11 @@ def test_unpack_maps_columns(tmp_path: Path) -> None:
     src = _write(tmp_path / "events.jsonl", json.dumps(_event()))
     out = tmp_path / "events.parquet"
     assert unpack_clawscan(src, out) == 1
-    row = duckdb.connect().execute(
-        f"SELECT event_id, action, outcome, resource, actor_id FROM '{out}'"
-    ).fetchone()
+    row = (
+        duckdb.connect()
+        .execute(f"SELECT event_id, action, outcome, resource, actor_id FROM '{out}'")
+        .fetchone()
+    )
     assert row == ("e1", "secret.read", "deny", "/Users/x/.ssh/id_ed25519", "main")
 
 
@@ -55,9 +57,11 @@ def test_unpack_constants_raw_and_nulls(tmp_path: Path) -> None:
     src = _write(tmp_path / "events.jsonl", line)
     out = tmp_path / "events.parquet"
     unpack_clawscan(src, out)
-    row = duckdb.connect().execute(
-        f"SELECT source, service, actor_type, src_ip, region, mfa_used, raw FROM '{out}'"
-    ).fetchone()
+    row = (
+        duckdb.connect()
+        .execute(f"SELECT source, service, actor_type, src_ip, region, mfa_used, raw FROM '{out}'")
+        .fetchone()
+    )
     assert row == ("clawscan", "clawscan", "agent", None, None, None, line)
 
 
