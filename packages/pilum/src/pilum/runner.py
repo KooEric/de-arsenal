@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -10,11 +11,16 @@ import httpx
 
 from arsenal_core.errors import FatalError
 from arsenal_core.ratelimit import Clock
-from arsenal_core.security import Overrides, load_overrides
+from arsenal_core.security import Overrides, Sensitivity, load_overrides
 from pilum.destination import DeliveryExhausted, Destination, RecordRejected
 from pilum.diff import DispatchPlan, build_plan, read_source
 from pilum.ledger import Ledger, RunLock, ledger_path
-from pilum.sensitive import blocked_columns, check_sensitive, sensitivity_sample
+from pilum.sensitive import (
+    blocked_columns,
+    check_sensitive,
+    column_sensitivities,
+    sensitivity_sample,
+)
 from pilum.spec import DispatchSpec
 
 
@@ -52,11 +58,32 @@ def review_dispatch(
     ``overrides`` defaults to ``sensitivity.yaml`` in the working directory.
     """
 
+    review = review_plan(spec, overrides)
+    return review.plan, review.blocked
+
+
+@dataclass(frozen=True)
+class DispatchReview:
+    """What `pilum plan` shows: the plan, refused columns and each key column's class."""
+
+    plan: DispatchPlan
+    blocked: tuple[str, ...]
+    key_sensitivity: Mapping[str, Sensitivity]
+
+
+def review_plan(spec: DispatchSpec, overrides: Overrides | None = None) -> DispatchReview:
+    """``review_dispatch`` plus the key columns' sensitivity, for masking sample keys.
+
+    ``overrides`` defaults to ``sensitivity.yaml`` in the working directory.
+    """
+
     if overrides is None:
         overrides = load_overrides(Path.cwd())
     rows = read_source(spec.source)
     plan = _plan(spec, rows)
-    return plan, blocked_columns(spec, sensitivity_sample(plan, rows), overrides)
+    sample = sensitivity_sample(plan, rows)
+    keys = column_sensitivities(spec, sample, overrides, spec.key)
+    return DispatchReview(plan, blocked_columns(spec, sample, overrides), keys)
 
 
 def _plan(spec: DispatchSpec, rows: list[dict[str, Any]]) -> DispatchPlan:

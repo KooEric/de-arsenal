@@ -20,6 +20,7 @@ from typing import Any, Final
 from arsenal_core.errors import FatalError
 from arsenal_core.execution.canonical import canonical_json
 from arsenal_core.security import ColumnProfile, Overrides, Sensitivity, classify
+from arsenal_core.security.sensitivity import is_plain_dtype
 from pilum.diff import DispatchPlan
 from pilum.spec import DestinationSpec, DispatchSpec, body_fields, record_fields
 
@@ -68,13 +69,16 @@ def _value_key(value: object) -> str:
 
 
 def _profile(name: str, values: list[object]) -> ColumnProfile:
+    """A plain-typed column (numbers, dates, booleans) carries no samples, as in Augur,
+    `arsenal peek` and Censor: a 13- or 19-digit id is not a resident or card number."""
     present = [value for value in values if value is not None]
     dtypes = {_value_dtype(value) for value in present}
     counts = Counter(_value_key(value) for value in present)
+    dtype = dtypes.pop() if len(dtypes) == 1 else "VARCHAR"
     return ColumnProfile(
         name=name,
-        dtype=dtypes.pop() if len(dtypes) == 1 else "VARCHAR",
-        samples=tuple(present),
+        dtype=dtype,
+        samples=() if is_plain_dtype(dtype) else tuple(present),
         distinct_count=len(counts),
         row_count=len(present),
         min_value_count=min(counts.values()) if counts else None,
@@ -130,14 +134,29 @@ def blocked_columns(
     first: Mapping[str, Any] = rows[0] if rows else {}
     columns = [*first, *(key for key in spec.key if key not in first)]
     allowed = {name.casefold() for name in spec.safety.allow_sensitive}
-    blocked: list[str] = []
-    for profile in column_profiles(rows, sent_columns(spec.destination, columns)):
-        if profile.name.casefold() in allowed:
-            continue
-        label = classify(profile, override=overrides.lookup(spec.name, profile.name))
-        if label == Sensitivity.SENSITIVE:
-            blocked.append(profile.name)
-    return tuple(blocked)
+    labels = column_sensitivities(spec, rows, overrides, sent_columns(spec.destination, columns))
+    return tuple(
+        name
+        for name, label in labels.items()
+        if label == Sensitivity.SENSITIVE and name.casefold() not in allowed
+    )
+
+
+def column_sensitivities(
+    spec: DispatchSpec,
+    rows: Sequence[Mapping[str, Any]],
+    overrides: Overrides,
+    columns: Sequence[str],
+) -> dict[str, Sensitivity]:
+    """Each of ``columns`` classified over ``rows`` (the sample), in ``columns`` order.
+
+    ``allow_sensitive`` is not consulted: an allowed column is still ``sensitive``.
+    """
+
+    return {
+        profile.name: classify(profile, override=overrides.lookup(spec.name, profile.name))
+        for profile in column_profiles(rows, columns)
+    }
 
 
 def sensitive_message(spec: DispatchSpec, blocked: Sequence[str]) -> str:

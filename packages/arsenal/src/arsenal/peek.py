@@ -161,12 +161,12 @@ def _cell(value: object, sensitivity: Sensitivity, show_sensitive: bool) -> str:
 
 def _safe_error(exc: Exception, source: str) -> str:
     """DuckDB's first line with every quoted span masked except the source path (and,
-    for ``<file>.duckdb:<table>``, the database path)."""
+    for ``<file>.duckdb:<table>``, the database path), then secrets and PII masked."""
     line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
     found = _DUCKDB_TABLE.match(source)
     paths = (source, found["db"]) if found else (source,)
     keep = {quoted for p in paths for quoted in (f"'{p}'", f'"{p}"', _quote_literal(p))}
-    return _QUOTED.sub(lambda m: m[0] if m[0] in keep else MASK, line)
+    return mask_pii(mask_secrets(_QUOTED.sub(lambda m: m[0] if m[0] in keep else MASK, line)))
 
 
 def peek_source(

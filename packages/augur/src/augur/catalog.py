@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from arsenal_core.errors import FatalError
 from arsenal_core.security import ColumnProfile, Overrides, Sensitivity, classify, llm_columns
 from arsenal_core.security.sensitivity import is_plain_dtype
+from augur.masking import safe_error
 
 MAX_SAMPLE_VALUES = 5
 # Values read per column for classification. Above CATEGORICAL_MAX_DISTINCT (50), so every
@@ -198,7 +199,9 @@ def describe(
         )
         return SchemaDoc(table=table, path=path, row_count=int(count_row[0]), columns=columns)
     except duckdb.Error as e:
-        raise FatalError(f"describe failed for {table} ({path}): {e}") from e
+        known = frozenset(name.casefold() for name in (table, path))
+        detail = safe_error(str(e), known)
+        raise FatalError(f"describe failed for {table} ({path}): {detail}") from None
     finally:
         con.close()
 

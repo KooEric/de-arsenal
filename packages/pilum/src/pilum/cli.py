@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import typer
 
 from arsenal_core.errors import ArsenalError
+from arsenal_core.security import Sensitivity, preview_value
 from arsenal_core.version import version_callback
 from pilum import __version__
 from pilum.ledger import Ledger, RunLock, ledger_path
 from pilum.loader import load_dispatch
-from pilum.runner import dispatch_status, review_dispatch, run_dispatch
+from pilum.runner import dispatch_status, review_plan, run_dispatch
 from pilum.sensitive import sensitive_message
 
 app = typer.Typer(help="Pilum (experimental) — send changed records to HTTP endpoints and Slack.")
@@ -40,6 +42,17 @@ def _fail(error: Exception) -> typer.Exit:
     return typer.Exit(1)
 
 
+def _shown_key(key: dict[str, Any], labels: Mapping[str, Sensitivity]) -> dict[str, Any]:
+    """A sample key as `plan` prints it: plain values as they are, others through
+    ``preview_value`` (a sensitive key column shows ``***``; PII in text is masked)."""
+    return {
+        name: value
+        if labels.get(name, Sensitivity.SENSITIVE) is Sensitivity.PLAIN
+        else preview_value(value, labels.get(name, Sensitivity.SENSITIVE))
+        for name, value in key.items()
+    }
+
+
 @app.command(name="plan")
 def plan_cmd(spec_path: Path) -> None:
     """Show what `run` would send. Sends nothing and writes nothing.
@@ -49,14 +62,15 @@ def plan_cmd(spec_path: Path) -> None:
 
     try:
         spec = load_dispatch(spec_path)
-        plan, blocked = review_dispatch(spec)
+        review = review_plan(spec)
     except ArsenalError as error:
         raise _fail(error) from error
+    plan, blocked = review.plan, review.blocked
     samples: dict[str, list[Any]] = {}
     for action in plan.actions:
         bucket = samples.setdefault(action.kind, [])
         if len(bucket) < _SAMPLE:
-            bucket.append(json.loads(action.record_key))
+            bucket.append(_shown_key(json.loads(action.record_key), review.key_sensitivity))
     payload = {
         "dispatch": spec.name,
         "mode": spec.mode,
