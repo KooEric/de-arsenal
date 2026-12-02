@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
 from arsenal_core.security.injection import find_injection
-from arsenal_core.security.patterns import MASK
+from arsenal_core.security.patterns import MASK, mask_pii, match_pii
 from arsenal_core.security.sensitivity import ColumnProfile, Sensitivity, sample_text
 
 FREE_TEXT_PREVIEW_CHARS: Final = 40
+LLM_SAMPLE_MAX_CHARS: Final = 100
+
+# C0/C1 controls (newlines, ANSI escapes) and bidi overrides could forge rows or move the
+# terminal cursor, so they become spaces in anything shown or sent.
+_UNSAFE_CHARS: Final = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+
+
+def _printable(text: str) -> str:
+    return _UNSAFE_CHARS.sub(" ", text)
 
 
 class LlmColumn(BaseModel):
@@ -24,10 +34,21 @@ class LlmColumn(BaseModel):
     samples: tuple[str, ...] = ()
 
 
+def _llm_sample(sample: object) -> str | None:
+    """A categorical sample safe to send, or ``None`` to drop it."""
+    text = sample_text(sample)
+    if text is None or len(text) > LLM_SAMPLE_MAX_CHARS:
+        return None
+    if find_injection(text) is not None or match_pii(text) is not None:
+        return None
+    return _printable(text)
+
+
 def _llm_samples(samples: tuple[object, ...]) -> tuple[str, ...]:
-    """Stringified samples; ``None``, unprintable and injection-looking values are dropped."""
-    texts = (sample_text(sample) for sample in samples)
-    return tuple(text for text in texts if text is not None and find_injection(text) is None)
+    """Stringified samples; ``None``, unprintable, over-long, PII and injection-looking
+    values are dropped."""
+    texts = (_llm_sample(sample) for sample in samples)
+    return tuple(text for text in texts if text is not None)
 
 
 def llm_columns(
@@ -47,14 +68,16 @@ def llm_columns(
 def _free_text_preview(text: str) -> str:
     if find_injection(text) is not None:
         return f"[의심 텍스트 생략: {len(text)}자]"
-    if len(text) <= FREE_TEXT_PREVIEW_CHARS:
-        return text
-    return text[:FREE_TEXT_PREVIEW_CHARS] + "…"
+    shown = _printable(mask_pii(text))
+    if len(shown) <= FREE_TEXT_PREVIEW_CHARS:
+        return shown
+    return shown[:FREE_TEXT_PREVIEW_CHARS] + "…"
 
 
 def preview_value(value: object, sensitivity: Sensitivity) -> str:
     """A cell as it may be shown: sensitive masked, free text cut and injection hidden.
 
+    PII inside any shown text is masked, and control and bidi characters become spaces.
     Never raises: ``None`` and values whose ``__str__`` fails become ``""``.
     """
     if value is None:
@@ -66,4 +89,4 @@ def preview_value(value: object, sensitivity: Sensitivity) -> str:
         return ""
     if sensitivity is Sensitivity.FREE_TEXT:
         return _free_text_preview(text)
-    return text
+    return _printable(mask_pii(text))
