@@ -1,12 +1,22 @@
 import os
 from pathlib import Path
+from typing import Protocol
 
 import duckdb
 import pytest
 
 from augur.catalog import Catalog
-from augur.generate import allowed_dirs, ask, execute, extract_sql, is_select
-from augur.llm import FakeProvider
+from augur.generate import allowed_dirs, ask, execute, extract_sql, is_select, safe_error
+from augur.llm import Completion, FakeProvider
+
+
+class RecordingProvider(Protocol):
+    """conftest's recording FakeProvider: every user prompt, in order."""
+
+    name: str
+    prompts: list[str]
+
+    def complete(self, system: str, user: str) -> Completion: ...
 
 
 def test_extract_sql_strips_fence_and_semicolon() -> None:
@@ -103,3 +113,38 @@ def test_allowed_dirs_strips_glob(tmp_path: Path) -> None:
     )
     got = allowed_dirs(Cat(tables=docs))
     assert got == tuple(sorted(os.path.join(str(tmp_path / n), "") for n in ("a", "b")))
+
+
+# --- G3: values in DuckDB errors never reach the LLM ---------------------------------
+
+
+def test_repair_prompt_masks_values(
+    pii_catalog: Catalog, fake_provider_failing_once: RecordingProvider
+) -> None:
+    prov = fake_provider_failing_once
+    trace, rows = ask("How many contacts?", pii_catalog, prov)
+
+    assert trace.repair_attempts == 1 and trace.executed and rows == [(3,)]
+    assert len(prov.prompts) == 2
+    assert "kim@example.com" not in prov.prompts[0]  # sensitive column: no samples
+    assert "kim@example.com" not in prov.prompts[1]
+    assert "Could not convert string '***' to INT32" in prov.prompts[1]
+
+
+def test_trace_error_is_masked(
+    pii_catalog: Catalog, fake_provider_failing_once: RecordingProvider
+) -> None:
+    people = pii_catalog.get("people")
+    assert people is not None
+    bad = f"SELECT CAST(contact AS INTEGER) FROM '{people.path}'"
+    trace, _ = ask("How many contacts?", pii_catalog, FakeProvider({"How many": bad}))
+
+    assert trace.error is not None and "kim@example.com" not in trace.error
+    assert "Could not convert string '***' to INT32" in trace.error
+    assert "kim@example.com" not in trace.to_json()
+
+
+def test_repair_error_text_pinned() -> None:
+    # Review Focus #5: the exact DuckDB wording, masked by the same helper ask() uses.
+    raw = "Conversion Error: Could not convert string 'kim@example.com' to INT32"
+    assert safe_error(raw) == "Conversion Error: Could not convert string '***' to INT32"

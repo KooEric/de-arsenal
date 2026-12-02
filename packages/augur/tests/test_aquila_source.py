@@ -12,7 +12,8 @@ import augur.cli as cli
 from aquila import service
 from aquila.store import CatalogStore
 from arsenal_core.errors import FatalError
-from augur.aquila_source import tables_from_aquila
+from arsenal_core.security import Sensitivity
+from augur.aquila_source import pii_datasets_from_aquila, tables_from_aquila
 from augur.catalog import Catalog, build_catalog
 from augur.evaluate import load_cases, run_eval
 from augur.fixture import TABLE_NAMES
@@ -86,3 +87,35 @@ def test_index_without_sources_or_catalog_explains_both_options(
     result = CliRunner().invoke(cli.app, ["index"])
 
     assert result.exit_code == 1 and "--aquila" in result.output
+
+
+def test_pii_tag_read_from_aquila(aquila_db_with_pii_tag: Path) -> None:
+    assert pii_datasets_from_aquila(aquila_db_with_pii_tag) == frozenset({"orders"})
+    with pytest.raises(FatalError):
+        pii_datasets_from_aquila(aquila_db_with_pii_tag.parent / "nope.db")
+
+
+def test_index_from_aquila_promotes_free_text_of_pii_datasets(
+    tmp_path: Path, aquila_db_with_pii_tag: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    store = CatalogStore(aquila_db_with_pii_tag)
+    products = store.resolve("products")
+    assert products is not None
+    store.set_tags(products.dataset_id, {"pii": "TRUE"})
+    store.close()
+    out = tmp_path / "catalog.json"
+    result = CliRunner().invoke(
+        cli.app, ["index", "--aquila", str(aquila_db_with_pii_tag), "--catalog", str(out)]
+    )
+    assert result.exit_code == 0, result.output
+    cat = Catalog.load(out)
+
+    def kinds(table: str) -> dict[str, Sensitivity]:
+        doc = cat.get(table)
+        assert doc is not None
+        return {c.name: c.sensitivity for c in doc.columns}
+
+    assert kinds("products")["product_name"] is Sensitivity.SENSITIVE  # free_text promoted
+    assert kinds("orders")["status"] is Sensitivity.CATEGORICAL  # categorical stays
+    assert kinds("customers")["city"] is Sensitivity.CATEGORICAL  # pii=false: untouched

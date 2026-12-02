@@ -20,6 +20,7 @@ from pathlib import Path
 
 import duckdb
 
+from arsenal_core.security import mask_pii
 from augur.catalog import Catalog, SchemaDoc
 from augur.llm import Provider
 from augur.retrieve import retrieve
@@ -134,6 +135,15 @@ def execute(
         con.close()
 
 
+def safe_error(message: str) -> str:
+    """DuckDB 오류 첫 줄에서 PII 값을 가린다. 변환 오류는 실제 값을 인용한다
+    (`Could not convert string 'kim@example.com' to INT32`). 이 문구는 수정 프롬프트로
+    LLM에, trace로 디스크에 가므로 둘 다 이 함수를 거친다. 알려진 시크릿은 이 경로에
+    없어(키는 프로바이더 헤더에만 있다) ``redact``는 쓰지 않는다."""
+    lines = message.splitlines()
+    return mask_pii(lines[0]) if lines else ""
+
+
 def _hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
@@ -179,7 +189,7 @@ def _execute_with_repair(
             trace.error = None
             return rows
         except duckdb.Error as e:
-            trace.error = str(e).splitlines()[0]
+            trace.error = safe_error(str(e))
             if attempt >= MAX_REPAIR_ATTEMPTS:
                 return []
             repair_user = f"{user}\n\nPrevious SQL:\n{sql}\nDuckDB error: {trace.error}\nFixed SQL:"

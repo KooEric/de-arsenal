@@ -14,6 +14,7 @@ from pathlib import Path
 from arsenal_core.errors import FatalError
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_TRUE_VALUES = ("true", "yes", "1")
 
 
 def _glob(directory: Path) -> str | None:
@@ -24,22 +25,42 @@ def _glob(directory: Path) -> str | None:
     return None
 
 
-def tables_from_aquila(db: Path) -> dict[str, str]:
-    """``{dataset name: parquet glob}`` for every active local Parquet dataset that exists."""
-
+def _query(db: Path, sql: str, params: tuple[str, ...] = ()) -> list[tuple[object, ...]]:
+    """Run one read-only query against ``aquila.db``; errors become ``FatalError``."""
     if not db.is_file():
         raise FatalError(f"aquila catalog not found: {db} (run `aquila scan` first)")
     try:
         con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
         try:
-            rows = con.execute(
-                "SELECT name, uri FROM datasets WHERE format='parquet' AND status='active' "
-                "AND uri LIKE 'file://%' ORDER BY name"
-            ).fetchall()
+            return con.execute(sql, params).fetchall()
         finally:
             con.close()
     except sqlite3.Error as exc:
         raise FatalError(f"cannot read aquila catalog {db}: {exc}") from exc
+
+
+def pii_datasets_from_aquila(db: Path) -> frozenset[str]:
+    """Names of datasets tagged ``pii=true`` (``aquila tag orders pii=true``).
+
+    Their free-text columns are indexed as sensitive (design G2, rule 4/5 promotion)."""
+    placeholders = ", ".join("?" for _ in _TRUE_VALUES)
+    rows = _query(
+        db,
+        "SELECT d.name FROM datasets d JOIN dataset_tags t ON t.dataset_id = d.dataset_id "
+        f"WHERE t.key = 'pii' AND lower(trim(t.value)) IN ({placeholders})",
+        _TRUE_VALUES,
+    )
+    return frozenset(str(row[0]) for row in rows)
+
+
+def tables_from_aquila(db: Path) -> dict[str, str]:
+    """``{dataset name: parquet glob}`` for every active local Parquet dataset that exists."""
+
+    rows = _query(
+        db,
+        "SELECT name, uri FROM datasets WHERE format='parquet' AND status='active' "
+        "AND uri LIKE 'file://%' ORDER BY name",
+    )
     tables: dict[str, str] = {}
     for name, uri in rows:
         location = Path(str(uri).removeprefix("file://"))
