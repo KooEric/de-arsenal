@@ -30,7 +30,7 @@ Vigil이 clawscan GuardEvent를 읽는다. 내역은 [CHANGELOG](../CHANGELOG.md
          `security.dispatch`와 민감 컬럼이 이름으로만 나온다.
    - [ ] `augur index`를 0.8 카탈로그 위에 다시 돌리기 전 `augur ask`가 "predates" 경고를 한 번 내고, 다시
          색인한 뒤에는 경고가 없다(모델 서버 필요. 없으면 건너뛰고 기록).
-   - [ ] CHANGELOG `## [0.9.0]`의 날짜 (PR에서 2026-12-02로 기입. 태그가 다른 날이면 고친다).
+   - [ ] CHANGELOG `## [0.9.0]`의 날짜 (태그 날짜에 맞춰 2026-12-03으로 고침).
 
 ---
 

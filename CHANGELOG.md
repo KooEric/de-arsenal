@@ -12,7 +12,7 @@ minor.
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-02
+## [0.9.0] - 2026-12-03
 
 A data egress boundary: LLM prompts, agent previews, error text and Pilum endpoints now go
 through one set of rules in `arsenal_core.security`, and Censor reports what could leave. All
