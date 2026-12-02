@@ -8,21 +8,16 @@ from typing import Final, cast
 
 import yaml
 
+from arsenal_core.security import match_secret
 from censor.context import ProjectContext, SpecFile
 from censor.model import CheckResult, Dimension, Status
 from censor.result import make_result
 
 _ENV_REF: Final = "${"
-_TOKEN_PATTERNS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
-    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("GitHub token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,})\b")),
-    ("Slack token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
-    ("API secret key", re.compile(r"(?<![\w/.-])sk-[A-Za-z0-9_-]{20,}\b")),
-)
+_PRIVATE_KEY: Final = "private key"  # name of the core `private-key` pattern
 _URL_CREDENTIALS: Final = re.compile(
     r"[a-z][a-z0-9+.-]*://[^\s/:@]*:(?P<password>[^\s/@]+)@", re.IGNORECASE
 )
-_PRIVATE_KEY: Final = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
 _QUERY_SECRET: Final = re.compile(
     r"[?&](?:api_key|apikey|access_token|token|key)=(?P<value>[^&\s#]+)", re.IGNORECASE
 )
@@ -56,16 +51,19 @@ def _literal_value(value: str) -> bool:
 
 
 def _pattern_secret(text: str) -> str | None:
-    """Kinds that are recognisable anywhere: in a value, a comment or a non-YAML line."""
-    for kind, pattern in _TOKEN_PATTERNS:
-        if pattern.search(text):
-            return kind
+    """Kinds that are recognisable anywhere: in a value, a comment or a non-YAML line.
+
+    Token kinds come from the shared ``arsenal_core.security`` patterns, whose names
+    are this check's evidence strings. URL credentials are judged here (a `${VAR}`
+    password is fine) and, as before, rank above a private key.
+    """
+    kind = match_secret(text)
+    if kind is not None and kind != _PRIVATE_KEY:
+        return kind
     url = _URL_CREDENTIALS.search(text)
     if url and _ENV_REF not in url.group("password"):
         return "credentials in URL"
-    if _PRIVATE_KEY.search(text):
-        return "private key"
-    return None
+    return kind
 
 
 def _value_secret(value: str) -> str | None:
