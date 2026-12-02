@@ -84,3 +84,4 @@ class AuditContext:
     max_age_hours: float | None = None
     scan: ScanOptions = field(default_factory=ScanOptions)
     readings: tuple[DataReading, ...] = ()  # filled before the Standard checks run
+    dispatch_specs: tuple[Path, ...] = ()  # Pilum specs from --dispatch, for the egress report

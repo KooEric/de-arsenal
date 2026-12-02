@@ -164,6 +164,14 @@ def audit(
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds allowed per query")
     ] = DEFAULT_TIMEOUT_SECONDS,
+    dispatch: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--dispatch",
+            help="A Pilum dispatch spec whose safety.allow_sensitive columns are reported; "
+            "repeatable",
+        ),
+    ] = None,
 ) -> None:
     """Grade a project, or a bare dataset given with --files, --duckdb or --postgres-dsn-env.
 
@@ -205,6 +213,7 @@ def audit(
                 memory_limit=memory_limit,
                 timeout_seconds=timeout,
             ),
+            dispatch_specs=tuple(p.absolute() for p in dispatch or []),
         )
         outcome = run_audit(request)
     except ArsenalError as e:

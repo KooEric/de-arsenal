@@ -13,12 +13,15 @@ from typing import Any, Final
 import duckdb
 
 from arsenal_core.errors import FatalError
+from arsenal_core.security import CATEGORICAL_MAX_DISTINCT
+from arsenal_core.security.sensitivity import is_plain_dtype
 from censor.limits import Scale, list_files, measure_files
 from censor.reading import Profile
 from censor.target import DataTarget, DuckDBTarget, FilesTarget, ScanOptions
 from gladius.compile.ident import quote_ident
 
 SAMPLE_SEED: Final = 42
+SAMPLE_VALUES: Final = 20  # non-null values kept per string-ish column, for classification
 _HASH_BUCKETS: Final = 10_000
 _COMPRESSION_SUFFIXES: Final = (".gz", ".zst", ".bz2")
 _READERS: Final = {
@@ -53,6 +56,7 @@ class DataSource:
     time_column: str | None = None
     sample: str | None = None  # how the sample was drawn, for the report header
     newest_file_at: datetime | None = None
+    types: tuple[str, ...] = ()  # DuckDB type of each column, in `columns` order
 
 
 def _literal(text: str) -> str:
@@ -204,6 +208,7 @@ def open_source(
         except duckdb.Error as e:
             raise TargetUnreadable(f"could not read {target.label}: {e}") from e
         columns = tuple(str(row[0]) for row in described)
+        types = tuple(str(row[1]) for row in described)
         key = resolve_columns(columns, key, target.label)
         if time_column is not None:
             (time_column,) = resolve_columns(columns, (time_column,), target.label)
@@ -218,7 +223,16 @@ def open_source(
         if sample is not None and not key:
             con.execute("SET threads = 1")  # a seeded row sample repeats only on one thread
         yield DataSource(
-            con, narrowed, columns, scale, scan.timeout_seconds, key, time_column, sample, newest
+            con,
+            narrowed,
+            columns,
+            scale,
+            scan.timeout_seconds,
+            key,
+            time_column,
+            sample,
+            newest,
+            types,
         )
     finally:
         con.close()
@@ -231,6 +245,54 @@ def _moment(epoch: object) -> datetime | None:
         return datetime.fromtimestamp(float(epoch), UTC)
     except (ValueError, OverflowError, OSError):  # a year Python cannot represent
         return None
+
+
+def _text_columns(source: DataSource) -> list[str]:
+    """Columns whose dtype is not plain: the ones whose values could carry text."""
+    return [c for c, t in zip(source.columns, source.types, strict=False) if not is_plain_dtype(t)]
+
+
+def _egress_inputs(source: DataSource) -> dict[str, Any]:
+    """Samples and counts that `classify` needs, over the same rows `profile` reads.
+
+    Counts cover non-null rows only; the rarest-value count is read only for columns
+    with few enough distinct values to be categorical, so no wide GROUP BY runs.
+    """
+    columns = _text_columns(source)
+    types = dict(zip(source.columns, source.types, strict=False))
+    if not columns:
+        return {"column_types": types}
+    timeout, relation = source.timeout_seconds, source.relation
+    select = [f"count(DISTINCT {quote_ident(c)}), count({quote_ident(c)})" for c in columns]
+    row = run_query(source, f"SELECT {', '.join(select)} FROM {relation}", timeout)[0]
+    distinct = {c: int(row[2 * i]) for i, c in enumerate(columns)}
+    non_null = {c: int(row[2 * i + 1]) for i, c in enumerate(columns)}
+    samples: dict[str, tuple[str, ...]] = {}
+    least: dict[str, int] = {}
+    for c in columns:
+        q = quote_ident(c)
+        values = run_query(
+            source,
+            f"SELECT {q}::VARCHAR FROM {relation} WHERE {q} IS NOT NULL LIMIT {SAMPLE_VALUES}",
+            timeout,
+        )
+        samples[c] = tuple(str(v[0]) for v in values)
+        if 0 < distinct[c] <= CATEGORICAL_MAX_DISTINCT:
+            least[c] = int(
+                run_query(
+                    source,
+                    f"SELECT min(n) FROM (SELECT count(*) AS n FROM {relation} "
+                    f"WHERE {q} IS NOT NULL GROUP BY {q})",
+                    timeout,
+                )[0][0]
+            )
+    return {
+        "column_types": types,
+        "column_samples": samples,
+        "distinct_counts": distinct,
+        "non_null_counts": non_null,
+        "min_value_counts": least,
+    }
 
 
 def profile(source: DataSource) -> Profile:
@@ -269,6 +331,7 @@ def profile(source: DataSource) -> Profile:
             )[0][0]
         )
     return Profile(
+        **_egress_inputs(source),
         rows=int(row[0]),
         null_counts=nulls,
         key_null_rows=int(row[-1]) if key else None,

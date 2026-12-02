@@ -19,6 +19,9 @@ _LABELS: Final[dict[Lang, dict[str, str]]] = {
         "none": "no grade: no check applied",
         "scale_heading": "Scale and sample",
         "sample_note": "Sampled: a key with no duplicate in the sample is not proven unique.",
+        "egress_heading": "What can leave (information)",
+        "security.sensitive_columns": "Sensitive columns",
+        "security.dispatch": "Allowed external dispatch (Pilum)",
     },
     "ko": {
         "grade": "등급",
@@ -31,9 +34,27 @@ _LABELS: Final[dict[Lang, dict[str, str]]] = {
         "none": "등급 없음: 적용된 체크가 없음",
         "scale_heading": "규모와 표본",
         "sample_note": "표본 평가: 표본에 중복이 없다고 전체 키가 유일하다는 뜻은 아닙니다.",
+        "egress_heading": "밖으로 나갈 수 있는 것 (정보)",
+        "security.sensitive_columns": "민감 컬럼",
+        "security.dispatch": "허용된 외부 전송 (Pilum)",
     },
 }
 _ORDER: Final = {Status.FAIL: 0, Status.ERROR: 1, Status.WARN: 2}
+# Information items (status na) listed in their own section; ids are `<kind>:<subject>`.
+_EGRESS_INFO: Final = ("security.sensitive_columns", "security.dispatch")
+
+
+def _egress_lines(report: AuditReport, t: dict[str, str]) -> list[str]:
+    items = [
+        c for c in report.checks if c.status == Status.NA and c.id.partition(":")[0] in _EGRESS_INFO
+    ]
+    if not items:
+        return []
+    lines = ["", f"## {t['egress_heading']}", ""]
+    for c in items:
+        kind, _, subject = c.id.partition(":")
+        lines.append(f"- {t[kind]} `{subject or c.subject}` — {c.evidence}")
+    return lines
 
 
 def _narrowing(report: AuditReport) -> list[tuple[str, str]]:
@@ -72,6 +93,7 @@ def render_markdown(report: AuditReport, lang: Lang = "en") -> str:
         lines.append(f"- **{c.status.value}**{blocker} `{c.id}` — {c.evidence}")
         if c.fix:
             lines.append(f"  - {c.fix}")
+    lines += _egress_lines(report, t)
     if narrowed or report.notices:
         lines += ["", f"## {t['scale_heading']}", ""]
         lines += [f"- {entry}" for entry in narrowed]

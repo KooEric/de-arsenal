@@ -53,7 +53,12 @@ def test_quick_groups_yield_nothing_for_a_data_target(tmp_path: Path) -> None:
 def test_standard_checks_start_with_the_quick_ones() -> None:
     assert STANDARD_CHECKS[: len(QUICK_CHECKS)] == QUICK_CHECKS
     standard_only = {g.dimension for g in STANDARD_CHECKS[len(QUICK_CHECKS) :]}
-    assert standard_only == {Dimension.RELIABILITY, Dimension.FRESHNESS, Dimension.DATA_HEALTH}
+    assert standard_only == {
+        Dimension.RELIABILITY,
+        Dimension.FRESHNESS,
+        Dimension.DATA_HEALTH,
+        Dimension.SECURITY,  # egress: sensitive columns and injection in output samples
+    }
 
 
 def test_make_result_drops_the_fix_on_pass_and_keeps_it_otherwise() -> None:

@@ -36,6 +36,7 @@ class AuditRequest:
     time_column: str | None = None
     max_age_hours: float | None = None
     scan: ScanOptions = field(default_factory=ScanOptions)
+    dispatch_specs: tuple[Path, ...] = ()  # Pilum specs whose allowances are reported
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ def _context(request: AuditRequest, now: datetime) -> AuditContext:
             now=now,
             project=load_context(root),
             max_age_hours=request.max_age_hours,
+            dispatch_specs=request.dispatch_specs,
         )
     return AuditContext(
         kind=kind_of(request.data),
@@ -81,6 +83,7 @@ def _context(request: AuditRequest, now: datetime) -> AuditContext:
         time_column=request.time_column,
         max_age_hours=request.max_age_hours,
         scan=request.scan,
+        dispatch_specs=request.dispatch_specs,
     )
 
 
