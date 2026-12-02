@@ -63,6 +63,7 @@ The request sent for a record that left the source (`mode: mirror`).
 | `max_first_dispatch` | integer | No | `1000` | With an empty ledger, refuse to send more than this many records unless `--confirm-initial-load` is given. |
 | `max_delete_fraction` | number | No | `0.5` | `mirror`: refuse a run that would delete more than this share of the ledger unless `--confirm-deletes` is given (an empty or mis-pointed source looks like 'everything was removed'). |
 | `max_consecutive_failures` | integer | No | `5` | Stop the run when this many records in a row exhaust their retries: the destination is down, and the records are not at fault. |
+| `allow_sensitive` | array of string | No |  | Columns classified `sensitive` (personal data, secrets) that this dispatch may send; matched by name, ignoring case. A sent sensitive column not listed here stops `pilum run` (PL-ADR-6). There is no command-line override. |
 
 ## SourceSpec
 

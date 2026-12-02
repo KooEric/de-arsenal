@@ -10,7 +10,7 @@ records new alerts. Every rule carries cases it must catch and cases it must
 not, and a rule without them fails `vigil test`. Vigil is experimental and reads
 one log source today: AWS CloudTrail management events.
 
-Vigil is a separate package: `uv tool install de-arsenal==0.8.2 --with de-vigil`.
+Vigil is a separate package: `uv tool install de-arsenal==0.9.0 --with de-vigil`.
 
 ## 1. Get events
 
@@ -49,7 +49,9 @@ alert at that severity or above. Exit 2 is an input problem: a missing column,
 `event_time` that is a string, a bad rule file.
 
 Report alerts in words: which rule, how many events, the actor and time of a
-few. Query them with `arsenal query "SELECT * FROM './data/alerts/*.parquet' LIMIT 20"`.
+few. Look at them with `arsenal peek './data/alerts/*.parquet' --rows 20`.
+Personal fields such as the actor may show as `***`; report those by count and
+rule, not by value.
 
 From `coverage`, say which techniques have no rule and which columns are mostly
 NULL. A rule that reads a NULL column cannot fire.

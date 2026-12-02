@@ -30,6 +30,7 @@ from urllib.parse import unquote, urlsplit
 import pyarrow as pa
 
 from arsenal_core.errors import ArsenalError, FatalError, RetryableError
+from arsenal_core.security import redact
 from arsenal_core.spec.models import RedshiftSinkSpec
 from arsenal_core.state import UnitSpec
 from pugio.sinks.contracts import REDSHIFT_CAPABILITIES
@@ -171,10 +172,7 @@ def connect_redshift(dsn_env: str, purpose: str, secrets: list[str]) -> Any:
 
 
 def mask_secrets(message: str, secrets: Sequence[str]) -> str:
-    for secret in secrets:
-        if len(secret) >= 4:
-            message = message.replace(secret, "***")
-    return message
+    return redact(message, secrets)
 
 
 def classify_driver_error(

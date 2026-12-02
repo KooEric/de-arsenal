@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict
 
 from arsenal_core.errors import FatalError
 from augur.catalog import Catalog
-from augur.generate import Trace, allowed_dirs, ask, execute
+from augur.generate import Trace, allowed_dirs, ask, execute, known_identifiers, safe_error
 from augur.llm import Provider
 
 FAILURE_MODES = (
@@ -137,7 +137,9 @@ def run_case(
     try:
         _, golden_rows = execute(case.golden_sql, dirs=allowed_dirs(catalog))
     except duckdb.Error as e:
-        raise FatalError(f"golden SQL failed for {case.id}: {e}") from e
+        # Same masking as ask(); `from None` keeps the raw text out of the traceback too.
+        reason = safe_error(str(e), known_identifiers(catalog, case.golden_sql))
+        raise FatalError(f"golden SQL failed for {case.id}: {reason}") from None
     trace, generated_rows = ask(case.question, catalog, provider, top_k=top_k)
     mode = classify(case, trace, catalog, golden_rows, generated_rows)
     result = EvalResult(

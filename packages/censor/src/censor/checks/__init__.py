@@ -5,6 +5,7 @@ from collections.abc import Callable
 from censor.checks.agent import check_agent_readiness
 from censor.checks.correctness import check_correctness
 from censor.checks.data_health import check_data_health
+from censor.checks.egress import check_dispatch, check_egress, check_override_downgrades
 from censor.checks.freshness import check_freshness
 from censor.checks.guards import check_guards
 from censor.checks.operability import check_operability
@@ -36,6 +37,9 @@ QUICK_CHECKS: tuple[Group, ...] = (
     _project("correctness", Dimension.CORRECTNESS, check_correctness),
     _project("guards", Dimension.GUARDS, check_guards),
     _project("security", Dimension.SECURITY, check_security),
+    _project("override", Dimension.SECURITY, check_override_downgrades),
+    # --dispatch specs are files, so they are read in either tier and for any target.
+    CheckGroup("dispatch", Dimension.SECURITY, check_dispatch),
     _project("operability", Dimension.OPERABILITY, check_operability),
     _project("agent", Dimension.AGENT_READINESS, check_agent_readiness),
     # File times only: a stopped pipeline must not grade like a running one.
@@ -47,4 +51,6 @@ STANDARD_CHECKS: tuple[Group, ...] = (
     CheckGroup("reliability", Dimension.RELIABILITY, check_reliability, kinds=PROJECT_ONLY),
     CheckGroup("freshness", Dimension.FRESHNESS, check_freshness),
     CheckGroup("data_health", Dimension.DATA_HEALTH, check_data_health),
+    # Reads output samples, so Standard only (design G5).
+    CheckGroup("egress", Dimension.SECURITY, check_egress),
 )

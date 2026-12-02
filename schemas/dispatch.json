@@ -190,6 +190,14 @@
           "minimum": 1,
           "title": "Max Consecutive Failures",
           "type": "integer"
+        },
+        "allow_sensitive": {
+          "description": "Columns classified `sensitive` (personal data, secrets) that this dispatch may send; matched by name, ignoring case. A sent sensitive column not listed here stops `pilum run` (PL-ADR-6). There is no command-line override.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow Sensitive",
+          "type": "array"
         }
       },
       "title": "SafetySpec",

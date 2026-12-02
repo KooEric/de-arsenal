@@ -12,10 +12,11 @@ import typer
 import yaml
 
 from arsenal_core.errors import ArsenalError, FatalError
+from arsenal_core.security import load_overrides
 from arsenal_core.version import version_callback
 from augur import __version__
-from augur.aquila_source import tables_from_aquila
-from augur.catalog import Catalog, build_catalog
+from augur.aquila_source import pii_datasets_from_aquila, tables_from_aquila
+from augur.catalog import Catalog, build_catalog, staleness
 from augur.evaluate import load_cases, run_eval, summarize
 from augur.generate import append_trace, ask
 from augur.keys import (
@@ -66,6 +67,37 @@ def _fail(e: Exception) -> t.NoReturn:
     raise typer.Exit(1) from e
 
 
+def _load_catalog(path: Path) -> Catalog:
+    """카탈로그를 읽고, 색인 때와 지금의 sensitivity.yaml이 다르면 stderr에 한 번 경고한다."""
+    cat = Catalog.load(path)
+    reason = staleness(path, cat, load_overrides(Path.cwd()))
+    if reason is not None:
+        typer.echo(
+            f"warning: {reason}; sample values may not match the current sensitivity rules."
+            " re-run `augur index`",
+            err=True,
+        )
+    return cat
+
+
+def _read_tables(sources: Path | None, aquila: Path | None) -> dict[str, str]:
+    if sources is not None:
+        data = t.cast(dict[str, t.Any], yaml.safe_load(sources.read_text(encoding="utf-8")))
+        return {str(k): str(v) for k, v in data["tables"].items()}
+    db = aquila or DEFAULT_AQUILA
+    if aquila is None and not db.exists():
+        raise FatalError("give a SOURCES yaml, or --aquila PATH to an Aquila catalog")
+    return tables_from_aquila(db)
+
+
+def _pii_datasets(aquila: Path | None) -> frozenset[str]:
+    """`pii=true` 태그 데이터셋. --aquila를 줬거나 기본 aquila.db가 있으면 읽는다."""
+    db = aquila or DEFAULT_AQUILA
+    if aquila is None and not db.exists():
+        return frozenset()
+    return pii_datasets_from_aquila(db)
+
+
 @app.command()
 def index(
     sources: Annotated[
@@ -77,18 +109,23 @@ def index(
         Path | None,
         typer.Option("--aquila", help="Read tables from an Aquila catalog (aquila.db)"),
     ] = None,
+    samples: Annotated[
+        bool,
+        typer.Option("--samples/--no-samples", help="Store categorical sample values"),
+    ] = True,
 ) -> None:
-    """Parquet 소스를 스캔해 스키마 카탈로그를 만든다."""
+    """Parquet 소스를 스캔해 스키마 카탈로그를 만든다.
+
+    컬럼은 ./sensitivity.yaml과 Aquila `pii=true` 태그를 반영해 분류하고, categorical
+    컬럼의 표본만 저장한다. --no-samples면 표본을 하나도 저장하지 않는다."""
     try:
-        if sources is not None:
-            data = t.cast(dict[str, t.Any], yaml.safe_load(sources.read_text(encoding="utf-8")))
-            tables = {str(k): str(v) for k, v in data["tables"].items()}
-        else:
-            db = aquila or DEFAULT_AQUILA
-            if aquila is None and not db.exists():
-                raise FatalError("give a SOURCES yaml, or --aquila PATH to an Aquila catalog")
-            tables = tables_from_aquila(db)
-        cat = build_catalog(tables)
+        tables = _read_tables(sources, aquila)
+        cat = build_catalog(
+            tables,
+            overrides=load_overrides(Path.cwd()),
+            pii_datasets=_pii_datasets(aquila),
+            samples=samples,
+        )
         cat.save(catalog)
     except (ArsenalError, OSError, KeyError) as e:
         _fail(e)
@@ -107,7 +144,7 @@ def ask_cmd(
 ) -> None:
     """질문 → SQL → 실행. 모든 호출은 traces.jsonl에 남는다."""
     try:
-        cat = Catalog.load(catalog)
+        cat = _load_catalog(catalog)
         prov = _provider(provider, model)
         trace, rows = ask(question, cat, prov, top_k=top_k)
         append_trace(traces, trace)
@@ -135,7 +172,7 @@ def eval_cmd(
     """케이스 파일 전체를 실행하고 실패 모드별 집계를 출력한다."""
     rid = run_id or time.strftime("%Y%m%dT%H%M%S")
     try:
-        cat = Catalog.load(catalog)
+        cat = _load_catalog(catalog)
         prov = _provider(provider, model)
         results = run_eval(load_cases(cases), cat, prov, top_k=top_k, run_id=rid, out_dir=out)
     except ArsenalError as e:

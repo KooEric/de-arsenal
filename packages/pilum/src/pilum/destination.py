@@ -12,10 +12,10 @@ import httpx
 
 from arsenal_core.errors import FatalError, RetryableError
 from arsenal_core.ratelimit import Clock, SystemClock, TokenBucket
+from arsenal_core.security import redact as redact_secrets
 from pilum.diff import ActionKind
 from pilum.spec import PLACEHOLDER, DestinationSpec, RetrySpec
 
-MASK = "***"
 _MAX_WAIT = 60.0
 _ERROR_BODY_CHARS = 200
 
@@ -133,10 +133,7 @@ class Destination:
     # --- delivery --------------------------------------------------------
 
     def redact(self, message: str) -> str:
-        for secret in self._secrets:
-            if len(secret) >= 4:
-                message = message.replace(secret, MASK)
-        return message
+        return redact_secrets(message, self._secrets)
 
     def send(self, kind: ActionKind, record: Mapping[str, Any], dispatch_id: str) -> int:
         """Deliver one record; returns the number of tries it took.

@@ -16,6 +16,7 @@ import pyarrow as pa
 
 from arsenal_core.errors import FatalError
 from arsenal_core.execution.canonical import canonical_hash, canonical_json
+from arsenal_core.security import mask_pii, mask_secrets
 from pilum.spec import DispatchSpec, SourceSpec
 
 ActionKind = Literal["insert", "update", "delete"]
@@ -70,7 +71,9 @@ def read_source(source: SourceSpec) -> list[dict[str, Any]]:
             assert source.sql is not None
             table = _fetch(con, source.sql, [])
     except duckdb.Error as error:
-        raise FatalError(f"cannot read dispatch source: {error}") from error
+        # DuckDB quotes the offending value (`Could not convert string 'kim@...'`).
+        detail = mask_pii(mask_secrets(str(error).splitlines()[0] if str(error) else ""))
+        raise FatalError(f"cannot read dispatch source: {detail}") from None
     finally:
         con.close()
     rows = cast(list[dict[str, Any]], table.to_pylist())

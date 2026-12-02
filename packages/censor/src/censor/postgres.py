@@ -10,6 +10,8 @@ from urllib.parse import quote, urlsplit
 import duckdb
 
 from arsenal_core.errors import FatalError
+from arsenal_core.security import MIN_SECRET_LEN
+from arsenal_core.security import redact as redact_secrets
 from censor.data import SAMPLE_SEED, QueryTimeout, TargetUnreadable, narrow, run_query
 from censor.limits import Scale
 from censor.target import PostgresTarget, ScanOptions
@@ -60,7 +62,9 @@ def redact(text: str, target: PostgresTarget) -> str:
             secrets.append(password)
     else:
         secrets += re.findall(r"password\s*=\s*('(?:[^'\\]|\\.)*'|\S+)", dsn)
-    for secret in sorted(secrets, key=len, reverse=True):
+    text = redact_secrets(text, secrets, mask=_REDACTED)
+    # The core skips secrets under 4 chars; Censor has always masked a short DSN password too.
+    for secret in (s for s in secrets if 0 < len(s) < MIN_SECRET_LEN):
         text = text.replace(secret, _REDACTED)
     return re.sub(r"options=\S*statement_timeout\S*", "", text)
 

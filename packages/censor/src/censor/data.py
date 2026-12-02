@@ -13,12 +13,16 @@ from typing import Any, Final
 import duckdb
 
 from arsenal_core.errors import FatalError
+from arsenal_core.security.sensitivity import is_plain_dtype
 from censor.limits import Scale, list_files, measure_files
 from censor.reading import Profile
 from censor.target import DataTarget, DuckDBTarget, FilesTarget, ScanOptions
 from gladius.compile.ident import quote_ident
 
 SAMPLE_SEED: Final = 42
+# Egress classification reads the first rows only, as Augur's catalog does.
+EGRESS_ROW_LIMIT: Final = 10_000
+EGRESS_SAMPLE_VALUES: Final = 100  # most frequent non-null values kept per text column
 _HASH_BUCKETS: Final = 10_000
 _COMPRESSION_SUFFIXES: Final = (".gz", ".zst", ".bz2")
 _READERS: Final = {
@@ -53,6 +57,7 @@ class DataSource:
     time_column: str | None = None
     sample: str | None = None  # how the sample was drawn, for the report header
     newest_file_at: datetime | None = None
+    types: tuple[str, ...] = ()  # DuckDB type of each column, in `columns` order
 
 
 def _literal(text: str) -> str:
@@ -204,6 +209,7 @@ def open_source(
         except duckdb.Error as e:
             raise TargetUnreadable(f"could not read {target.label}: {e}") from e
         columns = tuple(str(row[0]) for row in described)
+        types = tuple(str(row[1]) for row in described)
         key = resolve_columns(columns, key, target.label)
         if time_column is not None:
             (time_column,) = resolve_columns(columns, (time_column,), target.label)
@@ -218,7 +224,16 @@ def open_source(
         if sample is not None and not key:
             con.execute("SET threads = 1")  # a seeded row sample repeats only on one thread
         yield DataSource(
-            con, narrowed, columns, scale, scan.timeout_seconds, key, time_column, sample, newest
+            con,
+            narrowed,
+            columns,
+            scale,
+            scan.timeout_seconds,
+            key,
+            time_column,
+            sample,
+            newest,
+            types,
         )
     finally:
         con.close()
@@ -231,6 +246,64 @@ def _moment(epoch: object) -> datetime | None:
         return datetime.fromtimestamp(float(epoch), UTC)
     except (ValueError, OverflowError, OSError):  # a year Python cannot represent
         return None
+
+
+def _text_columns(source: DataSource) -> list[str]:
+    """Columns whose dtype is not plain: the ones whose values could carry text."""
+    pairs = zip(source.columns, source.types, strict=True)
+    return [c for c, t in pairs if not is_plain_dtype(t)]
+
+
+ColumnStats = tuple[tuple[str, ...], int, int, int | None]
+
+
+def _column_stats(source: DataSource, column: str) -> ColumnStats:
+    """(most frequent values, distinct count, non-null rows, rarest value's count).
+
+    Bounded like Augur's catalog: all four are counted over the first
+    `EGRESS_ROW_LIMIT` rows of the narrowed relation, NULLs excluded, and at most
+    `EGRESS_SAMPLE_VALUES` values come back, so a huge table costs one small scan.
+    """
+    q = quote_ident(column)
+    sql = (
+        f"WITH base AS (SELECT {q} AS raw FROM {source.relation} LIMIT {EGRESS_ROW_LIMIT}),"
+        " grouped AS (SELECT raw, count(*) AS n FROM base WHERE raw IS NOT NULL GROUP BY raw)"
+        " SELECT CAST(raw AS VARCHAR) AS v, count(*) OVER () AS d,"
+        " sum(n) OVER () AS non_null, min(n) OVER () AS least"
+        f" FROM grouped ORDER BY n DESC, v LIMIT {EGRESS_SAMPLE_VALUES}"
+    )
+    rows = run_query(source, sql, source.timeout_seconds)
+    if not rows:
+        return (), 0, 0, None
+    _, distinct, non_null, least = rows[0]
+    return tuple(str(r[0]) for r in rows), int(distinct), int(non_null), int(least)
+
+
+def _egress_inputs(source: DataSource) -> dict[str, Any]:
+    """Samples and counts that `classify` needs, one bounded query per text column."""
+    samples: dict[str, tuple[str, ...]] = {}
+    distinct: dict[str, int] = {}
+    non_null: dict[str, int] = {}
+    least: dict[str, int] = {}
+    for c in _text_columns(source):
+        samples[c], distinct[c], non_null[c], rarest = _column_stats(source, c)
+        if rarest is not None:
+            least[c] = rarest
+    return {
+        "column_samples": samples,
+        "distinct_counts": distinct,
+        "non_null_counts": non_null,
+        "min_value_counts": least,
+    }
+
+
+def _safe_egress_inputs(source: DataSource) -> dict[str, Any]:
+    """`_egress_inputs`, or only the failure's type name: it must never cost the profile."""
+    types = dict(zip(source.columns, source.types, strict=True))
+    try:
+        return {"column_types": types, **_egress_inputs(source)}
+    except (QueryTimeout, duckdb.Error) as e:  # OutOfMemoryException is a duckdb.Error
+        return {"column_types": types, "egress_error": type(e).__name__}
 
 
 def profile(source: DataSource) -> Profile:
@@ -269,6 +342,7 @@ def profile(source: DataSource) -> Profile:
             )[0][0]
         )
     return Profile(
+        **_safe_egress_inputs(source),
         rows=int(row[0]),
         null_counts=nulls,
         key_null_rows=int(row[-1]) if key else None,

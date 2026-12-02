@@ -145,3 +145,42 @@ def test_ask_with_local_provider_skips_key_resolution(
     )
     assert result.exit_code == 0, result.output
     assert seen == {"name": "local", "model": "qwen", "api_key": ""}
+
+
+def test_index_no_samples_stores_no_values(tmp_path: Path, data_dir: Path) -> None:
+    catalog = tmp_path / "catalog.json"
+    result = runner.invoke(
+        cli.app,
+        ["index", str(_sources(tmp_path, data_dir)), "--catalog", str(catalog), "--no-samples"],
+    )
+    assert result.exit_code == 0, result.output
+    tables = Catalog.load(catalog).tables
+    assert all(c.samples == () for d in tables for c in d.columns)
+
+
+def test_stale_overrides_digest_warns_once(
+    tmp_path: Path, data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sensitivity.yaml").write_text("columns:\n  '*.city': plain\n", encoding="utf-8")
+    catalog = _index(tmp_path, data_dir)
+    assert Catalog.load(catalog).overrides_digest != ""
+    _patch_provider(monkeypatch, FakeProvider({}, default="SELECT 1"))
+    args = ["ask", "q", "--catalog", str(catalog), "--traces", str(tmp_path / "t.jsonl")]
+
+    fresh = runner.invoke(cli.app, args)
+    assert fresh.exit_code == 0 and "augur index" not in fresh.output
+
+    (tmp_path / "sensitivity.yaml").write_text("columns:\n  '*.city': sensitive\n", "utf-8")
+    stale = runner.invoke(cli.app, args)
+    assert stale.exit_code == 0
+    assert stale.output.count("re-run `augur index`") == 1
+
+
+def test_legacy_catalog_warns_to_reindex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text('{"tables": []}', encoding="utf-8")
+    _patch_provider(monkeypatch, FakeProvider({}, default="SELECT 1"))
+    result = runner.invoke(cli.app, ["ask", "q", "--catalog", str(catalog), "--traces", "t.jsonl"])
+    assert result.output.count("re-run `augur index`") == 1

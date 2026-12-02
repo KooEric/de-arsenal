@@ -22,10 +22,13 @@ import duckdb
 
 from augur.catalog import Catalog, SchemaDoc
 from augur.llm import Provider
+from augur.masking import QUOTED_RE
+from augur.masking import safe_error as safe_error  # re-exported for evaluate and tests
 from augur.retrieve import retrieve
 
 MAX_REPAIR_ATTEMPTS = 1
 FENCE_RE = re.compile(r"```(?:sql)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+SQL_WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 WRITE_RE = re.compile(
     r"^\s*(insert|update|delete|create|drop|alter|truncate|copy|attach|detach|pragma|set|call"
     r"|export|import|install|load|vacuum|merge)\b",
@@ -134,6 +137,19 @@ def execute(
         con.close()
 
 
+def known_identifiers(catalog: Catalog, sql: str = "") -> frozenset[str]:
+    """Quoted text an error may repeat without leaking data, casefolded: the catalog's
+    table names, column names and paths, plus words and quoted spans of ``sql`` (the
+    LLM wrote that SQL, so echoing it back tells the LLM nothing new)."""
+    names: set[str] = set()
+    for doc in catalog.tables:
+        names.update((doc.table, doc.path), (c.name for c in doc.columns))
+    names.update(SQL_WORD_RE.findall(sql))
+    for single, double in QUOTED_RE.findall(sql):
+        names.update((single.replace("''", "'"), double.replace('""', '"')))
+    return frozenset(name.casefold() for name in names if name)
+
+
 def _hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
@@ -163,14 +179,15 @@ def ask(
     if not is_select(sql):
         trace.error = "NON_SELECT: statement rejected before execution"
     else:
-        rows = _execute_with_repair(trace, user, provider, allowed_dirs(catalog))
+        rows = _execute_with_repair(trace, user, provider, catalog)
     trace.latency_ms = int((time.perf_counter() - started) * 1000)
     return trace, rows
 
 
 def _execute_with_repair(
-    trace: Trace, user: str, provider: Provider, dirs: tuple[str, ...]
+    trace: Trace, user: str, provider: Provider, catalog: Catalog
 ) -> list[tuple[t.Any, ...]]:
+    dirs = allowed_dirs(catalog)
     sql = trace.sql
     for attempt in range(MAX_REPAIR_ATTEMPTS + 1):
         try:
@@ -179,7 +196,7 @@ def _execute_with_repair(
             trace.error = None
             return rows
         except duckdb.Error as e:
-            trace.error = str(e).splitlines()[0]
+            trace.error = safe_error(str(e), known_identifiers(catalog, sql))
             if attempt >= MAX_REPAIR_ATTEMPTS:
                 return []
             repair_user = f"{user}\n\nPrevious SQL:\n{sql}\nDuckDB error: {trace.error}\nFixed SQL:"

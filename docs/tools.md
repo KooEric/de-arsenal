@@ -228,7 +228,14 @@ vigil run --events data/events --out data/alerts      # 새 alert만 Parquet에 
 vigil run --events data/events --out data/alerts --fail-on high   # high 이상이 새로 생기면 종료 코드 1
 vigil coverage --events data/events                   # 룰이 없는 ATT&CK 기법, 컬럼 NULL 비율
 vigil unpack ./cloudtrail-logs --out input/ct.jsonl  # CloudTrail 원본(*.json, *.json.gz)을 JSONL로
+vigil unpack events.jsonl --format clawscan --out data/events/clawscan.parquet  # clawscan GuardEvent → events Parquet
 ```
+
+`--format`의 기본값은 `cloudtrail`이다. `--format clawscan`은 clawscan의 `events.jsonl`을 `events` 컬럼에 맞춘
+Parquet으로 바로 쓴다(`--out`이 `.parquet`로 끝나지 않으면 `vigil run`이 읽지 않는다는 경고를 낸다). 시작용 룰
+3개는 패키지 안 `vigil/reference/clawscan-rules/`(소스 트리에서는
+`packages/vigil/src/vigil/reference/clawscan-rules/`)에 있다. 컬럼 대응은
+[vigil-ocsf-mapping.md](reference/vigil-ocsf-mapping.md)에 있다.
 
 alert는 (룰, 이벤트) 쌍마다 한 번만 기록한다. 같은 이벤트에 다시 실행하면 0건이다. 룰의 케이스는 이벤트를
 하나씩 넣은 빈 `events`에서 따로 실행하고, `vigil run`과 같은 방식으로 "탐지된 이벤트"를 센다.

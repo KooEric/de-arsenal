@@ -12,6 +12,91 @@ minor.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-02
+
+A data egress boundary: LLM prompts, agent previews, error text and Pilum endpoints now go
+through one set of rules in `arsenal_core.security`, and Censor reports what could leave. All
+15 packages move to `0.9.0` and internal pins move to `>=0.9,<0.10`. This is a minor because
+**Pilum now refuses specs that 0.8 sent** (see Changed). No state file or database changes;
+no migration. Upgrade steps: [docs/upgrade-0.9.md](docs/upgrade-0.9.md); what is and is not
+covered: README [Security model](README.md#security-model).
+
+### Added
+
+- `arsenal_core.security`: shared `redact`, which masks the secrets a tool holds (and the
+  password inside a URL-shaped secret), and `redact_url`, which masks a URL's password and
+  query values; URL and DSN passwords are masked this way, not by pattern; secret patterns (AWS,
+  GitHub, Slack, `sk-`, `sk-ant-`, private keys) and PII value patterns (email, Korean mobile,
+  resident registration number, Luhn-valid card number) in `patterns.yaml`;
+  `classify`, which labels a column `sensitive`, `categorical`, `free_text` or `plain` from
+  its name (English and Korean), dtype and sample values; project overrides from
+  `sensitivity.yaml` in the working directory (`columns: {"*.memo": sensitive}`, keys
+  `<dataset>.<column>` with `*` or an fnmatch pattern for the dataset; an unknown label,
+  duplicate key or malformed file stops with the file name); `llm_columns` and
+  `preview_value` for what may reach an LLM or a preview; prompt-injection phrase detection
+  (English and Korean, heuristic).
+- `arsenal peek SOURCE [--rows N] [--dataset NAME]`: column types, class, NULL share, min/max
+  of `plain` columns and sample rows, with sensitive cells shown as `***`, free text cut at 40
+  characters with PII and secrets masked, and injection-looking text replaced by
+  `[의심 텍스트 생략: N자]`. SOURCE is a path or glob, or `<file>.duckdb:<table>` (attached
+  read-only). `--show-sensitive` is for a person at a terminal. The `ask`, `start`,
+  `transform`, `detect` and `trust` agent guides preview rows with it instead of
+  `SELECT * ... LIMIT`; aggregates stay on `arsenal query`. Guides ask for 0.9.0.
+- `augur index --no-samples` stores no sample values at all.
+- Censor security items: `sensitivity.yaml` entries that downgrade a sensitive-named column to
+  `plain` or `categorical` (warn, every tier); `--dispatch <spec>` (repeatable) lists each
+  Pilum spec's `safety.allow_sensitive` columns (information; needs `de-pilum` in Censor's
+  environment, e.g. `uv tool install "de-arsenal[dispatch]" --with de-censor`; a missing path
+  is an error);
+  with `--tier standard`, sensitive columns per data target (information) and free-text values
+  that look like prompt injection (warn in a project, information for a bare dataset).
+  Classification reads the first 10,000 rows and, if it fails or times out, reports "not
+  classified" without touching data health. Evidence holds column names and counts only.
+- `vigil unpack --format clawscan events.jsonl --out <file>.parquet` maps clawscan
+  GuardEvents onto the existing `events` columns, with three starter rules (agent secret
+  read, `curl|wget ... | sh`, retry after deny in the same session). Bad lines are reported by
+  line number only.
+- [PL-ADR-6](docs/adr/PL-ADR-6-sensitive-columns.md) records the Pilum decision.
+
+### Changed
+
+- **Pilum (breaking):** `pilum run` classifies every column that would leave (the whole record
+  without `body`/`text`, otherwise every `{column}` in `url`, `text`, `delete.url` and a
+  nested `body`) from its name, up to 1,000 records (those being sent first) and
+  `sensitivity.yaml` (dataset = spec `name`), and stops with exit code 1 before the first
+  request when a `sensitive` column is not listed in the new `safety.allow_sensitive`. It
+  checks even when nothing would be sent. There is no flag that skips it. `pilum plan` prints
+  the same finding to stderr as a warning and exits 0. Fix a refused spec by sending only the
+  needed columns with `body`, or by listing the column under `safety.allow_sensitive`.
+  Number, date and boolean columns are judged by name only (their values are not matched
+  against PII patterns, so a 19-digit id or a 13-digit sequence is not a card or resident
+  number), as in Augur, `arsenal peek` and Censor. `pilum plan` shows non-numeric sample keys
+  the way `arsenal peek` shows cells, so a sensitive key column prints `***`.
+  Rolling back to 0.8 requires removing `allow_sensitive`, which 0.8 rejects as unknown.
+- Augur classifies columns at `augur index` and keeps sample values only for `categorical`,
+  non-sensitive columns, in `catalog.json` and in the prompt; samples over 100 characters or
+  matching a PII, secret or injection pattern are dropped. Datasets tagged `pii=true` in
+  Aquila have their free-text columns treated as sensitive. `catalog.json` records a digest
+  of `sensitivity.yaml`; `augur ask` warns when the file changed since indexing or the
+  catalog predates 0.9. Questions that filter on values of a now-`free_text` column (product
+  names, for example) may get less accurate SQL; the `augur eval` comparison was not run for
+  this release (no API key available), so run it on your own question set.
+- Hasta, Pilum, the Pugio Redshift sink and Censor's Postgres target mask credentials with the
+  shared `redact`. The masked output is a superset of 0.8's: overlapping secrets merge into
+  one mask and a URL secret's percent-decoded password is masked too (Pilum and Pugio also
+  gain URL-password masking). Censor's literal-secret check uses the shared patterns with
+  unchanged evidence text.
+
+### Security
+
+- Augur's repair prompt and `trace.error` no longer carry data values from DuckDB errors:
+  quoted literals are masked unless they are catalog or SQL identifiers, then secrets and PII.
+- `arsenal peek`, `augur index` and Augur repair/trace errors keep only DuckDB's first line
+  and mask quoted values, PII and secrets; `pilum` source errors keep the first line with PII
+  and secrets masked. Error text from other commands (`arsenal run`, Gladius, Pugio sources,
+  Pilum endpoint responses) can still quote data values; see README Security model.
+- PII regexes use bounded quantifiers so a scan stays linear on adversarial input.
+
 ## [0.8.2] - 2026-12-01
 
 `arsenal status` now watches transforms, every CLI answers `--version`, and the agent guides

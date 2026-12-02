@@ -1,3 +1,39 @@
+# v0.9.0 릴리스 절차
+
+데이터 유출 경계가 들어간다. LLM 프롬프트(Augur), 에이전트 미리보기(새 `arsenal peek`), 에러·로그,
+Pilum 끝점이 `arsenal_core.security`의 같은 규칙을 지나고, Censor가 무엇이 나갈 수 있는지 보여 주며,
+Vigil이 clawscan GuardEvent를 읽는다. 내역은 [CHANGELOG](../CHANGELOG.md), 사용자 절차는
+[upgrade-0.9.md](upgrade-0.9.md), 설계는
+[plans/2026-12-02-data-egress-boundary-design.md](plans/2026-12-02-data-egress-boundary-design.md),
+결정은 [PL-ADR-6](adr/PL-ADR-6-sensitive-columns.md).
+
+**minor인 이유**: `pilum run`이 `safety.allow_sensitive`에 없는 민감 컬럼을 보내는 스펙을 거부한다. 0.8에서
+보내던 스펙이 멈출 수 있는 호환되지 않는 동작 변화다. 그래서 교차 핀을 `>=0.9,<0.10`으로 옮긴다. 그 밖의
+명령·옵션·스펙 필드는 추가만 있고, 상태 파일과 DB(StateStore v3, `aquila.db` v4, Pilum 원장)는 그대로이며
+마이그레이션도 없다. `catalog.json`에 `overrides_digest`가 붙지만 0.8 Augur도 읽는다. 신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.9.0",
+   산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`. 추가로
+   `unzip -l dist/arsenal_core-0.9.0-py3-none-any.whl | grep security/patterns.yaml`(없으면 모든 가리기가
+   설치 환경에서 실패한다)와 `unzip -l dist/de_vigil-0.9.0-py3-none-any.whl | grep clawscan`(시작용 룰).
+3. 태그 `v0.9.0` 게시: `gh release create v0.9.0 --target <머지 커밋 SHA> --title v0.9.0 --generate-notes`
+4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.9.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 0.9.0으로)
+   - [ ] `arsenal --version`의 첫 줄이 `de-arsenal 0.9.0`이다.
+   - [ ] `arsenal init csv-cleanup` → `arsenal run` 뒤 `arsenal peek './data/clean/*.parquet'`가 표를
+         출력하고, 이메일 컬럼을 하나 더한 Parquet에서는 그 칸이 `***`이다.
+   - [ ] `examples/pilum`의 가짜 API로 `body` 없는 스펙에 `email` 컬럼을 넣으면 `pilum plan`은 경고하고 종료
+         코드 0, `pilum run`은 컬럼 이름만 적힌 오류로 종료 코드 1이며 요청이 가지 않는다.
+         `safety.allow_sensitive: [email]`을 더하면 보낸다.
+   - [ ] 같은 디렉터리에서 `censor audit . --tier standard --dispatch <그 스펙>`의 security 항목에
+         `security.dispatch`와 민감 컬럼이 이름으로만 나온다.
+   - [ ] `augur index`를 0.8 카탈로그 위에 다시 돌리기 전 `augur ask`가 "predates" 경고를 한 번 내고, 다시
+         색인한 뒤에는 경고가 없다(모델 서버 필요. 없으면 건너뛰고 기록).
+   - [ ] CHANGELOG `## [0.9.0]`의 날짜 (PR에서 2026-12-02로 기입. 태그가 다른 날이면 고친다).
+
+---
+
 # v0.8.2 패치 릴리스 절차
 
 `arsenal status`가 transform의 신선도를 보고하고(#70), 모든 CLI에 `--version`이 생기고(#71), 로컬 모델
@@ -10,7 +46,7 @@
 `>=0.8,<0.9` 유지, 신규 PyPI 프로젝트 없음.
 
 1. 이 PR CI green → `main` 머지
-2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.2",
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.2",
    산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
 3. 태그 `v0.8.2` 게시: `gh release create v0.8.2 --target <머지 커밋 SHA> --title v0.8.2 --generate-notes`
 4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.2/json`이 모두 `200`.
@@ -34,7 +70,7 @@ Augur에 `--provider local`(키 없는 OpenAI 호환 로컬 서버)이 들어가
 신규 PyPI 프로젝트 없음.
 
 1. 이 PR CI green → `main` 머지
-2. `main`에서 검증: 위 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.1",
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.8.1",
    산출물 30개. 추가로 `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
 3. 태그 `v0.8.1` 게시: `gh release create v0.8.1 --target <머지 커밋 SHA> --title v0.8.1 --generate-notes`
 4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.8.1/json`이 모두 `200`.

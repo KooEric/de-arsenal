@@ -18,7 +18,7 @@ from vigil.events import load_events
 from vigil.rule import SEVERITY_ORDER, Rule, load_rules
 from vigil.run import run_rules
 from vigil.testing import check_rules
-from vigil.unpack import unpack_cloudtrail
+from vigil.unpack import unpack_clawscan, unpack_cloudtrail
 
 app = typer.Typer(
     help="Vigil — detection rules over normalized security logs.", no_args_is_help=True
@@ -168,15 +168,35 @@ def coverage_command(
     typer.echo(report.model_dump_json())
 
 
+class UnpackFormat(StrEnum):
+    CLOUDTRAIL = "cloudtrail"
+    CLAWSCAN = "clawscan"
+
+
 @app.command("unpack")
 def unpack_command(
-    src: Annotated[Path, typer.Argument(help="Directory of CloudTrail *.json / *.json.gz files.")],
-    out: Annotated[Path, typer.Option("--out", help="JSONL file to write.")],
+    src: Annotated[
+        Path,
+        typer.Argument(
+            help="cloudtrail: directory of *.json / *.json.gz files. "
+            "clawscan: an events.jsonl file of GuardEvents."
+        ),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="File to write: JSONL (cloudtrail), Parquet (clawscan)."),
+    ],
+    log_format: Annotated[
+        UnpackFormat, typer.Option("--format", help="Input log format.")
+    ] = UnpackFormat.CLOUDTRAIL,
 ) -> None:
-    """Unpack CloudTrail log files into JSONL, one event per line."""
+    """Unpack CloudTrail files into JSONL, or clawscan GuardEvents into events Parquet."""
+    unpack = unpack_clawscan if log_format is UnpackFormat.CLAWSCAN else unpack_cloudtrail
     try:
-        count = unpack_cloudtrail(src, out)
+        count = unpack(src, out)
     except ArsenalError as e:
         raise _fail(e) from e
     _err(f"{count} events -> {out}")
+    if log_format is UnpackFormat.CLAWSCAN and out.suffix != ".parquet":
+        _err(f"warning: {out} does not end in .parquet; vigil run reads only *.parquet files")
     typer.echo(json.dumps({"events": count, "out": str(out)}))

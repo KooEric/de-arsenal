@@ -16,3 +16,4 @@ PL-ADR-3은 2026-11-17 계획의 결정(StateStore v4)을 바꾼 것이다.
 | [PL-ADR-3](PL-ADR-3-separate-ledger-file.md) | 원장은 StateStore가 아닌 전용 SQLite 파일에 둔다 | 승인 (2026-11-18) |
 | [PL-ADR-4](PL-ADR-4-mirror-opt-in.md) | 삭제 전송은 mirror 모드와 비율 상한 뒤에 둔다 | 승인 (2026-11-18) |
 | [PL-ADR-5](PL-ADR-5-first-dispatch-limit.md) | 첫 실행은 건수 상한을 넘으면 거부한다 | 승인 (2026-11-18) |
+| [PL-ADR-6](PL-ADR-6-sensitive-columns.md) | 민감 컬럼은 스펙의 `allow_sensitive`에 적힌 것만 내보낸다 | 승인 (2026-12-02) |

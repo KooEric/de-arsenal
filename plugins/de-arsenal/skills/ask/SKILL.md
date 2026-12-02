@@ -6,8 +6,9 @@ description: Answer a question about collected data in ordinary words by writing
 # Ask
 
 For a folder published with `arsenal dataset apply`, read `arsenal status` for
-coverage and query the published snapshot with
-`arsenal query "ATTACH '.arsenal/dataset.duckdb' AS ds (READ_ONLY); SELECT * FROM ds.published LIMIT 5"`.
+coverage, look at the published snapshot with
+`arsenal peek '.arsenal/dataset.duckdb:published'` and query it with
+`arsenal query "ATTACH '.arsenal/dataset.duckdb' AS ds (READ_ONLY); SELECT count(*) FROM ds.published"`.
 
 The person asks in words and gets an answer in words, with the number, how it
 was computed, and what it does not include. You write the SQL; they do not
@@ -16,21 +17,24 @@ need to see it unless they ask.
 ## 1. Know the table before answering
 
 ```bash
-arsenal query "DESCRIBE SELECT * FROM './data/clean/*.parquet'"
-arsenal query "SUMMARIZE SELECT * FROM './data/clean/*.parquet'"
-arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 5"
+arsenal peek './data/clean/*.parquet'
+arsenal query "SELECT status, count(*) FROM './data/clean/*.parquet' GROUP BY 1"
 ```
 
-`SUMMARIZE` gives each column's min, max, distinct count and share of NULLs.
-Read it for the things that change an answer: the date range actually present,
-NULLs in the column being summed, a status column with a "cancelled" value.
+`arsenal peek` gives each column's type, class, share of NULLs, min and max
+(numbers and dates only) and five sample rows with personal values shown as
+`***`. Read it for the things that change an answer: the date range actually
+present, NULLs in the column being summed, a status column with a "cancelled"
+value. Raw rows go through `arsenal peek` only; `arsenal query` is for
+aggregates (`count`, `sum`, `GROUP BY`). Never ask peek to reveal masked values:
+that switch is for a person at their own terminal, not for you.
 
 Where the data is:
 
 | Output | Query it as |
 |---|---|
 | Parquet files | `'./data/clean/*.parquet'` |
-| DuckDB sink | `ATTACH 'warehouse.duckdb' AS w (READ_ONLY); SELECT ... FROM w.orders` |
+| DuckDB sink | `arsenal peek 'warehouse.duckdb:orders'`; `ATTACH 'warehouse.duckdb' AS w (READ_ONLY); SELECT ... FROM w.orders` |
 | Postgres sink | The database's own client; `arsenal query` does not connect to it |
 
 Prefer the cleaned output over the raw collection when both exist.

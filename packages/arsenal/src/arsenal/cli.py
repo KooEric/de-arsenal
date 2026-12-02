@@ -20,8 +20,10 @@ import pyarrow.csv as pa_csv
 import typer
 
 from arsenal import __version__, dataset, stages, transforms
+from arsenal.peek import peek_source, render_report
 from arsenal.project import ArsenalProject, DbtProjectRef, DistributedRef, StreamRef, load_project
 from arsenal_core.errors import ArsenalError, FatalError
+from arsenal_core.security import load_overrides
 from arsenal_core.spec import load_pipeline
 from arsenal_core.version import installed_versions, version_callback
 from gladius import engine as gladius_engine
@@ -399,6 +401,35 @@ def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
     else:
         typer.echo(f"error: unsupported --format: {fmt!r} (table | csv | jsonl)", err=True)
         raise typer.Exit(1)
+
+
+@app.command()
+def peek(
+    source: str,
+    rows: int = typer.Option(5, "--rows", min=0, max=100, help="Sample rows to show."),
+    dataset_name: str | None = typer.Option(
+        None, "--dataset", help="Dataset name for sensitivity.yaml keys (default: from the path)."
+    ),
+    show_sensitive: bool = typer.Option(
+        False,
+        "--show-sensitive",
+        help="Show sensitive values unmasked (a person at a terminal only).",
+    ),
+) -> None:
+    """테이블 첫 보기: 스키마, NULL 비율, plain 컬럼 min/max, 표본 행 (민감 값은 ***).
+
+    SOURCE is a path or glob DuckDB can read, or `<file>.duckdb:<table>`."""
+    try:
+        report = peek_source(
+            source,
+            rows=rows,
+            dataset=dataset_name,
+            show_sensitive=show_sensitive,
+            overrides=load_overrides(Path.cwd()),
+        )
+    except ArsenalError as e:
+        raise _fatal(e) from e
+    typer.echo(render_report(report))
 
 
 INSTALL_HINT = (
