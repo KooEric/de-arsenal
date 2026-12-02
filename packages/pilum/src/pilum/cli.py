@@ -13,7 +13,8 @@ from arsenal_core.version import version_callback
 from pilum import __version__
 from pilum.ledger import Ledger, RunLock, ledger_path
 from pilum.loader import load_dispatch
-from pilum.runner import dispatch_status, plan_dispatch, run_dispatch
+from pilum.runner import dispatch_status, review_dispatch, run_dispatch
+from pilum.sensitive import sensitive_message
 
 app = typer.Typer(help="Pilum (experimental) — send changed records to HTTP endpoints and Slack.")
 
@@ -41,11 +42,14 @@ def _fail(error: Exception) -> typer.Exit:
 
 @app.command(name="plan")
 def plan_cmd(spec_path: Path) -> None:
-    """Show what `run` would send. Sends nothing and writes nothing."""
+    """Show what `run` would send. Sends nothing and writes nothing.
+
+    Sensitive columns that `run` would refuse to send are printed as a warning.
+    """
 
     try:
         spec = load_dispatch(spec_path)
-        plan = plan_dispatch(spec)
+        plan, blocked = review_dispatch(spec)
     except ArsenalError as error:
         raise _fail(error) from error
     samples: dict[str, list[Any]] = {}
@@ -61,6 +65,9 @@ def plan_cmd(spec_path: Path) -> None:
         "sample_keys": samples,
     }
     typer.echo(json.dumps(payload, sort_keys=True))
+    if blocked:
+        # Same finding `run` refuses on; shown here so it can be fixed beforehand.
+        typer.echo(f"warning: {sensitive_message(spec, blocked)}", err=True)
 
 
 @app.command(name="run")

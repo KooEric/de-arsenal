@@ -158,6 +158,14 @@ class SafetySpec(_Frozen):
             "destination is down, and the records are not at fault."
         ),
     )
+    allow_sensitive: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Columns classified `sensitive` (personal data, secrets) that this dispatch may "
+            "send; matched by name, ignoring case. A sent sensitive column not listed here "
+            "stops `pilum run` (PL-ADR-6). There is no command-line override."
+        ),
+    )
 
 
 class DispatchSpec(_Frozen):

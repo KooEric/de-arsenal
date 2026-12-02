@@ -76,6 +76,12 @@ new version is sent normally and the dead letter is dropped.
   `safety.max_delete_fraction` (50%) of the ledger is refused unless
   `--confirm-deletes` is given. An empty or mis-pointed source otherwise looks
   like "every record was removed".
+- **Sensitive columns.** A run whose sent columns (the whole record without a
+  `body`, otherwise the `{column}`s the templates use) include one classified
+  `sensitive` — by name, by a PII or secret value in the first 1,000 rows, or by
+  `sensitivity.yaml` (dataset name = dispatch `name`) — is refused unless the
+  column is listed in `safety.allow_sensitive`. There is no flag that skips this;
+  `pilum plan` shows the same finding as a warning.
 - **One sender.** A second `run`, `replay` or `reset` on the same dispatch is
   refused while one is in progress.
 - **Secrets.** `${ENV_VAR}` in `url` and `headers` is read when a request is

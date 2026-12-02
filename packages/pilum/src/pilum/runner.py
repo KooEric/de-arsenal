@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx
 
 from arsenal_core.errors import FatalError
 from arsenal_core.ratelimit import Clock
+from arsenal_core.security import Overrides, load_overrides
 from pilum.destination import DeliveryExhausted, Destination, RecordRejected
 from pilum.diff import DispatchPlan, build_plan, read_source
 from pilum.ledger import Ledger, RunLock, ledger_path
+from pilum.sensitive import SENSITIVE_SAMPLE_ROWS, blocked_columns, check_sensitive
 from pilum.spec import DispatchSpec
 
 
@@ -38,7 +41,25 @@ class RunReport:
 def plan_dispatch(spec: DispatchSpec) -> DispatchPlan:
     """What a run would send, without sending or recording anything."""
 
+    return _plan(spec, read_source(spec.source))
+
+
+def review_dispatch(
+    spec: DispatchSpec, overrides: Overrides | None = None
+) -> tuple[DispatchPlan, tuple[str, ...]]:
+    """The plan plus the sensitive columns `run` would refuse to send (PL-ADR-6).
+
+    ``overrides`` defaults to ``sensitivity.yaml`` in the working directory.
+    """
+
+    if overrides is None:
+        overrides = load_overrides(Path.cwd())
     rows = read_source(spec.source)
+    plan = _plan(spec, rows)
+    return plan, blocked_columns(spec, rows[:SENSITIVE_SAMPLE_ROWS], overrides)
+
+
+def _plan(spec: DispatchSpec, rows: list[dict[str, Any]]) -> DispatchPlan:
     path = ledger_path(spec.state_dir, spec.name)
     if not path.exists():
         return build_plan(spec, rows, {}, set())
@@ -81,6 +102,9 @@ def run_dispatch(
     client: httpx.Client | None = None,
     clock: Clock | None = None,
 ) -> RunReport:
+    """Send the plan; ``sensitivity.yaml`` is read from the working directory."""
+
+    overrides = load_overrides(Path.cwd())
     path = ledger_path(spec.state_dir, spec.name)
     with RunLock(path):
         ledger = Ledger(path)
@@ -94,6 +118,8 @@ def run_dispatch(
                 confirm_initial_load=confirm_initial_load,
                 confirm_deletes=confirm_deletes,
             )
+            # PL-ADR-6: before the first request; no flag skips it.
+            check_sensitive(spec, rows[:SENSITIVE_SAMPLE_ROWS], overrides)
             report = RunReport(dispatch=spec.name, unchanged=plan.unchanged, dead=plan.dead)
             try:
                 _send_all(spec, plan, ledger, destination, report)
