@@ -20,3 +20,31 @@ OCSF(API Activity, class 6003)로 옮길 때 어느 필드에 해당하는지 �
 | `raw` | varchar (JSON) | 이벤트 전체 | `raw_data` |
 
 OCSF 필드명은 https://schema.ocsf.io/ 의 API Activity 클래스 기준이다.
+
+## clawscan GuardEvent
+
+`vigil unpack --format clawscan <events.jsonl> --out <events.parquet>`는 clawscan이 실행마다 쓰는
+`events.jsonl`(한 줄에 GuardEvent 하나)을 위 `events` 컬럼에 그대로 넣은 Parquet을 쓴다. 스키마는
+바꾸지 않는다. 표에 없는 GuardEvent 필드(`session_key`, `run_id`, `executable` 등)는 `raw`에 남고, 룰은
+`json_extract_string(raw, '$.session_key')`처럼 읽는다. 시작용 룰은 패키지 안
+`vigil/reference/clawscan-rules/`에 있다.
+
+| `events` 컬럼 | GuardEvent 필드 |
+|---|---|
+| `event_id` | `id` (필수) |
+| `event_time` | `observed_at` (필수, 시간대 오프셋이 있는 ISO 8601). UTC로 바꾼 뒤 시간대 없는 timestamp로 저장 |
+| `source` | 상수 `clawscan` |
+| `service` | 상수 `clawscan` |
+| `action` | `action` (필수, 예: `secret.read`, `exec.spawn`) |
+| `actor_type` | 상수 `agent` |
+| `actor_id` | `agent_id` |
+| `src_ip` | NULL |
+| `region` | NULL |
+| `outcome` | `decision` (예: `allow`, `deny`) |
+| `mfa_used` | NULL |
+| `resource` | `target` |
+| `raw` | 원본 JSON 줄 전체(앞뒤 공백만 뺌) |
+
+빈 줄은 건너뛴다. JSON이 아니거나 필수 필드가 없거나 `observed_at`을 읽을 수 없는 줄이 있으면 줄 번호를
+알리고 멈춘다. GuardEvent에는 명령줄이나 경로 같은 비밀이 들어 있을 수 있어서 오류 메시지에 줄 내용은
+넣지 않는다.
