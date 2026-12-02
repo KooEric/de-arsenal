@@ -8,13 +8,13 @@ from typing import Final, cast
 
 import yaml
 
-from arsenal_core.security import match_secret
+from arsenal_core.security import load_patterns
 from censor.context import ProjectContext, SpecFile
 from censor.model import CheckResult, Dimension, Status
 from censor.result import make_result
 
 _ENV_REF: Final = "${"
-_PRIVATE_KEY: Final = "private key"  # name of the core `private-key` pattern
+_PRIVATE_KEY_ID: Final = "private-key"  # id of the core pattern; URL credentials outrank it
 _URL_CREDENTIALS: Final = re.compile(
     r"[a-z][a-z0-9+.-]*://[^\s/:@]*:(?P<password>[^\s/@]+)@", re.IGNORECASE
 )
@@ -50,6 +50,14 @@ def _literal_value(value: str) -> bool:
     return _literal_scalar(value.split(" #", 1)[0])
 
 
+def _token_secret(text: str) -> tuple[str, str] | None:
+    """``(id, name)`` of the first core secret pattern found, in file order."""
+    for pattern in load_patterns():
+        if pattern.kind == "secret" and next(pattern.matches(text), None) is not None:
+            return pattern.id, pattern.name
+    return None
+
+
 def _pattern_secret(text: str) -> str | None:
     """Kinds that are recognisable anywhere: in a value, a comment or a non-YAML line.
 
@@ -57,13 +65,13 @@ def _pattern_secret(text: str) -> str | None:
     are this check's evidence strings. URL credentials are judged here (a `${VAR}`
     password is fine) and, as before, rank above a private key.
     """
-    kind = match_secret(text)
-    if kind is not None and kind != _PRIVATE_KEY:
-        return kind
+    token = _token_secret(text)
+    if token is not None and token[0] != _PRIVATE_KEY_ID:
+        return token[1]
     url = _URL_CREDENTIALS.search(text)
     if url and _ENV_REF not in url.group("password"):
         return "credentials in URL"
-    return kind
+    return token[1] if token else None
 
 
 def _value_secret(value: str) -> str | None:

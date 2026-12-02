@@ -10,6 +10,7 @@ from urllib.parse import quote, urlsplit
 import duckdb
 
 from arsenal_core.errors import FatalError
+from arsenal_core.security import MIN_SECRET_LEN
 from arsenal_core.security import redact as redact_secrets
 from censor.data import SAMPLE_SEED, QueryTimeout, TargetUnreadable, narrow, run_query
 from censor.limits import Scale
@@ -19,7 +20,6 @@ from gladius.compile.ident import quote_ident
 _ATTACHED: Final = "src"
 _IDENT: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
 _REDACTED: Final = "<redacted-dsn>"
-_CORE_MIN_SECRET: Final = 4  # arsenal_core.security.redact ignores shorter secrets
 DEFAULT_SCHEMA: Final = "public"
 _SIZED_RELKINDS: Final = ("r", "m")  # tables and materialized views; others report no size
 
@@ -64,7 +64,7 @@ def redact(text: str, target: PostgresTarget) -> str:
         secrets += re.findall(r"password\s*=\s*('(?:[^'\\]|\\.)*'|\S+)", dsn)
     text = redact_secrets(text, secrets, mask=_REDACTED)
     # The core skips secrets under 4 chars; Censor has always masked a short DSN password too.
-    for secret in (s for s in secrets if 0 < len(s) < _CORE_MIN_SECRET):
+    for secret in (s for s in secrets if 0 < len(s) < MIN_SECRET_LEN):
         text = text.replace(secret, _REDACTED)
     return re.sub(r"options=\S*statement_timeout\S*", "", text)
 

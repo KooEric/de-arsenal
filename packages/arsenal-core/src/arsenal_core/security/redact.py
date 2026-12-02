@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Final
 from urllib.parse import parse_qsl, quote_plus, unquote, urlsplit, urlunsplit
 
 from arsenal_core.security.patterns import MASK
 
-_MIN_SECRET: int = 4
+MIN_SECRET_LEN: Final = 4
+"""Shorter secrets are not masked: replacing every `ab` would shred the text."""
 
 
 def redact_url(url: str, *, mask: str = MASK) -> str:
@@ -42,7 +44,7 @@ def _needles(secrets: Iterable[str]) -> set[str]:
     found: set[str] = set()
     for secret in secrets:
         for needle in (secret, *_url_passwords(secret)):
-            if len(needle) >= _MIN_SECRET:
+            if len(needle) >= MIN_SECRET_LEN:
                 found.add(needle)
     return found
 

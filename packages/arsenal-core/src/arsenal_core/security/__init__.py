@@ -16,7 +16,7 @@ from arsenal_core.security.patterns import (
     match_pii,
     match_secret,
 )
-from arsenal_core.security.redact import redact, redact_url
+from arsenal_core.security.redact import MIN_SECRET_LEN, redact, redact_url
 from arsenal_core.security.sensitivity import (
     CATEGORICAL_MAX_DISTINCT,
     CATEGORICAL_MAX_RATIO,
@@ -30,6 +30,7 @@ __all__ = [
     "CATEGORICAL_MAX_RATIO",
     "FREE_TEXT_PREVIEW_CHARS",
     "MASK",
+    "MIN_SECRET_LEN",
     "ColumnProfile",
     "InjectionHit",
     "LlmColumn",
