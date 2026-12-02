@@ -13,6 +13,7 @@ from arsenal_core.security.patterns import (
     Pattern,
     load_patterns,
     mask_pii,
+    mask_secrets,
     match_pii,
     match_secret,
 )
@@ -20,6 +21,7 @@ from arsenal_core.security.redact import MIN_SECRET_LEN, redact, redact_url
 from arsenal_core.security.sensitivity import (
     CATEGORICAL_MAX_DISTINCT,
     CATEGORICAL_MAX_RATIO,
+    CATEGORICAL_MIN_VALUE_COUNT,
     ColumnProfile,
     Sensitivity,
     classify,
@@ -28,6 +30,7 @@ from arsenal_core.security.sensitivity import (
 __all__ = [
     "CATEGORICAL_MAX_DISTINCT",
     "CATEGORICAL_MAX_RATIO",
+    "CATEGORICAL_MIN_VALUE_COUNT",
     "FREE_TEXT_PREVIEW_CHARS",
     "MASK",
     "MIN_SECRET_LEN",
@@ -43,6 +46,7 @@ __all__ = [
     "load_overrides",
     "load_patterns",
     "mask_pii",
+    "mask_secrets",
     "match_pii",
     "match_secret",
     "preview_value",

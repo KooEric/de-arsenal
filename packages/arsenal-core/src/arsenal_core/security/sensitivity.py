@@ -1,6 +1,6 @@
 """Deterministic column sensitivity classification (design G2).
 
-Rules, first match wins: override → sensitive column name → PII value in a sample →
+Rules, first match wins: override → sensitive column name → PII or secret value in a sample →
 categorical → free_text → plain. ``dataset_pii=True`` turns a ``free_text`` result into
 ``sensitive``; an explicit override is never promoted.
 
@@ -17,10 +17,12 @@ from typing import Final, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from arsenal_core.security.patterns import match_pii
+from arsenal_core.security.patterns import match_pii, match_secret
 
 CATEGORICAL_MAX_DISTINCT: Final = 50
 CATEGORICAL_MAX_RATIO: Final = 0.2
+# A small table can still be categorical when every value repeats at least this often.
+CATEGORICAL_MIN_VALUE_COUNT: Final = 2
 
 # A column name is sensitive when one of its tokens (or the token minus a plural
 # ``s``/``es``) is one of these.
@@ -208,8 +210,11 @@ class Sensitivity(StrEnum):
 class ColumnProfile(BaseModel):
     """What ``classify`` needs to know about one column; ``samples`` may hold any type.
 
-    ``distinct_count`` and ``row_count`` must be counted over the same rows (the whole
-    table, or the same sample), since their ratio decides ``categorical``.
+    ``distinct_count`` (distinct non-null values), ``row_count`` (non-null rows) and
+    ``min_value_count`` (occurrences of the rarest non-null value) must be counted over
+    the same rows (the whole table, or the same sample): they decide ``categorical``.
+    Counting NULL rows in ``row_count`` would make a sparse column of unique values
+    look categorical.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -219,6 +224,7 @@ class ColumnProfile(BaseModel):
     samples: tuple[object, ...] = ()
     distinct_count: int | None = Field(default=None, ge=0)
     row_count: int = Field(default=0, ge=0)
+    min_value_count: int | None = Field(default=None, ge=0)
 
 
 def name_tokens(name: str) -> tuple[str, ...]:
@@ -294,18 +300,23 @@ def sample_text(value: object) -> str | None:
 
 
 def has_pii_sample(samples: tuple[object, ...]) -> bool:
+    """True when any sample holds a PII value or a secret (API key, token, …)."""
     for sample in samples:
         text = sample_text(sample)
-        if text and match_pii(text) is not None:
+        if text and (match_pii(text) is not None or match_secret(text) is not None):
             return True
     return False
 
 
 def _is_categorical(column: ColumnProfile) -> bool:
+    """Few distinct values, and either a low distinct/row ratio or every value repeating."""
     distinct, rows = column.distinct_count, column.row_count
-    if distinct is None or rows <= 0:
+    if distinct is None or rows <= 0 or distinct > CATEGORICAL_MAX_DISTINCT:
         return False
-    return distinct <= CATEGORICAL_MAX_DISTINCT and distinct / rows <= CATEGORICAL_MAX_RATIO
+    if distinct / rows <= CATEGORICAL_MAX_RATIO:
+        return True
+    least = column.min_value_count
+    return least is not None and least >= CATEGORICAL_MIN_VALUE_COUNT
 
 
 def classify(

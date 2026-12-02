@@ -293,3 +293,11 @@ def test_llm_columns_drop_injection_long_and_pii_categorical_samples():
     )
     (column,) = llm_columns([(profile, Sensitivity.CATEGORICAL)])
     assert column.samples == ("paid", "line break")
+
+
+def test_llm_columns_drop_secret_categorical_samples():
+    profile = ColumnProfile(
+        name="status", dtype="VARCHAR", samples=("paid", "sk-ant-" + "a" * 30, "ghp_" + "B" * 36)
+    )
+    (column,) = llm_columns([(profile, Sensitivity.CATEGORICAL)])
+    assert column.samples == ("paid",)

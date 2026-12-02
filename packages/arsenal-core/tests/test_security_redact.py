@@ -9,6 +9,7 @@ import pytest
 from arsenal_core.security import (
     load_patterns,
     mask_pii,
+    mask_secrets,
     match_pii,
     match_secret,
     redact,
@@ -165,3 +166,12 @@ def test_redact_overlapping_secrets() -> None:
 
 def test_redact_masks_percent_decoded_url_password() -> None:
     assert redact("auth p@ss!word failed", ["postgres://u:p%40ss%21word@h/db"]) == "auth *** failed"
+
+
+def test_mask_secrets_masks_every_secret_span() -> None:
+    token = "ghp_" + "A" * 36
+    key = "sk-ant-api03-" + "b" * 30
+    text = f"Could not convert string '{key}' to INT32; also {token}"
+    assert mask_secrets(text) == "Could not convert string '***' to INT32; also ***"
+    assert mask_secrets(text, mask="#") == "Could not convert string '#' to INT32; also #"
+    assert mask_secrets("kim@example.com hello") == "kim@example.com hello"

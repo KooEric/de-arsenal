@@ -23,9 +23,15 @@ def col(
     samples: tuple[object, ...] = (),
     distinct: int | None = None,
     rows: int = 1000,
+    min_count: int | None = None,
 ) -> ColumnProfile:
     return ColumnProfile(
-        name=name, dtype=dtype, samples=samples, distinct_count=distinct, row_count=rows
+        name=name,
+        dtype=dtype,
+        samples=samples,
+        distinct_count=distinct,
+        row_count=rows,
+        min_value_count=min_count,
     )
 
 
@@ -466,3 +472,38 @@ def test_merge_keys_are_not_duplicates(tmp_path: Path) -> None:
 def test_unhashable_key_raises(tmp_path: Path) -> None:
     with pytest.raises(FatalError, match="sensitivity.yaml"):
         load_overrides(_write(tmp_path, "columns:\n  ? [a, b]\n  : plain\n"))
+
+
+# --- count-based categorical rule and secret samples ---------------------------------
+
+
+def test_repeated_values_in_a_small_table_are_categorical() -> None:
+    # 2 distinct over 7 rows (ratio 0.29) but every value repeats at least 3 times.
+    profile = col("category", samples=("hardware", "software"), distinct=2, rows=7, min_count=3)
+    assert classify(profile) is Sensitivity.CATEGORICAL
+
+
+def test_all_unique_values_are_free_text() -> None:
+    assert classify(col("label", distinct=3, rows=3, min_count=1)) is Sensitivity.FREE_TEXT
+
+
+def test_sparse_unique_values_are_free_text() -> None:
+    # A mostly-null column: 3 non-null rows, each value once.
+    assert classify(col("memo", distinct=3, rows=3, min_count=1)) is Sensitivity.FREE_TEXT
+
+
+def test_min_count_does_not_lift_the_distinct_cap() -> None:
+    assert classify(col("code", distinct=51, rows=200, min_count=3)) is Sensitivity.FREE_TEXT
+
+
+def test_min_value_count_must_not_be_negative() -> None:
+    with pytest.raises(ValueError):
+        col("status", min_count=-1)
+
+
+@pytest.mark.parametrize(
+    "secret", ["sk-ant-" + "a" * 30, "ghp_" + "A" * 36, "AKIAABCDEFGHIJKLMNOP"]
+)
+def test_secret_sample_is_sensitive(secret: str) -> None:
+    profile = col("status", samples=("paid", secret), distinct=2, rows=100, min_count=2)
+    assert classify(profile) is Sensitivity.SENSITIVE

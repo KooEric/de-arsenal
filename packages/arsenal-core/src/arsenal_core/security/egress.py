@@ -9,7 +9,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from arsenal_core.security.injection import find_injection
-from arsenal_core.security.patterns import MASK, mask_pii, match_pii
+from arsenal_core.security.patterns import MASK, mask_pii, match_pii, match_secret
 from arsenal_core.security.sensitivity import ColumnProfile, Sensitivity, sample_text
 
 FREE_TEXT_PREVIEW_CHARS: Final = 40
@@ -39,14 +39,16 @@ def _llm_sample(sample: object) -> str | None:
     text = sample_text(sample)
     if text is None or len(text) > LLM_SAMPLE_MAX_CHARS:
         return None
-    if find_injection(text) is not None or match_pii(text) is not None:
+    if find_injection(text) is not None:
+        return None
+    if match_pii(text) is not None or match_secret(text) is not None:
         return None
     return _printable(text)
 
 
 def _llm_samples(samples: tuple[object, ...]) -> tuple[str, ...]:
-    """Stringified samples; ``None``, unprintable, over-long, PII and injection-looking
-    values are dropped."""
+    """Stringified samples; ``None``, unprintable, over-long, PII, secret and
+    injection-looking values are dropped."""
     texts = (_llm_sample(sample) for sample in samples)
     return tuple(text for text in texts if text is not None)
 

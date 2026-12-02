@@ -143,9 +143,8 @@ def match_pii(value: str) -> str | None:
     return _first_match(value, "pii")
 
 
-def mask_pii(text: str, *, mask: str = MASK) -> str:
-    """Replace every validated PII match in ``text`` with ``mask``."""
-    for pattern in _of_kind("pii"):
+def _mask_kind(text: str, kind: Kind, mask: str) -> str:
+    for pattern in _of_kind(kind):
         pieces: list[str] = []
         cursor = 0
         for start, end in pattern.matches(text):
@@ -154,3 +153,13 @@ def mask_pii(text: str, *, mask: str = MASK) -> str:
         if pieces:
             text = "".join(pieces) + text[cursor:]
     return text
+
+
+def mask_pii(text: str, *, mask: str = MASK) -> str:
+    """Replace every validated PII match in ``text`` with ``mask``."""
+    return _mask_kind(text, "pii", mask)
+
+
+def mask_secrets(text: str, *, mask: str = MASK) -> str:
+    """Replace every secret-pattern match (API keys, tokens, private key headers) with ``mask``."""
+    return _mask_kind(text, "secret", mask)
