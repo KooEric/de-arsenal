@@ -1,3 +1,24 @@
+# v0.9.2 패치 릴리스 절차
+
+Augur의 OpenAI provider가 `temperature: 0`을 400으로 거부하는 추론 모델(gpt-6 계열 등)에서 temperature를 빼고
+한 번 다시 보내고, 그 모델을 프로세스 동안 기억한다(#78). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 명령·옵션·스펙 필드·저장 형식·상태 파일이 바뀌지 않고 마이그레이션도 없다. `temperature: 0`을 받는
+모델(`gpt-4o-mini` 등)의 요청 본문은 0.9.1과 같다. 교차 핀 `>=0.9,<0.10` 유지, 신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.9.2",
+   산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`.
+3. 태그 `v0.9.2` 게시: `gh release create v0.9.2 --target <머지 커밋 SHA> --title v0.9.2 --generate-notes`
+4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.9.2/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 0.9.2로)
+   - [ ] `arsenal --version`의 첫 줄이 `de-arsenal 0.9.2`이다.
+   - [ ] OpenAI 키가 있으면 `augur ask "<질문>" --provider openai --model gpt-6-luna`가 400 없이 답한다
+         (없으면 건너뛰고 기록).
+   - [ ] CHANGELOG `## [0.9.2]`의 날짜 (PR에서 2026-12-04로 기입. 태그가 다른 날이면 고친다).
+
+---
+
 # v0.9.1 패치 릴리스 절차
 
 0.9.0의 후속(#76). Censor의 프롬프트 인젝션 검사가 민감 컬럼도 읽고, Augur 검색이 여러 단어 표본값을 맞추고 표본
