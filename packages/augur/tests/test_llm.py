@@ -9,6 +9,7 @@ import respx
 from httpx import Response
 
 from arsenal_core.errors import AuthExpiredError, FatalError
+from augur import llm
 from augur.llm import (
     ANTHROPIC_URL,
     DEFAULT_MAX_TOKENS,
@@ -110,6 +111,89 @@ def test_openai_request_has_no_max_tokens(keys: None) -> None:
     OpenAIProvider().complete("sys", "user")
     body = json.loads(t.cast(httpx.Request, route.calls[0].request).content)  # pyright: ignore[reportUnknownMemberType]
     assert "max_tokens" not in body
+
+
+TEMPERATURE_REJECTED = {
+    "error": {
+        "message": "Unsupported value: 'temperature' does not support 0 with this model. "
+        "Only the default (1) value is supported.",
+        "type": "invalid_request_error",
+        "param": "temperature",
+        "code": "unsupported_value",
+    }
+}
+
+
+@pytest.fixture
+def fresh_temperature_memory() -> t.Iterator[None]:
+    llm.forget_temperature_rejections()
+    yield
+    llm.forget_temperature_rejections()
+
+
+def _bodies(route: respx.Route) -> list[dict[str, t.Any]]:
+    calls = t.cast(list[t.Any], route.calls)  # pyright: ignore[reportUnknownMemberType]
+    return [json.loads(t.cast(httpx.Request, c.request).content) for c in calls]
+
+
+@respx.mock
+def test_openai_sends_temperature_zero_by_default(
+    keys: None, fresh_temperature_memory: None
+) -> None:
+    """gpt-4o-mini 같은 모델은 temperature 0을 받는다 — eval 재현성을 위해 유지한다."""
+    route = respx.post(OPENAI_URL).mock(return_value=Response(200, json=OPENAI_OK))
+    OpenAIProvider().complete("sys", "user")
+    assert _bodies(route)[0]["temperature"] == 0
+
+
+@respx.mock
+def test_openai_resends_without_temperature_when_model_rejects_it(
+    keys: None, fresh_temperature_memory: None
+) -> None:
+    """추론 모델(gpt-6 계열 등)은 temperature 0을 400으로 거부한다 → 빼고 한 번 다시 보낸다."""
+    route = respx.post(OPENAI_URL).mock(
+        side_effect=[Response(400, json=TEMPERATURE_REJECTED), Response(200, json=OPENAI_OK)]
+    )
+    c = OpenAIProvider(model="gpt-6.2-sol").complete("sys", "user")
+    assert c.text == "SELECT 2"
+    bodies = _bodies(route)
+    assert len(bodies) == 2
+    assert bodies[0]["temperature"] == 0
+    assert "temperature" not in bodies[1]
+
+
+@respx.mock
+def test_openai_remembers_rejection_so_later_calls_skip_the_failed_attempt(
+    keys: None, fresh_temperature_memory: None
+) -> None:
+    """한 번 거부한 모델은 다음부터 temperature 없이 바로 보낸다 — 지연 측정에 헛호출이 없다."""
+    route = respx.post(OPENAI_URL).mock(
+        side_effect=[
+            Response(400, json=TEMPERATURE_REJECTED),
+            Response(200, json=OPENAI_OK),
+            Response(200, json=OPENAI_OK),
+            Response(200, json=OPENAI_OK),
+        ]
+    )
+    OpenAIProvider(model="gpt-6.2-sol").complete("sys", "user")
+    OpenAIProvider(model="gpt-6.2-sol").complete("sys", "user")
+    OpenAIProvider(model="gpt-4o-mini").complete("sys", "user")
+    bodies = _bodies(route)
+    assert len(bodies) == 4
+    assert "temperature" not in bodies[2]
+    assert bodies[3]["temperature"] == 0  # 다른 모델은 영향 없음
+
+
+@respx.mock
+def test_openai_other_400_is_still_fatal_without_resend(
+    keys: None, fresh_temperature_memory: None
+) -> None:
+    route = respx.post(OPENAI_URL).mock(
+        return_value=Response(400, json={"error": {"message": "bad request", "param": "messages"}})
+    )
+    with pytest.raises(FatalError, match="400"):
+        OpenAIProvider(model="gpt-6.2-sol").complete("s", "u")
+    assert route.call_count == 1
 
 
 def test_openai_url_defaults_to_openai(monkeypatch: pytest.MonkeyPatch) -> None:
