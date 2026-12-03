@@ -12,7 +12,18 @@ minor.
 
 ## [Unreleased]
 
+### Changed
+
+- Augur keeps up to 20 sample values per `categorical` column, up from 5, in `catalog.json`
+  and the prompt. With 5, a 7-product table lost two names, and questions about those
+  products had no literal to copy. Re-run `augur index` to pick this up.
+
 ### Fixed
+
+- Augur retrieval now matches a multi-word sample value ('Cloud Credits', 'IDE License')
+  when every word is in the question. Before, a value was compared with single question
+  tokens only, so such a table scored 0, was left out of the prompt, and the model answered
+  `UNANSWERABLE`.
 
 - Censor's prompt-injection scan (`--tier standard`) now reads every text column, not only
   those classified `free_text`. A column labelled `sensitive`, whether by `sensitivity.yaml`
