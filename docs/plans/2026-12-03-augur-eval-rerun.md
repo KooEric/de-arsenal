@@ -142,3 +142,86 @@ md5가 모두 같았다(두 버전의 `make_fixture.py`도 동일). 한 조건�
 - 남은 손실은 고객 이름(`customers.name`이 `sensitive`로 분류되어 표본 없음)과 표본 상한 5개에서 온다.
   lit-002/003은 다단어 값을 맞추지 못하는 검색기의 한계라 버전과 무관하다.
 - 나머지 34건은 30.0~30.7로 조건 간 차이가 l3-003 한 케이스의 흔들림에 그친다.
+
+## 수정 후 재측정 (ebcdd4e)
+
+`ebcdd4e` fix(augur): match multi-word sample values and keep 20 samples 이후 같은 방법으로 다시 쟀다.
+바뀐 점은 두 가지다. 여러 단어로 된 표본값은 단어가 모두 질문에 있으면 맞은 것으로 본다(`retrieve.py`).
+categorical 컬럼 표본 상한이 5 → 20이다(`catalog.py`). 카탈로그를 새로 만들었다. 기본값 카탈로그는 `sensitivity.yaml` 없이,
+categorical 카탈로그는 파일을 둔 채 색인한 뒤 파일을 지웠다. 이제 `products.product_name` 표본에 7개 상품이 모두 들어간다.
+기본값 카탈로그에서는 여전히 `free_text`라 표본이 없다. 0.8.2는 다시 돌리지 않고 위 C 결과를 기준으로 썼다.
+run은 `fix-default-{1,2,3}`(A2), `fix-cat-{1,2,3}`(B2)이고 출력은 `data/augur/eval-fix/`에 있다. 6회 모두 오류 없이 끝났다.
+(B2 eval 때 cwd에 `sensitivity.yaml`이 없어 "changed since … was built" 경고가 나왔다. 색인 때 쓴 카탈로그를 `--catalog`로
+넘겼으므로 결과에는 영향이 없다.)
+
+### run별
+
+| 조건 | run | lit 8건 | 나머지 34건 | 42건 | 입력 토큰 | 출력 토큰 | 시간(초) |
+|---|---|---|---|---|---|---|---|
+| A2. 수정 후 기본값 | 1 | 2 | 31 | 33 | 16,804 | 3,888 | 57 |
+| | 2 | 2 | 30 | 32 | 16,804 | 3,667 | 55 |
+| | 3 | 2 | 30 | 32 | 16,804 | 3,701 | 55 |
+| B2. 수정 후 categorical | 1 | 7 | 30 | 37 | 17,855 | 4,110 | 59 |
+| | 2 | 5 | 31 | 36 | 17,855 | 4,400 | 58 |
+| | 3 | 6 | 30 | 36 | 17,855 | 3,911 | 53 |
+
+| run | CORRECT | RETRIEVAL_MISS | UNANSWERABLE | WRONG_SHAPE | WRONG_RESULT |
+|---|---|---|---|---|---|
+| fix-default-1 | 33 | 3 | 2 | 4 | 0 |
+| fix-default-2 | 32 | 3 | 3 | 3 | 1 |
+| fix-default-3 | 32 | 3 | 3 | 3 | 1 |
+| fix-cat-1 | 37 | 0 | 2 | 2 | 1 |
+| fix-cat-2 | 36 | 0 | 4 | 2 | 0 |
+| fix-cat-3 | 36 | 0 | 3 | 2 | 1 |
+
+### 평균 비교
+
+| 조건 | lit 8건 | 나머지 34건 | 42건 |
+|---|---|---|---|
+| 0.8.2 | 4.3 | 30.7 | 35.0 |
+| 0.9 기본값 (A) | 1.7 | 30.3 | 32.0 |
+| 0.9 categorical (B) | 2.7 | 30.0 | 32.7 |
+| 수정 후 기본값 (A2) | 2.0 | 30.3 | 32.3 |
+| 수정 후 categorical (B2) | **6.0** | 30.3 | **36.3** |
+
+### lit 케이스별 (3회 중 정답)
+
+| 케이스 | 0.8.2 | A | B | A2 | B2 |
+|---|---|---|---|---|---|
+| lit-001 vpn subscription | 3 | 1 | 0 | 0 | **3** |
+| lit-002 cloud credits | 0 | 0 | 0 | 0 | **3** |
+| lit-003 IDE license | 0 | 0 | 0 | 0 | **3** |
+| lit-004 keyboard | 3 | 0 | 3 | 0 | 3 |
+| lit-005 cust_5 | 3 | 0 | 2 | 0 | 2 |
+| lit-006 cust_12 | 0 | 1 | 0 | 3 | 1 |
+| lit-007 cust_030 (대조군) | 3 | 3 | 3 | 3 | 3 |
+| lit-008 cust_021 | 1 | 0 | 0 | 0 | 0 |
+
+### trace 확인
+
+- **lit-002/003 (여러 단어)**: B2에서 3/3 정답이다. 검색이 `['orders', 'products']`를 돌려주고 모델이
+  `p.product_name = 'Cloud Credits'`, `'IDE License'`로 정확한 표기를 쓴다. A2에서는 표본이 없어 여전히 `orders`만
+  검색되고 UNANSWERABLE(RETRIEVAL_MISS)이다. 검색 수정은 표본이 있는 컬럼에서만 효과가 있다.
+- **lit-001 (VPN)**: B2 표본에 'VPN Subscription'이 들어가 3/3 모두 `LOWER(product_name) = 'vpn subscription'`,
+  `price` 한 컬럼으로 정답이다. A2는 전과 같이 `LIKE '%vpn%'`에 `product_name, price` 두 컬럼을 내 WRONG_SHAPE 3/3이다.
+- **고객 이름 (lit-005/006/008)**: 변화가 없다. `customers.name`은 `sensitive`라 두 조건 모두 표본이 없다. 정답이 나온
+  경우는 모두 `customer_id = 5`/`= 12`로 숫자를 추측한 것이다. A2 lit-006 3/3과 B2 lit-005 2/3, lit-006 1/3이 그렇다.
+  lit-008은 6/6 UNANSWERABLE이다.
+- **회귀**: 나머지 34건의 실패 집합은 수정 전과 같다(l2-008, l3-006 WRONG_SHAPE, l5-002 UNANSWERABLE 매회,
+  l3-003 간헐). l3-003은 A2 2/3, B2 2/3 실패로 여전히 `status = 'paid'`를 덧붙인다. 수정 전과 같은 흔들림이다.
+  새로 실패한 케이스는 없다. 표본 20개로 categorical 카탈로그의 입력이 run당 17,383 → 17,855 토큰(+472, +2.7%) 늘었다.
+
+### 비용
+
+6회 합계 입력 103,977, 출력 23,677 토큰. $2 / $10 per MTok 기준 약 **$0.45**(run당 약 $0.07). A2·B2를 병렬로 돌려
+벽시계 약 3분이다.
+
+### 결론
+
+- `products.product_name: categorical`을 넣으면 lit 정답이 2.7 → **6.0/8**로 올라 0.8.2(4.3)보다 높다. 상품 4건
+  (001~004)은 9/9가 아니라 run당 4/4, 3회 모두 정답이다.
+- 기본값(override 없음)은 1.7 → 2.0으로 사실상 변화가 없다. 수정은 표본이 있어야 효과가 있다. `product_name`이
+  `free_text`로 분류되는 한 기본 설정 사용자에게는 이득이 없다.
+- 남은 손실은 고객 이름 3건(lit-005/006/008)이다. `customers.name`이 `sensitive`로 분류되어 표본이 없고, 맞는 경우도
+  `customer_id` 추측에 기대므로 이번 수정으로 고칠 수 없다.
+- 나머지 34건은 30.3으로 회귀가 없다. 42건 전체는 B2가 36.3으로 0.8.2(35.0)를 넘는다.
