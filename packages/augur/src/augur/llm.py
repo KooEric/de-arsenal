@@ -112,6 +112,30 @@ class AnthropicProvider:
         return with_retry(call)
 
 
+# temperature 0을 거부한 모델(추론 모델) — 프로세스 안에서 기억해 두고 다음 호출부터 빼고 보낸다.
+# 키는 "<label>:<model>"이라 OpenAI 호환 API·로컬 서버의 같은 이름 모델과 섞이지 않는다.
+_TEMPERATURE_REJECTED: set[str] = set()
+
+
+def forget_temperature_rejections() -> None:
+    """기억한 거부 모델을 비운다(테스트용)."""
+    _TEMPERATURE_REJECTED.clear()
+
+
+def _rejects_temperature(resp: httpx.Response) -> bool:
+    """400 본문이 temperature 값을 거부한다고 말하는가. 다른 400은 그대로 FatalError로 간다."""
+    if resp.status_code != 400:
+        return False
+    try:
+        err = t.cast(dict[str, t.Any], resp.json()).get("error")
+    except ValueError:
+        return False
+    if not isinstance(err, dict):
+        return False
+    err = t.cast(dict[str, t.Any], err)
+    return err.get("param") == "temperature" or "'temperature'" in str(err.get("message", ""))
+
+
 def _chat_completion(
     url: str,
     headers: dict[str, str],
@@ -127,6 +151,10 @@ def _chat_completion(
 
     max_tokens는 로컬 서버에만 보낸다. OpenAI의 추론 모델(o 계열 등)은 max_tokens를
     거부하므로 openai provider의 요청 본문은 0.8.0과 같게 둔다.
+
+    temperature는 재현성을 위해 0을 보내되, 모델이 400으로 거부하면(gpt-6 계열 등 추론 모델)
+    빼고 한 번 다시 보내고 그 모델을 기억한다. 다음 호출부터는 처음부터 빼므로 지연 측정에
+    거부된 호출이 섞이는 건 프로세스당 첫 호출 한 번뿐이다.
     """
     body: dict[str, t.Any] = {
         "model": model,
@@ -139,16 +167,23 @@ def _chat_completion(
     if max_tokens is not None:
         body["max_tokens"] = max_tokens
 
-    def call() -> Completion:
+    memory_key = f"{label}:{model}"
+    without_temperature = {k: v for k, v in body.items() if k != "temperature"}
+
+    def post(payload: dict[str, t.Any]) -> httpx.Response:
         try:
-            resp = httpx.post(
-                url,
-                headers=headers,
-                json=body,
-                timeout=timeout,
-            )
+            return httpx.post(url, headers=headers, json=payload, timeout=timeout)
         except httpx.TransportError as e:
             raise RetryableError(f"{label} transport error: {e}") from e
+
+    def call() -> Completion:
+        if memory_key in _TEMPERATURE_REJECTED:
+            resp = post(without_temperature)
+        else:
+            resp = post(body)
+            if _rejects_temperature(resp):
+                _TEMPERATURE_REJECTED.add(memory_key)
+                resp = post(without_temperature)
         _raise_for_status(resp)
         data = t.cast(dict[str, t.Any], resp.json())
         text = str(data["choices"][0]["message"]["content"])

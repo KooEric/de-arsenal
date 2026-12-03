@@ -12,6 +12,15 @@ minor.
 
 ## [Unreleased]
 
+### Fixed
+
+- Augur: OpenAI reasoning models (the `gpt-6` family among them) reject `temperature: 0` with
+  a 400, so every `augur ask` and `augur eval` call against them failed. The Chat Completions
+  provider still sends `temperature: 0`; when the model rejects it, the request is sent once
+  more without it and the model is remembered for the rest of the process, so later calls
+  skip the rejected attempt. Models that accept `0` (e.g. `gpt-4o-mini`) keep it. Other 400
+  errors stay fatal and are not resent.
+
 ## [0.9.1] - 2026-12-03
 
 Follow-ups to the 0.9.0 data egress boundary. Censor's injection scan no longer skips
