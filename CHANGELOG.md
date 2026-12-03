@@ -17,6 +17,15 @@ minor.
 - Augur keeps up to 20 sample values per `categorical` column, up from 5, in `catalog.json`
   and the prompt. With 5, a 7-product table lost two names, and questions about those
   products had no literal to copy. Re-run `augur index` to pick this up.
+- Column classification (`arsenal_core.security.classify`, used by Augur, `arsenal peek`,
+  Censor and Pilum): a label column of a small lookup table is now `categorical` instead of
+  `free_text`. It must have at most 50 rows, a name ending in a label word (`name`, `nm`,
+  `title`, `label`, `category`, `type`, `kind`, `brand`, `model`, `tag`), and only values of
+  at most 40 characters and 4 words, every one of them seen. `products.product_name` with 7
+  products now gets samples in Augur without a `sensitivity.yaml` entry. Person names stay
+  `sensitive` (the name rules run first), and a dataset tagged `pii=true` never gets this
+  rule. To keep such a column out of prompts, label it `free_text` or `sensitive` in
+  `sensitivity.yaml`.
 
 ### Fixed
 

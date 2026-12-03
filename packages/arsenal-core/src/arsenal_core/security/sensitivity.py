@@ -1,7 +1,8 @@
 """Deterministic column sensitivity classification (design G2).
 
 Rules, first match wins: override → sensitive column name → PII or secret value in a sample →
-categorical → free_text → plain. ``dataset_pii=True`` turns a ``free_text`` result into
+plain dtype → categorical → (``dataset_pii``: sensitive) → label of a small lookup table
+(categorical) → free_text. ``dataset_pii=True`` turns a ``free_text`` result into
 ``sensitive``; an explicit override is never promoted.
 
 Only allow-listed numeric, date/time, boolean, UUID and interval dtypes are ``plain``;
@@ -23,6 +24,15 @@ CATEGORICAL_MAX_DISTINCT: Final = 50
 CATEGORICAL_MAX_RATIO: Final = 0.2
 # A small table can still be categorical when every value repeats at least this often.
 CATEGORICAL_MIN_VALUE_COUNT: Final = 2
+# A label column of a small lookup table (7 products, 12 regions) is categorical even though
+# every value is unique: the whole table has at most LABEL_MAX_ROWS rows, the column name
+# ends in a label word, and every value is a short label, not a sentence.
+LABEL_MAX_ROWS: Final = 50
+LABEL_MAX_CHARS: Final = 40
+LABEL_MAX_WORDS: Final = 4
+_LABEL_TOKENS: Final = frozenset(
+    {"name", "nm", "title", "label", "category", "type", "kind", "brand", "model", "tag"}
+)
 
 # A column name is sensitive when one of its tokens (or the token minus a plural
 # ``s``/``es``) is one of these.
@@ -319,6 +329,24 @@ def _is_categorical(column: ColumnProfile) -> bool:
     return least is not None and least >= CATEGORICAL_MIN_VALUE_COUNT
 
 
+def _is_label(column: ColumnProfile) -> bool:
+    """A short label column of a small lookup table, e.g. ``products.product_name``.
+
+    Every value must be in ``samples`` (distinct count at most the number of samples), so
+    the length check sees the whole column, not a sample of it."""
+    distinct, rows = column.distinct_count, column.row_count
+    if distinct is None or not 0 < rows <= LABEL_MAX_ROWS:
+        return False
+    tokens = name_tokens(column.name)
+    if not tokens or tokens[-1] not in _LABEL_TOKENS or len(column.samples) < distinct:
+        return False
+    for sample in column.samples:
+        text = sample_text(sample)
+        if text is None or len(text) > LABEL_MAX_CHARS or len(text.split()) > LABEL_MAX_WORDS:
+            return False
+    return True
+
+
 def classify(
     column: ColumnProfile,
     *,
@@ -335,4 +363,6 @@ def classify(
         return Sensitivity.PLAIN
     if _is_categorical(column):
         return Sensitivity.CATEGORICAL
-    return Sensitivity.SENSITIVE if dataset_pii else Sensitivity.FREE_TEXT
+    if dataset_pii:
+        return Sensitivity.SENSITIVE
+    return Sensitivity.CATEGORICAL if _is_label(column) else Sensitivity.FREE_TEXT
