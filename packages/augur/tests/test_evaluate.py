@@ -18,6 +18,22 @@ def test_rows_equal_ignores_order_and_decimal() -> None:
     assert not rows_equal([(1,)], [(2,)])
 
 
+def test_rows_equal_treats_midnight_timestamp_as_date() -> None:
+    from datetime import date, datetime
+
+    golden = [(datetime(2026, 1, 1), 10.0), (datetime(2026, 2, 1), 20.0)]
+    generated = [(date(2026, 2, 1), 20.0), (date(2026, 1, 1), 10.0)]
+    assert rows_equal(golden, generated)
+
+
+def test_rows_equal_keeps_time_of_day_and_time_zone() -> None:
+    from datetime import UTC, date, datetime
+
+    assert not rows_equal([(datetime(2026, 1, 1, 9, 30),)], [(date(2026, 1, 1),)])
+    assert not rows_equal([(datetime(2026, 1, 1, tzinfo=UTC),)], [(date(2026, 1, 1),)])
+    assert not rows_equal([(date(2026, 1, 1),)], [("2026-01",)])
+
+
 def test_cases_file_golden_sql_all_execute(catalog: Catalog, data_dir: Path) -> None:
     cases = load_cases(CASES)
     assert len(cases) >= 30

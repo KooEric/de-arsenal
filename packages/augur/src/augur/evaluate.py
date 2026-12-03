@@ -17,6 +17,7 @@ import json
 import re
 import typing as t
 from dataclasses import asdict, dataclass
+from datetime import datetime, time
 from decimal import Decimal
 from pathlib import Path
 
@@ -71,6 +72,9 @@ def _normalize(v: t.Any) -> t.Any:
         return float(v)
     if isinstance(v, float):
         return round(v, 6)
+    # date_trunc('month', ts)는 TIMESTAMP, ::DATE는 DATE를 낸다. 자정 정각이면 같은 날로 본다.
+    if isinstance(v, datetime) and v.tzinfo is None and v.time() == time(0):
+        return v.date()
     return v
 
 

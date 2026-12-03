@@ -12,6 +12,14 @@ minor.
 
 ## [Unreleased]
 
+### Fixed
+
+- Augur eval: the grader compared a month truncated to `DATE` (`date_trunc(...)::DATE`) with the
+  golden `TIMESTAMP` at midnight as different values and scored the answer `WRONG_RESULT`. A
+  time-zone-free timestamp at exactly midnight now equals the same `DATE`. Timestamps with a time
+  of day or a time zone, and months formatted as text (`strftime('%Y-%m', ...)`), still differ.
+  Regrading the saved 0.9.2 runs moves gpt-6.2-sol on `l4-002` from 0 of 3 to 3 of 3.
+
 ## [0.9.2] - 2026-12-04
 
 Augur works again with OpenAI reasoning models. All 15 packages move to `0.9.2`; internal
