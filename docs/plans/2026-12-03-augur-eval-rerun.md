@@ -225,3 +225,60 @@ run은 `fix-default-{1,2,3}`(A2), `fix-cat-{1,2,3}`(B2)이고 출력은 `data/au
 - 남은 손실은 고객 이름 3건(lit-005/006/008)이다. `customers.name`이 `sensitive`로 분류되어 표본이 없고, 맞는 경우도
   `customer_id` 추측에 기대므로 이번 수정으로 고칠 수 없다.
 - 나머지 34건은 30.3으로 회귀가 없다. 42건 전체는 B2가 36.3으로 0.8.2(35.0)를 넘는다.
+
+## 기본 분류 변경 후 재측정 (60fe776)
+
+`60fe776` feat(security): classify label columns of small lookup tables as categorical 이후 `sensitivity.yaml` 없이 쟀다.
+이 커밋은 50행 이하 테이블에서 이름이 라벨 단어(name, title, category 등)로 끝나고, 모든 값이 짧은 라벨(40자, 4단어 이하)인
+컬럼을 categorical로 본다. 색인한 카탈로그(`overrides_digest` 빈 값)를 확인했다. `products.product_name`은 `categorical`이고
+7개 상품 표본이 모두 있다. `customers.name`은 `sensitive`이고 표본이 없다. 카탈로그는 `overrides_digest`만 빼면 B2 카탈로그와
+완전히 같았다. run은 `label-default-{1,2,3}`이고 출력은 `data/augur/eval-label/`에 있다. 3회 모두 오류 없이 끝났다.
+
+### run별
+
+| run | lit 8건 | 나머지 34건 | 42건 | CORRECT | UNANSWERABLE | WRONG_SHAPE | WRONG_RESULT | RETRIEVAL_MISS | 입력 | 출력 | 초 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| label-default-1 | 6 | 30 | 36 | 36 | 3 | 2 | 1 | 0 | 17,855 | 3,983 | 51 |
+| label-default-2 | 5 | 30 | 35 | 35 | 4 | 2 | 1 | 0 | 17,855 | 3,905 | 50 |
+| label-default-3 | 6 | 31 | 37 | 37 | 3 | 2 | 0 | 0 | 17,855 | 4,274 | 53 |
+
+### 평균 비교
+
+| 조건 | lit 8건 | 나머지 34건 | 42건 |
+|---|---|---|---|
+| 0.8.2 | 4.3 | 30.7 | 35.0 |
+| 0.9 기본값 (A) | 1.7 | 30.3 | 32.0 |
+| 0.9 categorical (B) | 2.7 | 30.0 | 32.7 |
+| ebcdd4e 기본값 (A2) | 2.0 | 30.3 | 32.3 |
+| ebcdd4e categorical (B2) | 6.0 | 30.3 | 36.3 |
+| **60fe776 기본값** | **5.7** | **30.3** | **36.0** |
+
+### lit 케이스별 (3회 중 정답)
+
+| 케이스 | 0.8.2 | A | B | A2 | B2 | 60fe776 |
+|---|---|---|---|---|---|---|
+| lit-001 vpn subscription | 3 | 1 | 0 | 0 | 3 | **3** |
+| lit-002 cloud credits | 0 | 0 | 0 | 0 | 3 | **3** |
+| lit-003 IDE license | 0 | 0 | 0 | 0 | 3 | **3** |
+| lit-004 keyboard | 3 | 0 | 3 | 0 | 3 | **3** |
+| lit-005 cust_5 | 3 | 0 | 2 | 0 | 2 | 1 |
+| lit-006 cust_12 | 0 | 1 | 0 | 3 | 1 | 1 |
+| lit-007 cust_030 (대조군) | 3 | 3 | 3 | 3 | 3 | 3 |
+| lit-008 cust_021 | 1 | 0 | 0 | 0 | 0 | 0 |
+
+### 확인
+
+- 상품 4건(lit-001~004)은 override 없이 3회 모두 정답(12/12)이다. B2와 같다. lit-002/003은 매회 `['orders', 'products']`가
+  검색되고 정확한 표기로 JOIN한다.
+- 고객 이름 3건은 그대로다. 정답 2건(lit-005 run 3, lit-006 run 1)은 모두 `customer_id = 5`/`= 12` 추측이다. 나머지는
+  UNANSWERABLE이다. B2(lit 6.0)와의 0.3건 차이는 이 추측의 흔들림이다. 카탈로그가 같으므로 코드 차이로 볼 근거가 없다.
+- 나머지 34건은 B2 대비 회귀가 없다. 실패 집합이 같다(l2-008, l3-006 WRONG_SHAPE와 l5-002 UNANSWERABLE 매회,
+  l3-003 `status = 'paid'` 추가 2/3).
+- 비용: 입력 53,565, 출력 12,162 토큰, 약 **$0.23**(run당 약 $0.08). 벽시계 약 2.6분이다.
+
+### 결론
+
+- `60fe776`으로 기본 설정만으로 B2(override 사용)와 같은 카탈로그가 나온다. lit 5.7/8, 42건 36.0으로 0.8.2(4.3, 35.0)보다
+  높다. `sensitivity.yaml`에 `products.product_name: categorical`을 적을 필요가 이 픽스처에서는 없어졌다.
+- 남은 손실은 고객 이름 3건뿐이다. `customers.name`이 `sensitive`로 남는 것은 의도한 동작이고, 이 3건은 표본 없이는
+  풀 수 없는 비용으로 남는다.
