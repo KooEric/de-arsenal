@@ -289,8 +289,8 @@ The security dimension then lists, by column name and count only: `sensitivity.y
 that label a sensitive-named column `plain` or `categorical` (warn, every tier); the columns
 each Pilum spec allows under `safety.allow_sensitive` (information; `--dispatch` needs `de-pilum`
 in Censor's environment, e.g. `uv tool install "de-arsenal[dispatch]" --with de-censor`); the sensitive columns in
-each data target (information, `standard`); and free-text values that look like prompt
-injection (warn in a project, `standard`). Details:
+each data target (information, `standard`); and text values that look like prompt
+injection, in any text column including sensitive ones (warn in a project, `standard`). Details:
 [packages/censor/README.md](packages/censor/README.md#what-can-leave-egress).
 
 **`sensitivity.yaml`**, in the directory you run the command from (for Censor, the audited

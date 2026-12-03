@@ -209,7 +209,32 @@ def test_no_injection_is_na_so_grades_do_not_move(standard_ctx_with_email: Audit
         r for r in check_egress(standard_ctx_with_email) if r.id.startswith("security.injection")
     )
     assert r.status is Status.NA and r.id == "security.injection"
-    assert "0 of 0 sampled values" in r.evidence  # email and status are not free text
+    assert "0 of 2 sampled values in text columns" in r.evidence  # one distinct value each
+
+
+def test_injection_in_column_labelled_sensitive_still_warns(tmp_path: Path) -> None:
+    """A sensitive label keeps values out of prompts, not out of the injection scan."""
+    write_project(tmp_path, {"sensitivity.yaml": 'columns:\n  "*.memo": sensitive\n'})
+    write_parquet(tmp_path / "data" / "raw" / "a.parquet", MEMO_ROWS)
+    results = check_egress(_project_standard(tmp_path))
+    listed = next(r for r in results if r.id.startswith("security.sensitive_columns:"))
+    assert "memo" in listed.evidence
+    (r,) = [r for r in results if r.id.startswith("security.injection")]
+    assert (r.id, r.status) == ("security.injection:memo", Status.WARN)
+    assert "1 of 5 sampled values" in r.evidence
+
+
+def test_injection_in_column_made_sensitive_by_a_pii_value_still_warns(tmp_path: Path) -> None:
+    """One phone number makes the whole memo column sensitive; its other values are scanned."""
+    rows = [*MEMO_ROWS, {"id": 99, "memo": "call 010-1234-5678 first"}]
+    write_parquet(tmp_path / "data" / "raw" / "a.parquet", rows)
+    results = check_egress(_project_standard(tmp_path))
+    listed = next(r for r in results if r.id.startswith("security.sensitive_columns:"))
+    assert "memo" in listed.evidence
+    (r,) = [r for r in results if r.id.startswith("security.injection")]
+    assert (r.id, r.status) == ("security.injection:memo", Status.WARN)
+    assert "1 of 6 sampled values" in r.evidence
+    assert "010" not in r.evidence
 
 
 def test_unread_reading_reports_nothing(tmp_path: Path) -> None:

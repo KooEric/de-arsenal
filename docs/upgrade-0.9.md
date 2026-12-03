@@ -84,10 +84,16 @@ augur index sources.yaml --no-samples   # 표본을 하나도 저장하지 않�
 - 정확도: 상품 이름처럼 `free_text`로 분류된 컬럼의 값은 이제 프롬프트에 없다. 값이 행마다 다른 작은
   차원 테이블의 이름 컬럼(7행에 7개 상품명)이 이렇게 분류된다. 그런 값으로 거르는 질문은 SQL이 틀릴 수 있다.
   검색도 질문 단어를 표본과 맞춰 테이블을 고르므로 테이블을 놓칠 수 있다. 이름 리터럴 eval 8건
-  (claude-sonnet-5-5, 3회 평균)에서 정답이 0.8 기준 2.0건 → 0.9 기본값 1.3건이었다. 고객 이름은 형식
+  (claude-sonnet-5-5, 3회 평균)에서 정답이 v0.8.2 4.3건 → 0.9.0 기본값 1.7건이었다. 고객 이름은 형식
   (`cust_001`)을 몰라 모델이 `UNANSWERABLE`로 답한다. 개인정보가 아닌 라벨 컬럼은 `sensitivity.yaml`에서
-  `categorical`로 올린다. `products.product_name: categorical`을 넣으면 2.7건으로 0.8보다 나았다. 기존 34건은
-  30 → 31건으로 떨어지지 않았다. 쓰는 질문 세트가 있으면 업그레이드 전후로 `augur eval`을 돌려 비교한다.
+  `categorical`로 올린다. 0.9.0에서 `products.product_name: categorical`을 넣으면 2.7건으로, 회복되지만 0.8에는
+  못 미친다. 기존 34건은 30.7(v0.8.2) → 30.3(0.9.0) → 30.0(override)건이다. 쓰는 질문 세트가 있으면
+  업그레이드 전후로 `augur eval`을 돌려 비교한다.
+  - 처음 이 가이드에 적었던 수치(0.8 2.0건, 0.9 1.3건, 34건 30 → 31건)는 `v0.8.2` 태그로 다시 잰 결과와
+    맞지 않아 고쳤다. 측정 기록: [docs/plans/2026-12-03-augur-eval-rerun.md](plans/2026-12-03-augur-eval-rerun.md).
+  - 다음 패치(CHANGELOG의 Unreleased)에서 작은 조회 테이블의 라벨 컬럼(50행 이하, 이름이 `name`·`title`·`category`
+    등으로 끝나고 값이 짧은 컬럼)은 기본으로 `categorical`이 되고, 여러 단어 표본값도 검색에 맞으며, 표본 상한이
+    5 → 20개다. 같은 eval에서 `sensitivity.yaml` 없이 5.7건, 기존 34건 30.3건이다. 고객 이름 3건은 여전히 틀린다.
 
   ```yaml
   # sensitivity.yaml
@@ -118,7 +124,7 @@ arsenal peek '.arsenal/dataset.duckdb:published'
 | `sensitivity.yaml`이 민감한 이름의 컬럼을 `plain`·`categorical`로 낮춤 | 모든 단계 | 경고 |
 | `--dispatch <spec>`(여러 번 가능)으로 준 Pilum 스펙의 `allow_sensitive` | 모든 단계 | 정보 |
 | 데이터 대상의 민감 컬럼 | `standard` | 정보 |
-| 자유 텍스트의 프롬프트 인젝션 의심 | `standard` | 프로젝트는 경고, 단독 데이터셋은 정보 |
+| 텍스트 컬럼(민감 컬럼 포함)의 프롬프트 인젝션 의심 | `standard` | 프로젝트는 경고, 단독 데이터셋은 정보 |
 
 정보 항목은 점수에 들어가지 않는다. 그래서 `sensitivity.yaml`이 없고 인젝션 의심 텍스트도 없는
 프로젝트의 등급은 0.8과 같다. `sensitivity.yaml`이 있으면 override 항목이 security 점수에 들어가고(낮춘

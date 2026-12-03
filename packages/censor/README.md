@@ -49,7 +49,8 @@ The security dimension also reports what could leave the project:
   path is an error.
 - **Sensitive columns and injected text** (`standard`): each data target's columns are
   classified from its first 10,000 rows (the 100 most frequent values per text column, as
-  Augur does), and free-text values are scanned for prompt-injection phrases. Sensitive
+  Augur does), and the values of every text column, sensitive ones included, are scanned for
+  prompt-injection phrases. Sensitive
   columns are information. Injection warns in a project; for a bare dataset it is information
   only. Only column names and counts are reported, never values.
 

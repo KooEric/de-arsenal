@@ -20,9 +20,11 @@ from arsenal_core.security import ColumnProfile, Overrides, Sensitivity, classif
 from arsenal_core.security.sensitivity import is_plain_dtype
 from augur.masking import safe_error
 
-MAX_SAMPLE_VALUES = 5
+# Up to 20 values per categorical column: a 7-row product table fits whole, and a
+# 50-value column (CATEGORICAL_MAX_DISTINCT) still adds only a few hundred characters.
+MAX_SAMPLE_VALUES = 20
 # Values read per column for classification. Above CATEGORICAL_MAX_DISTINCT (50), so every
-# value of a categorical column is checked against the PII patterns, not just the top 5.
+# value of a categorical column is checked against the PII patterns, not just the top 20.
 CLASSIFY_SAMPLE_VALUES = 100
 SAMPLE_ROW_LIMIT = 10_000
 

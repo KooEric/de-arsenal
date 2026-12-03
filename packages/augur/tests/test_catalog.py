@@ -230,3 +230,14 @@ def test_path_with_single_quote_is_escaped(
     path = write_parquet(quoted, {"status": ["paid"] * 10})
     doc = describe("orders", path, overrides=overrides_empty)
     assert doc.row_count == 10 and doc.columns[0].samples == ("paid",)
+
+
+def test_stores_up_to_twenty_categorical_samples() -> None:
+    from augur.catalog import (  # pyright: ignore[reportPrivateUsage]
+        MAX_SAMPLE_VALUES,
+        _stored_samples,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    values = tuple(f"Product {i:02d}" for i in range(30))
+    assert MAX_SAMPLE_VALUES == 20
+    assert _stored_samples(values, "product_name", "VARCHAR") == values[:20]

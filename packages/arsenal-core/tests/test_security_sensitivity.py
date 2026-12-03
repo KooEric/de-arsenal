@@ -522,3 +522,46 @@ def test_original_items_keep_the_key_as_written(tmp_path: Path) -> None:
         ("orders.cardno", Sensitivity.PLAIN),
     )
     assert o.lookup("ORDERS", "CARDNO") is Sensitivity.PLAIN
+
+
+def _lookup(name: str, values: list[str], *, rows: int | None = None) -> ColumnProfile:
+    return ColumnProfile(
+        name=name,
+        dtype="VARCHAR",
+        samples=tuple(values),
+        distinct_count=len(values),
+        row_count=len(values) if rows is None else rows,
+        min_value_count=1,
+    )
+
+
+PRODUCTS = ["Keyboard", "Monitor", "VPN Subscription", "Cloud Credits", "IDE License"]
+
+
+def test_label_column_of_small_lookup_table_is_categorical() -> None:
+    assert classify(_lookup("product_name", PRODUCTS)) is Sensitivity.CATEGORICAL
+    assert classify(_lookup("title", ["Intro", "Advanced SQL"])) is Sensitivity.CATEGORICAL
+
+
+def test_label_rule_keeps_person_names_sensitive() -> None:
+    assert classify(_lookup("name", ["cust_001", "cust_002"])) is Sensitivity.SENSITIVE
+    assert classify(_lookup("customer_name", ["Kim", "Lee"])) is Sensitivity.SENSITIVE
+
+
+def test_label_rule_needs_a_label_word_short_values_and_a_small_table() -> None:
+    assert classify(_lookup("memo", PRODUCTS)) is Sensitivity.FREE_TEXT
+    sentence = "please leave the parcel at the door after six"
+    assert classify(_lookup("product_name", [*PRODUCTS, sentence])) is Sensitivity.FREE_TEXT
+    thirty = [f"Item {i}" for i in range(30)]  # 30 of 100 rows: not a small lookup table
+    assert classify(_lookup("product_name", thirty, rows=100)) is Sensitivity.FREE_TEXT
+    partial = _lookup("product_name", PRODUCTS).model_copy(update={"distinct_count": 9})
+    assert classify(partial) is Sensitivity.FREE_TEXT  # not every value was seen
+
+
+def test_label_rule_never_applies_to_a_pii_dataset() -> None:
+    assert classify(_lookup("product_name", PRODUCTS), dataset_pii=True) is Sensitivity.SENSITIVE
+
+
+def test_label_with_a_pii_value_is_sensitive() -> None:
+    profile = _lookup("product_name", [*PRODUCTS, "kim@example.com"])
+    assert classify(profile) is Sensitivity.SENSITIVE

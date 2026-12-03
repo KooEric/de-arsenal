@@ -34,7 +34,9 @@ class Scorer(t.Protocol):
 
 
 class LexicalScorer:
-    """토큰 겹침 가중합. 복수형('orders' vs 'order')은 접미사 s 제거로 흡수."""
+    """토큰 겹침 가중합. 복수형('orders' vs 'order')은 접미사 s 제거로 흡수.
+
+    여러 단어로 된 표본값은 단어가 모두 질문에 있으면 맞은 것으로 본다."""
 
     @staticmethod
     def _stem(tok: str) -> str:
@@ -49,9 +51,18 @@ class LexicalScorer:
         for col in doc.columns:
             if any(self._stem(tok) in q for tok in tokenize(col.name)):
                 total += COLUMN_NAME_WEIGHT
-            if any(self._stem(s.lower()) in q for s in col.samples):
+            if any(self._sample_in(s, q) for s in col.samples):
                 total += SAMPLE_VALUE_WEIGHT
         return total
+
+    def _sample_in(self, sample: str, q: set[str]) -> bool:
+        """A one-word value matches a question token; a multi-word value ('Cloud Credits')
+        matches when every one of its words is in the question."""
+        lowered = sample.lower()
+        if self._stem(lowered) in q:
+            return True
+        words = TOKEN_RE.findall(lowered)
+        return len(words) > 1 and all(self._stem(w) in q for w in words)
 
 
 def retrieve(

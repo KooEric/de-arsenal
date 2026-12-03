@@ -47,8 +47,9 @@ _OVERRIDE_FIX: Final = (
     "or remove the entry"
 )
 _INJECTION_FIX: Final = (
-    "treat this column as untrusted input: keep it out of LLM prompts or label it "
-    "sensitive in sensitivity.yaml"
+    "treat this column as untrusted input: label it sensitive in sensitivity.yaml to keep "
+    "it out of LLM prompts and previews, and remove or quarantine the flagged rows; the "
+    "warning stays while the text is in the data"
 )
 
 
@@ -189,7 +190,7 @@ def _values(count: int) -> str:
 
 @dataclass
 class _Scan:
-    """Injection tally for one column name, over every reading that has it as free text."""
+    """Injection tally for one column name, over every reading that has it as a text column."""
 
     hits: int = 0
     scanned: int = 0
@@ -232,7 +233,7 @@ def _injection_results(scans: dict[str, _Scan], *, project: bool) -> list[CheckR
     flagged = {c: s for c, s in scans.items() if s.hits}
     if not flagged:
         scanned = sum(s.scanned for s in scans.values())
-        evidence = f"0 of {_values(scanned)} in free-text columns look like prompt injection"
+        evidence = f"0 of {_values(scanned)} in text columns look like prompt injection"
         subject = ", ".join(sorted({r for s in scans.values() for r in s.readings})) or "-"
         return [_result("security.injection", _INFO_WEIGHT, Status.NA, subject, evidence)]
     status, weight = (Status.WARN, _WARN_WEIGHT) if project else (Status.NA, _INFO_WEIGHT)
@@ -250,7 +251,7 @@ def _injection_results(scans: dict[str, _Scan], *, project: bool) -> list[CheckR
 
 
 def check_egress(ctx: AuditContext) -> list[CheckResult]:
-    """Sensitive columns per profiled reading; injection phrases per free-text column."""
+    """Sensitive columns per profiled reading; injection phrases per text column."""
     profiled = [(r, r.profile) for r in ctx.readings if r.profile is not None]
     if not profiled:
         return []
@@ -261,8 +262,10 @@ def check_egress(ctx: AuditContext) -> list[CheckResult]:
         labels = _classified(reading, profile, overrides)
         results.append(_sensitive_columns(reading, profile, labels))
         if profile.egress_error is None:
-            free_text = sorted(c for c, s in labels.items() if s is Sensitivity.FREE_TEXT)
-            _tally(scans, reading.label, profile, free_text)
+            # Every text column, whatever its label: a column labelled sensitive (by a
+            # PII value or sensitivity.yaml) is kept out of prompts and previews, but its
+            # values still reach `arsenal query` results and allow_sensitive dispatches.
+            _tally(scans, reading.label, profile, sorted(profile.column_samples))
     if any(p.egress_error is None for _, p in profiled):
         results += _injection_results(scans, project=ctx.project is not None)
     return results

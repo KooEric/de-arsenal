@@ -12,6 +12,38 @@ minor.
 
 ## [Unreleased]
 
+### Changed
+
+- Augur keeps up to 20 sample values per `categorical` column, up from 5, in `catalog.json`
+  and the prompt. With 5, a 7-product table lost two names, and questions about those
+  products had no literal to copy. Re-run `augur index` to pick this up.
+- Column classification (`arsenal_core.security.classify`, used by Augur, `arsenal peek`,
+  Censor and Pilum): a label column of a small lookup table is now `categorical` instead of
+  `free_text`. It must have at most 50 rows, a name ending in a label word (`name`, `nm`,
+  `title`, `label`, `category`, `type`, `kind`, `brand`, `model`, `tag`), and only values of
+  at most 40 characters and 4 words, every one of them seen. `products.product_name` with 7
+  products now gets samples in Augur without a `sensitivity.yaml` entry. Person names stay
+  `sensitive` (the name rules run first), and a dataset tagged `pii=true` never gets this
+  rule. To keep such a column out of prompts, label it `free_text` or `sensitive` in
+  `sensitivity.yaml`. With this and the two Augur changes above, the name-literal eval
+  (claude-sonnet-5-5, three runs) scores 5.7 of 8 with no `sensitivity.yaml`, against 1.7
+  for 0.9.0 and 4.3 for v0.8.2; the 34 other cases stay at 30.3. The three customer-name
+  cases still fail: `customers.name` is sensitive and gets no samples.
+
+### Fixed
+
+- Augur retrieval now matches a multi-word sample value ('Cloud Credits', 'IDE License')
+  when every word is in the question. Before, a value was compared with single question
+  tokens only, so such a table scored 0, was left out of the prompt, and the model answered
+  `UNANSWERABLE`.
+
+- Censor's prompt-injection scan (`--tier standard`) now reads every text column, not only
+  those classified `free_text`. A column labelled `sensitive`, whether by `sensitivity.yaml`
+  or because one value held a phone number or email, was skipped, so injected text in a
+  `memo` column went unreported. Such text still reaches `arsenal query` results and
+  `allow_sensitive` dispatches. Projects with injected text in a sensitive column now get
+  the `security.injection:<column>` warning; the "nothing found" evidence says "text columns".
+
 ## [0.9.0] - 2026-12-03
 
 A data egress boundary: LLM prompts, agent previews, error text and Pilum endpoints now go
@@ -80,11 +112,15 @@ covered: README [Security model](README.md#security-model).
   of `sensitivity.yaml`; `augur ask` warns when the file changed since indexing or the
   catalog predates 0.9. Questions that filter on values of a now-`free_text` column (product
   names, for example) may get less accurate SQL. On eight new name-literal eval cases
-  (claude-sonnet-5-5, three runs each) correct answers fell from 2.0 to 1.3 of 8: retrieval
-  also matches question words against samples, and without `cust_0xx` samples the model
-  answers `UNANSWERABLE` rather than guess a customer name's format. Marking
-  `products.product_name: categorical` in `sensitivity.yaml` brought it to 2.7 of 8; the
-  34 existing cases scored 30 → 31. Mark non-personal label columns `categorical` the same way.
+  (claude-sonnet-5-5, three runs each) correct answers fell from 4.3 of 8 with v0.8.2 to 1.7
+  with 0.9.0: retrieval also matches question words against samples, and without `cust_0xx`
+  samples the model answers `UNANSWERABLE` rather than guess a customer name's format.
+  Marking `products.product_name: categorical` in `sensitivity.yaml` brought it to 2.7 of 8,
+  still below 0.8. The 34 existing cases scored 30.7 (v0.8.2), 30.3 (0.9.0) and 30.0 (with
+  the override). These numbers replace the first published ones (0.8 2.0, 0.9 1.3, 34 cases
+  30 → 31), which a rerun on the `v0.8.2` tag did not reproduce; details in
+  [docs/plans/2026-12-03-augur-eval-rerun.md](docs/plans/2026-12-03-augur-eval-rerun.md).
+  The Unreleased fixes above bring the default to 5.7 of 8.
 - Hasta, Pilum, the Pugio Redshift sink and Censor's Postgres target mask credentials with the
   shared `redact`. The masked output is a superset of 0.8's: overlapping secrets merge into
   one mask and a URL secret's percent-decoded password is masked too (Pilum and Pugio also
