@@ -276,7 +276,7 @@ censor audit . --tier standard --dispatch dispatch/alerts.yaml   # --dispatch는
 security 항목에 컬럼 이름과 건수만으로 이렇게 나온다: 민감한 이름의 컬럼을 `plain`·`categorical`로 적은
 `sensitivity.yaml` 항목(경고, 모든 단계), Pilum 스펙마다 `safety.allow_sensitive`로 허용한 컬럼(정보. `--dispatch`는 Censor와 같은 환경에
 `de-pilum`이 있어야 한다. 예: `uv tool install "de-arsenal[dispatch]" --with de-censor`),
-데이터 대상마다의 민감 컬럼(정보, `standard`), 프롬프트 인젝션처럼 보이는 자유 텍스트(프로젝트에서는 경고,
+데이터 대상마다의 민감 컬럼(정보, `standard`), 프롬프트 인젝션처럼 보이는 텍스트 값(민감 컬럼 포함 모든 텍스트 컬럼, 프로젝트에서는 경고,
 `standard`). 자세한 내용은 [packages/censor/README.md](packages/censor/README.md#what-can-leave-egress).
 
 **`sensitivity.yaml`** 은 명령을 실행하는 디렉터리에 둔다(Censor는 점검하는 디렉터리):

@@ -12,6 +12,15 @@ minor.
 
 ## [Unreleased]
 
+### Fixed
+
+- Censor's prompt-injection scan (`--tier standard`) now reads every text column, not only
+  those classified `free_text`. A column labelled `sensitive`, whether by `sensitivity.yaml`
+  or because one value held a phone number or email, was skipped, so injected text in a
+  `memo` column went unreported. Such text still reaches `arsenal query` results and
+  `allow_sensitive` dispatches. Projects with injected text in a sensitive column now get
+  the `security.injection:<column>` warning; the "nothing found" evidence says "text columns".
+
 ## [0.9.0] - 2026-12-03
 
 A data egress boundary: LLM prompts, agent previews, error text and Pilum endpoints now go

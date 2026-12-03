@@ -118,7 +118,7 @@ arsenal peek '.arsenal/dataset.duckdb:published'
 | `sensitivity.yaml`이 민감한 이름의 컬럼을 `plain`·`categorical`로 낮춤 | 모든 단계 | 경고 |
 | `--dispatch <spec>`(여러 번 가능)으로 준 Pilum 스펙의 `allow_sensitive` | 모든 단계 | 정보 |
 | 데이터 대상의 민감 컬럼 | `standard` | 정보 |
-| 자유 텍스트의 프롬프트 인젝션 의심 | `standard` | 프로젝트는 경고, 단독 데이터셋은 정보 |
+| 텍스트 컬럼(민감 컬럼 포함)의 프롬프트 인젝션 의심 | `standard` | 프로젝트는 경고, 단독 데이터셋은 정보 |
 
 정보 항목은 점수에 들어가지 않는다. 그래서 `sensitivity.yaml`이 없고 인젝션 의심 텍스트도 없는
 프로젝트의 등급은 0.8과 같다. `sensitivity.yaml`이 있으면 override 항목이 security 점수에 들어가고(낮춘
