@@ -12,6 +12,13 @@ minor.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-04
+
+Augur's eval grader stops failing correct monthly answers that return `DATE` instead of
+`TIMESTAMP`. All 15 packages move to `0.9.3`; internal pins stay `>=0.9,<0.10`. No command,
+option, spec field, storage format or state file changes; no migration. Eval scores can rise
+for runs that hit this case; rerun `augur eval` to compare with 0.9.2 numbers.
+
 ### Fixed
 
 - Augur eval: the grader compared a month truncated to `DATE` (`date_trunc(...)::DATE`) with the
