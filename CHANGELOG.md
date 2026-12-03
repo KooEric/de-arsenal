@@ -12,6 +12,12 @@ minor.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-04
+
+Augur works again with OpenAI reasoning models. All 15 packages move to `0.9.2`; internal
+pins stay `>=0.9,<0.10`. No command, option, spec field, storage format or state file
+changes; no migration.
+
 ### Fixed
 
 - Augur: OpenAI reasoning models (the `gpt-6` family among them) reject `temperature: 0` with
