@@ -12,6 +12,17 @@ minor.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-03
+
+Follow-ups to the 0.9.0 data egress boundary. Censor's injection scan no longer skips
+sensitive columns, and Augur gets back most of the name-literal accuracy that 0.9.0 lost.
+The 0.9.0 accuracy numbers published in this file and the upgrade guide are corrected. All
+15 packages move to `0.9.1`; internal pins stay `>=0.9,<0.10`. No state file, database or
+spec field changes. Re-run `augur index` to pick up the new samples. One default widens
+what reaches an LLM prompt: short label columns of small lookup tables (≤ 50 rows) are now
+`categorical`, so their values are sent as samples (see Changed). Label one `free_text` or
+`sensitive` in `sensitivity.yaml` to keep it out.
+
 ### Changed
 
 - Augur keeps up to 20 sample values per `categorical` column, up from 5, in `catalog.json`

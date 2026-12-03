@@ -1,3 +1,32 @@
+# v0.9.1 패치 릴리스 절차
+
+0.9.0의 후속(#76). Censor의 프롬프트 인젝션 검사가 민감 컬럼도 읽고, Augur 검색이 여러 단어 표본값을 맞추고 표본
+상한이 5 → 20개가 되며, 작은 조회 테이블(50행 이하)의 짧은 라벨 컬럼(`*_name`, `title`, `category` …)이 기본
+`categorical`이 된다. 0.9.0 정확도 수치를 바로잡았다. 내역은 [CHANGELOG](../CHANGELOG.md), 측정 기록은
+[plans/2026-12-03-augur-eval-rerun.md](plans/2026-12-03-augur-eval-rerun.md).
+
+**patch인 이유**: 명령·옵션·스펙 필드·저장 형식·상태 파일의 뜻이 바뀌지 않고 상태 마이그레이션도 없다. 교차 핀
+`>=0.9,<0.10` 유지, 신규 PyPI 프로젝트 없음. 다만 라벨 컬럼 분류는 LLM 프롬프트로 나가는 값을 넓히는 기본값 변화다.
+`pilum run`의 차단 여부(민감 판정)는 바뀌지 않는다(라벨 규칙은 민감 판정 뒤에 돈다).
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 0.8.0 절차의 2번과 같다(vigil 휠 점검 포함). 기대값은 "15 packages at v0.9.1",
+   산출물 30개, `uv run python scripts/build_skill.py --check`가 `ok: 11 guides`,
+   `unzip -l dist/arsenal_core-0.9.1-py3-none-any.whl | grep security/patterns.yaml`.
+3. 태그 `v0.9.1` 게시: `gh release create v0.9.1 --target <머지 커밋 SHA> --title v0.9.1 --generate-notes`
+4. 게시 확인: 15개 패키지의 `https://pypi.org/pypi/<name>/0.9.1/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 0.9.1로)
+   - [ ] `arsenal --version`의 첫 줄이 `de-arsenal 0.9.1`이다.
+   - [ ] `python packages/augur/eval/make_fixture.py ./data` 뒤 `arsenal peek './data/products/*.parquet'`에서
+         `product_name`이 `categorical`, `arsenal peek './data/customers/*.parquet'`에서 `name`이 `sensitive`(`***`)다.
+   - [ ] 프로젝트의 `memo` 컬럼에 주입 문구 한 줄과 휴대폰 번호 한 줄을 넣고 `censor audit . --tier standard`를
+         돌리면 `security.injection:memo`가 경고로 나온다(0.9.0에서는 빠졌다).
+   - [ ] `augur index` 뒤 `catalog.json`의 `products.product_name` 표본이 7개다. 모델 키가 있으면
+         `augur ask "How many orders for cloud credits?"`가 `products`를 JOIN한다(없으면 건너뛰고 기록).
+   - [ ] CHANGELOG `## [0.9.1]`의 날짜 (PR에서 2026-12-03으로 기입. 태그가 다른 날이면 고친다).
+
+---
+
 # v0.9.0 릴리스 절차
 
 데이터 유출 경계가 들어간다. LLM 프롬프트(Augur), 에이전트 미리보기(새 `arsenal peek`), 에러·로그,
