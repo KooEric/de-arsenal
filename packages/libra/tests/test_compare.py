@@ -115,3 +115,45 @@ def test_key_matches_case_insensitively(engine: DuckDBEngine) -> None:
     report = run(engine, Query(upper), Query(upper), ["order_id"], ("a", "b"))
     assert report.key == ["ORDER_ID"]
     assert report.keys == {"only_before": 0, "only_after": 0, "in_both": 100}
+
+
+def test_nested_and_non_finite_columns_do_not_break_the_diff() -> None:
+    """A list or struct of integers is not summed, and a NaN total stays valid JSON."""
+    import json
+
+    from libra.report import to_json
+
+    engine = DuckDBEngine()
+    try:
+        sql = (
+            "SELECT 1 AS id, [1, 2] AS tags, {'a': 1} AS detail, "
+            "'nan'::DOUBLE AS ratio, now() AS seen_at, true AS ok"
+        )
+        report = run(engine, Query(sql), Query(sql), ["id"], ("old", "new"))
+    finally:
+        engine.close()
+    assert "sum" not in report.after.columns["tags"]
+    assert "sum" not in report.after.columns["detail"]
+    assert report.after.columns["ratio"]["sum"] == "nan"
+    assert report.changes is not None and report.changes["not_compared"] == []
+    assert json.loads(to_json(report, []))["after"]["columns"]["ratio"]["sum"] == "nan"
+
+
+@pytest.mark.parametrize(
+    ("type_name", "expected"),
+    [
+        ("TIMESTAMP WITH TIME ZONE", "timestamp"),
+        ("TIMESTAMP_NTZ", "timestamp"),
+        ("TIMESTAMP_LTZ", "timestamp"),
+        ("timestamp", "timestamp"),
+        ("DATETIME", "timestamp"),
+        ("BOOLEAN", "boolean"),
+        ("bool", "boolean"),
+        ("DATE", "date"),
+        ("INTEGER[]", "integer[]"),
+        ("STRUCT(a INTEGER)", "struct"),
+        ("DECIMAL(18,3)", "numeric"),
+    ],
+)
+def test_family_names_match_the_contract_vocabulary(type_name: str, expected: str) -> None:
+    assert family(type_name) == expected

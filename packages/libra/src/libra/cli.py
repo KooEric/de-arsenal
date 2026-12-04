@@ -114,6 +114,10 @@ def diff(
     Only counts, totals and numeric ranges come back; rows stay in the warehouse.
     """
     try:
+        if arche_base is not None and arche is None:
+            raise FatalError("--arche-base needs --arche")
+        if notes is not None and html is None:
+            raise FatalError("--notes needs --html")
         conditions = parse_conditions(fail_on or [])
         pair = load_pair(sql, before, after, git)
         rules = load_contract(contract) if contract is not None else None
@@ -135,13 +139,9 @@ def diff(
             warehouse.close()
         if arche is not None:
             report.likely_causes = attribute(report, arche, arche_base, sql or after)
-        elif arche_base is not None:
-            raise FatalError("--arche-base needs --arche")
         failures = failed(report, conditions)
         if html is not None:
             _write_html(html, render_html(report, failures, _notes(notes)))
-        elif notes is not None:
-            raise FatalError("--notes needs --html")
     except ArsenalError as e:
         typer.echo(f"libra: {e}", err=True)
         raise typer.Exit(EXIT_TOOL_ERROR) from e

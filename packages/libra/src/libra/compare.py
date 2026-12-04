@@ -6,6 +6,7 @@ returns aggregates (counts, sums, numeric minimum and maximum), so no row leaves
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -30,11 +31,6 @@ BEFORE = "libra_before"
 AFTER = "libra_after"
 
 
-def is_numeric(type_name: str) -> bool:
-    lowered = type_name.lower()
-    return any(marker in lowered for marker in NUMERIC_MARKERS) and "interval" not in lowered
-
-
 COMPLEX_MARKERS = ("struct", "map", "array", "variant", "object", "[]", "union", "json")
 
 
@@ -43,20 +39,40 @@ def is_complex(type_name: str) -> bool:
     return any(marker in lowered for marker in COMPLEX_MARKERS)
 
 
+def is_numeric(type_name: str) -> bool:
+    """A scalar number. ``INTEGER[]`` or ``STRUCT(a INTEGER)`` names a number but is not one."""
+    lowered = type_name.lower()
+    if is_complex(lowered) or "interval" in lowered:
+        return False
+    return any(marker in lowered for marker in NUMERIC_MARKERS)
+
+
 def family(type_name: str) -> str:
     """Types whose values can be compared with each other share a family."""
     if is_numeric(type_name):
         return "numeric"
     lowered = type_name.lower()
+    if is_complex(lowered):
+        return lowered.split("(")[0].strip()
     if any(marker in lowered for marker in ("char", "string", "text")):
         return "string"
+    if "timestamp" in lowered or "datetime" in lowered:
+        # TIMESTAMP WITH TIME ZONE, TIMESTAMP_NTZ, TIMESTAMP_LTZ, TIMESTAMPTZ, DATETIME
+        return "timestamp"
+    if lowered.startswith("bool"):
+        return "boolean"
     return lowered.split("(")[0].strip()
 
 
 def plain(value: Any) -> Any:
-    """Driver values as JSON-friendly numbers."""
+    """Driver values as JSON-friendly numbers; NaN and infinity become their names."""
     if isinstance(value, Decimal):
+        if not value.is_finite():
+            return str(float(value))
         return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        # JSON has no NaN or Infinity; a bare NaN would make the report unreadable to parsers.
+        return str(value)
     return value
 
 

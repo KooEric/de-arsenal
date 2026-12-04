@@ -64,7 +64,7 @@ def to_json(report: Report, failures: list[str]) -> str:
     body: dict[str, Any] = asdict(report)
     body["metrics"] = report.metrics()
     body["failed"] = failures
-    return json.dumps(body, ensure_ascii=False, indent=2, default=str)
+    return json.dumps(body, ensure_ascii=False, indent=2, default=str, allow_nan=False)
 
 
 def _n(value: Any) -> str:
