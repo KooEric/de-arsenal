@@ -118,6 +118,7 @@ def lines(report: Report) -> list[tuple[str, str]]:
                 out += _causes(report, "columns", name)
         for name in report.changes["not_compared"]:
             out.append((f"  {name}", "type changed, values not compared"))
+    out += _contract_lines(report)
     for column in report.schema["added"]:
         out.append(("column added", f"{column['name']} ({column['type']})"))
         out += _causes(report, "columns", column["name"])
@@ -127,6 +128,27 @@ def lines(report: Report) -> list[tuple[str, str]]:
     for column in report.schema["retyped"]:
         out.append(("column retyped", f"{column['name']} {column['before']} -> {column['after']}"))
         out += _causes(report, "columns", column["name"])
+    return out
+
+
+def _contract_lines(report: Report) -> list[tuple[str, str]]:
+    block = report.contract
+    if block is None:
+        return []
+    old, new = block["before"], block["after"]
+    out = [
+        (
+            f"contract {block['name']}",
+            f"{old['passed']}/{old['total']} ({old['grade']}) -> "
+            f"{new['passed']}/{new['total']} ({new['grade']})",
+        )
+    ]
+    for rule in block["broken"]:
+        detail = f"{_n(rule['before'])} -> {_n(rule['after'])} violating"
+        out.append((f"  broken: {rule['column']} {rule['rule']}", detail))
+    for rule in block["fixed"]:
+        detail = f"{_n(rule['before'])} -> {_n(rule['after'])} violating"
+        out.append((f"  fixed: {rule['column']} {rule['rule']}", detail))
     return out
 
 

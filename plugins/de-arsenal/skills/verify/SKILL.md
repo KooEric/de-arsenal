@@ -53,13 +53,18 @@ When arche is installed, run it on the head and base commits first and pass
 If the numbers show an unintended change, fix the SQL and run `libra diff` again. Do not
 report the edit as finished on a hunch.
 
+If the project has a contract file for the model, add `--contract <file>`; quote every
+`broken:` rule. For a report the person can open, add `--html report.html`, and put your own
+explanation in `--notes notes.txt`, never in place of the numbers.
+
 ## 3. Gate it
 
 For CI or a repeatable check, add conditions; exit 1 means one held:
 
 ```bash
 libra diff models/orders.sql --git origin/main --key order_id \
-  --fail-on 'dup_keys>0' --fail-on 'only_before>0' --format markdown
+  --fail-on 'dup_keys>0' --fail-on 'only_before>0' --fail-on 'contract_broken>0' \
+  --format markdown
 ```
 
 Exit 2 is a tool error (unparseable SQL, a missing key column, a warehouse error).

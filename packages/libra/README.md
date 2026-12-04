@@ -29,11 +29,16 @@ libra diff --before old.sql --after new.sql --key order_id --database warehouse.
 | `--format text\|json\|markdown` | Markdown suits a pull request comment; JSON suits an agent |
 | `--arche DIR` | Point each difference at the SQL line that likely caused it, from an arche run (below) |
 | `--arche-base DIR` | arche run of the old commit, so only JOINs, filters and GROUP BYs the change added or removed are named |
+| `--contract FILE` | Score both results against a contract (below) and name the rules the change broke |
+| `--html PATH` | Also write an offline HTML report |
+| `--notes FILE` | Text shown in the HTML report in a box marked "not measured" |
 | `--timeout SECONDS` | Statement timeout set on the warehouse session (default 600) |
 
 `--fail-on` metrics: `rows_before`, `rows_after`, `rows_delta`, `null_keys`,
 `null_keys_before`, `dup_keys`, `dup_keys_before`, `only_before`, `only_after`,
-`in_both`, `changed_rows`, `columns_added`, `columns_removed`, `columns_retyped`.
+`in_both`, `changed_rows`, `columns_added`, `columns_removed`, `columns_retyped`, and with
+`--contract`, `contract_broken` (rules that passed before and fail after) and
+`contract_failing` (rules failing after).
 
 Exit codes: 0 no condition held, 1 a `--fail-on` condition held, 2 tool error.
 
@@ -67,6 +72,38 @@ column retyped            amount DECIMAL(22,1) -> DECIMAL(23,1)
 - These are candidates from static analysis, never proof, and the report says so. Without
   `--arche-base`, every JOIN, filter and GROUP BY in the file is listed as `present`.
 - Only arche's output files are read; arche is not a dependency.
+
+## Score against a contract
+
+```yaml
+# contract.yaml
+name: orders
+allow_extra: false            # a column not listed here fails "no extra columns"
+columns:
+  - {name: order_id, nullable: false, unique: true}
+  - {name: amount, type: numeric, min: 0}
+  - {name: status, type: string, accepted: [open, paid, void]}
+```
+
+`type` is a family: `numeric`, `string`, `date`, `timestamp` or `boolean`. Each rule is one
+count of violating rows, computed in the warehouse for both results. The score is the share
+of rules with no violation, graded on Censor's scale (A+ 95, A 90, B 80, C 70, D 60, else F).
+
+```text
+contract orders               10/10 (A+) -> 8/10 (B)
+  broken: order_id unique     0 -> 173 violating
+  broken: * no extra columns  0 -> 1 violating
+```
+
+`--fail-on 'contract_broken>0'` turns a broken rule into exit 1.
+
+## HTML report
+
+`--html report.html` writes one file that opens offline, in light or dark mode: headline
+cards, the summary with its likely-cause links, per-column profiles and the contract rules.
+The report data is embedded as JSON (`<script id="libra-report">`). Numbers are printed from
+that data only; `--notes notes.txt` adds an explanation in a separate box labelled as
+written by a person or an assistant, not measured.
 
 ## Connections
 

@@ -29,6 +29,12 @@ minor.
   columns to the line that redefined them, new duplicate keys to added JOIN or GROUP BY keys,
   keys appearing or disappearing to filters and JOIN keys. Links are labelled as candidates,
   not proof.
+- `libra diff --contract FILE` scores both results against a contract (columns, type family,
+  not empty, unique, numeric bounds, accepted values, no extra columns), each rule counted in
+  the warehouse; the report grades both sides on Censor's scale and names rules the change
+  broke or fixed. `--fail-on 'contract_broken>0'` gates on it.
+- `libra diff --html PATH [--notes FILE]` writes an offline HTML report with the report data
+  embedded as JSON; notes appear in a box marked as not measured.
 - Agent guide `verify` (twelfth guide): run `libra diff` after every SQL edit and report the
   numbers before calling the change done.
 

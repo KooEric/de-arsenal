@@ -94,6 +94,10 @@ class Report:
     keys: dict[str, int] | None = None
     changes: dict[str, Any] | None = None
     likely_causes: dict[str, Any] | None = None
+    contract: dict[str, Any] | None = None
+
+    def columns(self, side: Side) -> list[Column]:
+        return [Column(name, str(stats["type"])) for name, stats in side.columns.items()]
 
     def metrics(self) -> dict[str, float]:
         """Flat numbers that --fail-on conditions refer to."""
@@ -113,6 +117,11 @@ class Report:
             values.update({k: float(v) for k, v in self.keys.items()})
         if self.changes is not None:
             values["changed_rows"] = self.changes["changed_rows"]
+        if self.contract is not None:
+            values["contract_broken"] = len(self.contract["broken"])
+            values["contract_failing"] = (
+                self.contract["after"]["total"] - self.contract["after"]["passed"]
+            )
         return values
 
 

@@ -12,8 +12,11 @@ from arsenal_core.errors import ArsenalError, FatalError
 from arsenal_core.version import version_callback
 from libra import __version__
 from libra.attribution import attribute
-from libra.compare import Query, run
+from libra.compare import Builder, Query, run
+from libra.contract import load as load_contract
+from libra.contract import score
 from libra.engines import DEFAULT_TIMEOUT_SECONDS, connect
+from libra.html import render as render_html
 from libra.report import failed, parse_conditions, to_json, to_markdown, to_text
 from libra.sources import clean, load_pair
 
@@ -91,6 +94,17 @@ def diff(
         Path | None,
         typer.Option("--arche-base", help="arche run folder for the old commit, for exact links."),
     ] = None,
+    contract: Annotated[
+        Path | None,
+        typer.Option("--contract", help="Contract YAML to score both results against."),
+    ] = None,
+    html: Annotated[
+        Path | None, typer.Option("--html", help="Also write an offline HTML report here.")
+    ] = None,
+    notes: Annotated[
+        Path | None,
+        typer.Option("--notes", help="Text file shown in the HTML report as unmeasured notes."),
+    ] = None,
     timeout: Annotated[
         int, typer.Option("--timeout", help="Seconds a warehouse query may run.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -102,16 +116,21 @@ def diff(
     try:
         conditions = parse_conditions(fail_on or [])
         pair = load_pair(sql, before, after, git)
+        rules = load_contract(contract) if contract is not None else None
         warehouse = connect(engine.value, database, timeout)
         try:
             scope = _where(where, warehouse.dialect)
-            report = run(
-                warehouse,
-                Query(clean(pair.before, pair.before_label, warehouse.dialect), scope),
-                Query(clean(pair.after, pair.after_label, warehouse.dialect), scope),
-                key or [],
-                (pair.before_label, pair.after_label),
-            )
+            old = Query(clean(pair.before, pair.before_label, warehouse.dialect), scope)
+            new = Query(clean(pair.after, pair.after_label, warehouse.dialect), scope)
+            labels = (pair.before_label, pair.after_label)
+            report = run(warehouse, old, new, key or [], labels)
+            if rules is not None:
+                builder = Builder(warehouse.dialect, old, new)
+                before_cols, after_cols = (
+                    report.columns(report.before),
+                    report.columns(report.after),
+                )
+                report.contract = score(warehouse, builder, rules, before_cols, after_cols)
         finally:
             warehouse.close()
         if arche is not None:
@@ -119,6 +138,10 @@ def diff(
         elif arche_base is not None:
             raise FatalError("--arche-base needs --arche")
         failures = failed(report, conditions)
+        if html is not None:
+            _write_html(html, render_html(report, failures, _notes(notes)))
+        elif notes is not None:
+            raise FatalError("--notes needs --html")
     except ArsenalError as e:
         typer.echo(f"libra: {e}", err=True)
         raise typer.Exit(EXIT_TOOL_ERROR) from e
@@ -136,3 +159,19 @@ def _where(condition: str | None, dialect: str) -> str | None:
     except FatalError as e:
         raise FatalError(f"--where is not a valid condition: {e}") from e
     return condition
+
+
+def _notes(path: Path | None) -> str | None:
+    if path is None:
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise FatalError(f"cannot read {path}: {e.strerror or e}") from e
+
+
+def _write_html(path: Path, page: str) -> None:
+    try:
+        path.write_text(page, encoding="utf-8")
+    except OSError as e:
+        raise FatalError(f"cannot write {path}: {e.strerror or e}") from e
