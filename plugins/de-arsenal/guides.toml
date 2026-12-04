@@ -71,3 +71,9 @@ packages = ["arsenal", "aquila", "onager"]
 name = "doctor"
 stage = "diagnose"
 packages = ["arsenal", "pugio"]
+
+[[guide]]
+name = "verify"
+stage = "validate"
+packages = ["libra"]
+globs = ["**/models/**/*.sql"]

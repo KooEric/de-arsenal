@@ -19,6 +19,7 @@ dependencies = [
     "de-pilum",
     "de-censor",
     "de-vigil",
+    "de-libra",
 ]
 
 [tool.uv.workspace]
@@ -40,6 +41,7 @@ de-aquila = { workspace = true }
 de-pilum = { workspace = true }
 de-censor = { workspace = true }
 de-vigil = { workspace = true }
+de-libra = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -72,7 +74,7 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["arsenal_core", "pugio", "gladius", "augur", "aquila", "pilum", "censor", "vigil"]
+known-first-party = ["arsenal_core", "pugio", "gladius", "augur", "aquila", "pilum", "censor", "vigil", "libra"]
 
 [tool.pyright]
 include = ["packages", "benchmarks", "scripts", "evals"]
