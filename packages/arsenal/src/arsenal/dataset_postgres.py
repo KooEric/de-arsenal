@@ -19,7 +19,7 @@ import pyarrow as pa
 from arsenal_core.errors import FatalError
 
 TEMP_TABLE = "arsenal_publish"
-TARGET_HELP = "--postgres-table schema.table와 --postgres-dsn-env 환경변수_이름을 함께 지정하세요."
+TARGET_HELP = "Give --postgres-table schema.table together with --postgres-dsn-env ENV_VAR_NAME"
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ def parse_target(table: str | None, dsn_env: str | None) -> PostgresTarget | Non
         raise FatalError(TARGET_HELP)
     schema, dot, name = table.partition(".")
     if not dot or not schema or not name or "." in name:
-        raise FatalError(f"Postgres 대상은 schema.table 형식이어야 합니다: {table}. {TARGET_HELP}")
+        raise FatalError(f"the Postgres target must be schema.table, got {table}. {TARGET_HELP}")
     return PostgresTarget(schema=schema, table=name, dsn_env=dsn_env)
 
 
@@ -60,8 +60,8 @@ def _replace(con: Any, target: PostgresTarget, rows: pa.Table) -> None:
 
     if con.execute("SELECT to_regnamespace(%s)", [target.schema]).fetchone()[0] is None:
         raise FatalError(
-            f"Postgres 스키마가 없습니다: {target.schema}. "
-            "DB 관리자에게 스키마 생성과 쓰기 권한을 요청하세요."
+            f"Postgres schema {target.schema} does not exist. "
+            "Ask the database administrator to create it and grant write access"
         )
     temp = sql.Identifier(TEMP_TABLE)
     con.execute(
@@ -87,8 +87,8 @@ def _replace(con: Any, target: PostgresTarget, rows: pa.Table) -> None:
         incoming = _columns(con, TEMP_TABLE)
         if current != incoming:
             raise FatalError(
-                f"Postgres 테이블 {target.name}의 열 구성이 게시할 데이터와 다릅니다. "
-                f"테이블: {current}, 데이터: {incoming}"
+                f"Postgres table {target.name} has different columns from the data to publish. "
+                f"table: {current}, data: {incoming}"
             )
         con.execute(sql.SQL("DELETE FROM {}").format(qualified))
     con.execute(sql.SQL("INSERT INTO {} SELECT * FROM {}").format(qualified, temp))
@@ -98,12 +98,12 @@ def publish(db: duckdb.DuckDBPyConnection, table: str, target: PostgresTarget) -
     """Replace ``target``'s rows with ``table`` from ``db``. Raises FatalError on failure."""
     dsn = os.environ.get(target.dsn_env)
     if not dsn:
-        raise FatalError(f"Postgres 접속 정보 환경변수가 비어 있습니다: {target.dsn_env}")
+        raise FatalError(f"the Postgres connection variable {target.dsn_env} is not set")
     try:
         import psycopg
     except ImportError as e:
         raise FatalError(
-            "Postgres로 게시하려면 postgres 추가 기능을 설치하세요: "
+            "publishing to Postgres needs the postgres extra: "
             'uv tool install "de-arsenal[postgres]"'
         ) from e
     rows = cast(pa.Table, db.sql(f"FROM {table}").to_arrow_table())  # pyright: ignore[reportUnknownMemberType]
@@ -112,5 +112,5 @@ def publish(db: duckdb.DuckDBPyConnection, table: str, target: PostgresTarget) -
             _replace(con, target, rows)
     except psycopg.Error as e:
         message = str(e).replace(dsn, "<redacted-dsn>").strip()
-        raise FatalError(f"Postgres 게시에 실패했습니다 ({target.name}): {message}") from e
+        raise FatalError(f"publishing to Postgres failed ({target.name}): {message}") from e
     return {"table": target.name, "rows": rows.num_rows}

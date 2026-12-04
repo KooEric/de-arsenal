@@ -22,6 +22,10 @@ from hasta.loader import load_stream
 from hasta.runner import StreamRunner
 from hasta.status import state_path, stream_resource, stream_status
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Hasta — leased REST microbatch streaming.")
 
 
@@ -83,7 +87,7 @@ def run_cmd(
 
     if once and max_batches is not None:
         typer.echo("error: --once and --max-batches cannot be used together", err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     runner: StreamRunner | None = None
     stop = threading.Event()
     try:
@@ -96,7 +100,7 @@ def run_cmd(
             )
     except (ArsenalError, RuntimeError, ValueError, NotImplementedError) as error:
         typer.echo(f"error: {error}", err=True)
-        raise typer.Exit(1) from error
+        raise typer.Exit(EXIT_TOOL_ERROR) from error
     finally:
         if runner is not None:
             runner.close()
@@ -113,7 +117,7 @@ def _show(spec_path: Path, max_lag_seconds: float | None) -> None:
             store.close()
     except ArsenalError as error:
         typer.echo(f"error: {error}", err=True)
-        raise typer.Exit(1) from error
+        raise typer.Exit(EXIT_TOOL_ERROR) from error
     typer.echo(json.dumps(payload, sort_keys=True))
 
 
@@ -185,7 +189,7 @@ def checkpoint_reset(
                     "stop it first",
                     err=True,
                 )
-                raise typer.Exit(1)
+                raise typer.Exit(EXIT_TOOL_ERROR)
             if not confirm:
                 typer.echo(json.dumps(plan, sort_keys=True))
                 typer.echo("dry-run: re-run with --confirm to apply", err=True)
@@ -193,7 +197,7 @@ def checkpoint_reset(
             token = store.acquire_lease(stream_resource(spec), f"hasta-reset-{uuid.uuid4()}", 30)
             if token is None:
                 typer.echo("error: stream lease was taken while resetting", err=True)
-                raise typer.Exit(1)
+                raise typer.Exit(EXIT_TOOL_ERROR)
             try:
                 reset = store.reset_checkpoint(spec.name, spec.stream.name, lease=token)
             finally:
@@ -202,7 +206,7 @@ def checkpoint_reset(
             store.close()
     except ArsenalError as error:
         typer.echo(f"error: {error}", err=True)
-        raise typer.Exit(1) from error
+        raise typer.Exit(EXIT_TOOL_ERROR) from error
     typer.echo(json.dumps({**plan, "after": {**after, "generation": reset.generation}}))
 
 

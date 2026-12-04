@@ -50,7 +50,7 @@ backfill and the daily runs never load a day twice.
 
 ## What a failure looks like
 
-`pugio transfer run` exits 1, the task fails, and Airflow retries it (`retries=2`,
+`pugio transfer run` exits 2, the task fails, and Airflow retries it (`retries=2`,
 10 minutes apart). The error is in the task log, for example a column check:
 
 ```text

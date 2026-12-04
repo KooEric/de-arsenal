@@ -96,6 +96,6 @@ def test_errors_are_one_line(lakehouse: Path, tmp_path: Path) -> None:
     assert "run `aquila scan` first" in invoke("show", "x", "--db", str(tmp_path / "missing.db"))[1]
     db = scanned(lakehouse, tmp_path)
     code, out = invoke("show", "nope", "--db", db)
-    assert code == 1 and "unknown dataset 'nope'" in out
-    assert invoke("tag", "orders", "pii", "--db", db)[0] == 1
-    assert invoke("lineage", "orders", "--db", db, "--direction", "sideways")[0] == 1
+    assert code == 2 and "unknown dataset 'nope'" in out
+    assert invoke("tag", "orders", "pii", "--db", db)[0] == 2
+    assert invoke("lineage", "orders", "--db", db, "--direction", "sideways")[0] == 2

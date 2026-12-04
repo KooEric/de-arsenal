@@ -62,8 +62,8 @@ def test_auth_set_status_clear_never_print_the_key(home: Path) -> None:
 
 
 def test_auth_set_rejects_empty_and_unknown(home: Path) -> None:
-    assert runner.invoke(app, ["auth", "set", "anthropic"], input="   \n").exit_code == 1
-    assert runner.invoke(app, ["auth", "set", "gemini"], input="x\n").exit_code == 1
+    assert runner.invoke(app, ["auth", "set", "anthropic"], input="   \n").exit_code == 2
+    assert runner.invoke(app, ["auth", "set", "gemini"], input="x\n").exit_code == 2
 
 
 def test_interactive_prompt_can_save(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

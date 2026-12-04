@@ -20,6 +20,11 @@ from pugio.runner import run_pipeline
 from pugio.transfer.runner import run_transfer, transfer_status
 from pugio.transfer.spec import load_transfer, with_range
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(
     help="Pugio — ingestion that resumes: a rerun continues where the last run stopped."
 )
@@ -54,7 +59,7 @@ def run(spec_path: Path) -> None:
         report = run_pipeline(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(
         f"done: fetched={report.fetched} written={report.written} "
         f"skipped={report.skipped} quarantined={report.quarantined}"
@@ -80,7 +85,7 @@ def status(
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         counts = store.counts(spec.name)
@@ -117,7 +122,7 @@ def status(
         )
         if freshness.alert:
             typer.echo(f"alert: freshness {freshness.message}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command()
@@ -164,7 +169,7 @@ def ddl(
         )
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(statement)
 
 
@@ -178,7 +183,7 @@ def dlq_list(spec_path: Path) -> None:
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         records = store.quarantined(spec.name)
@@ -220,14 +225,14 @@ def dlq_retry(spec_path: Path, unit: str = typer.Option(..., "--unit")) -> None:
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     if spec.source.type == "rest" and spec.source.pagination.mode in ("cursor", "link"):
         typer.echo(
             "error: dlq retry is not supported for cursor/link pagination in P0 "
             "(forward-only cursor cannot regenerate a past page)",
             err=True,
         )
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         updated = store.requeue(unit)
@@ -235,7 +240,7 @@ def dlq_retry(spec_path: Path, unit: str = typer.Option(..., "--unit")) -> None:
         store.close()
     if updated == 0:
         typer.echo(f"error: no quarantined unit with id {unit}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     remove_dlq(spec.state_dir, spec.name, unit)
     typer.echo(f"requeued {unit}")
 
@@ -263,7 +268,7 @@ def transfer_run(
         report = run_transfer(spec, reexport=reexport)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(
         f"done: loaded={report.loaded} skipped={report.skipped} rows={report.rows} "
         f"exported={report.exported} reused_exports={report.reused_exports}"
@@ -279,7 +284,7 @@ def transfer_status_command(
         status = transfer_status(with_range(load_transfer(spec_path), start, end))
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     if not status.counts:
         typer.echo("no runs yet")
         return

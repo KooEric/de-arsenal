@@ -26,7 +26,7 @@ def pg(postgres_url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> st
 
 def _run(*args: str, success: bool = True) -> dict[str, Any]:
     result = CliRunner().invoke(app, ["dataset", *args])
-    assert result.exit_code == (0 if success else 1), (result.output, result.exception)
+    assert result.exit_code == (0 if success else 2), (result.output, result.exception)
     return json.loads(result.output) if success else {"output": result.output}
 
 

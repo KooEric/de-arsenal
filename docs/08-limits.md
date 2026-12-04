@@ -88,7 +88,7 @@ Arsenal(Pugio/Gladius)은 분산 엔진을 만들지 않는다([설계 원칙 1]
   이름·순서·타입이 스냅샷과 다르면(예: DBA가 `varchar(50)`으로 만든 경우) 거부한다.
 - **거부되거나 실패한 `apply`는 `dataset status`를 `failed`로 남긴다.** 의도된 동작이다. 게시
   결과는 마지막 성공 상태 그대로지만 새 입력은 게시되지 않았으므로, 다음 성공한 `apply` 전까지
-  상태 검사는 exit 1이다. `--expect` 토큰이 오래돼 거부된 경우도 같다. `preview`를 다시 보고
+  상태 검사는 exit 1이다(거부된 `apply` 자체는 exit 2). `--expect` 토큰이 오래돼 거부된 경우도 같다. `preview`를 다시 보고
   `apply`하면 풀린다.
 - 운영 Cloudflare D1 테이블로 확인한 기록은
   [examples/real-world/d1-snapshot](../examples/real-world/d1-snapshot/README.md)에 있다.
