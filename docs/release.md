@@ -1,3 +1,23 @@
+# v1.0.1 패치 릴리스 절차
+
+CLI 안에서 다음 단계를 안내한다(#93): `arsenal guide`, 터미널에서만 나오는 `hint:` 줄, 값 자동완성, 레시피 오타
+제안. README 설치·사용 안내 보강(#91, #92). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 명령·옵션·스펙 필드·종료 코드·저장 형식·상태 파일이 바뀌지 않는다. 새 명령(`arsenal guide`)과
+stderr 힌트만 더해지고, 힌트는 stderr가 터미널일 때만 나와 스크립트·에이전트 출력은 1.0.0과 같다. 교차 핀
+`>=1.0,<1.1` 유지, 신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.0.1", 산출물 32개.
+3. 태그 `v1.0.1` 게시: `gh release create v1.0.1 --target <머지 커밋 SHA> --title v1.0.1 --generate-notes`
+   (`de-libra`는 1.0.0에서 PyPI 프로젝트가 생겼으므로 태그 한 번으로 16개가 모두 올라간다)
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.0.1/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.0.1로)
+   - [ ] `arsenal --version`의 첫 줄이 `de-arsenal 1.0.1`이다.
+   - [ ] 빈 폴더에서 `arsenal guide`가 `arsenal init csv-cleanup`을 안내한다.
+
+---
+
 # v1.0.0 릴리스 절차
 
 첫 안정 버전. 16번째 패키지 **Libra**(`de-libra`, experimental)가 처음 배포되고, 모든 도구의 종료 코드가

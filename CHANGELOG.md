@@ -13,6 +13,11 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
+A patch release that helps people while they use the CLI. No command, option, spec field, exit
+code, storage format or state file changes meaning; internal pins stay `>=1.0,<1.1`.
+
 ### Added
 
 - `arsenal guide`: says where the current folder stands (no project, not run yet, last run

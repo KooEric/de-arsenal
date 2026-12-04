@@ -1,6 +1,6 @@
 [project]
 name = "pugio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Pugio — resumable, idempotent ingestion from REST APIs, files and databases to Parquet, DuckDB and Postgres"
 readme = "README.md"
 requires-python = ">=3.11"
