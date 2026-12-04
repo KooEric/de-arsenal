@@ -41,6 +41,16 @@ minor.
 
 ### Fixed
 
+- Onager: a `compact` or `promote_backfill` that was killed between moving the dataset aside and
+  installing its replacement left the dataset directory missing, and every later run failed with
+  "dataset directory not found". The next run now restores the dataset from the backup beside it
+  (`.<name>.onager-backup` or `.<name>.backfill-backup`) before doing anything else, and removes
+  the working copies of dead runs. `compact --dry-run` changes nothing, so it reports the
+  interrupted run and asks for a run without `--dry-run`.
+- Scutum `FileLock`: a lock left by a killed process blocked every later run until someone
+  deleted the file. The lock file now records its owner's process id and host, and a lock whose
+  owner no longer runs on the same host is taken over. On Windows, and for an owner on another
+  host, the lock still has to be removed by hand; the conflict message now names the owner.
 - Pipeline, transform and stream specs: `${VAR}` is now substituted after the YAML is parsed, so
   the value is taken literally. Before, the value was pasted into the YAML text: a secret
   containing ` #` was silently cut at that point (`abc #def` became `abc`), one containing `: `

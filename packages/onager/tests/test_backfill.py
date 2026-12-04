@@ -61,3 +61,21 @@ def test_backfill_rejects_duplicate_or_unsafe_run(tmp_path: Path) -> None:
     dataset.mkdir()
     with pytest.raises(FatalError, match="path-safe"):
         run_backfill(dataset, "../escape", lambda _source, _output: None)
+
+
+def test_promotion_killed_after_moving_the_dataset_aside_can_be_repeated(tmp_path: Path) -> None:
+    dataset = tmp_path / "dataset"
+    dataset.mkdir()
+    write_part(dataset / "part.parquet", 1)
+    workspace = run_backfill(
+        dataset, "run-1", lambda _source, output: write_part(output / "part.parquet", 2)
+    )
+    # The promotion died between its two renames: only the backup is left.
+    dataset.rename(tmp_path / ".dataset.backfill-backup")
+
+    promote_backfill(workspace, dataset)
+
+    assert pq.read_table(  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        dataset / "part.parquet"
+    ).column("id").to_pylist() == [2]  # pyright: ignore[reportUnknownMemberType]
+    assert not (tmp_path / ".dataset.backfill-backup").exists()

@@ -72,21 +72,50 @@ def compact_dataset(
     max_input_bytes: int | None = None,
     dry_run: bool = False,
 ) -> CompactionReport:
-    _validate_options(dataset, target_bytes, min_files, max_input_bytes)
+    _validate_location(dataset)
     lock_path = dataset.parent / f".{dataset.name}.onager.lock"
-    # Hold every registered stream writer's lease too: a live stream makes
-    # this refuse, and a stream cannot start while the directory is swapped.
-    with (
-        FileLock(lock_path),
-        exclusive_dataset(dataset, owner_id=f"onager-{uuid.uuid4()}"),
-    ):
-        return _compact_dataset_locked(
-            dataset,
-            target_bytes=target_bytes,
-            min_files=min_files,
-            max_input_bytes=max_input_bytes,
-            dry_run=dry_run,
-        )
+    backup = dataset.parent / f".{dataset.name}.onager-backup"
+    with FileLock(lock_path):
+        # Recovery happens only under the lock: without it, a missing dataset beside a
+        # backup could be another run in the middle of its swap.
+        if dry_run and not dataset.exists() and backup.is_dir():
+            raise FatalError(
+                f"an earlier compaction of {dataset} was interrupted; run without --dry-run "
+                f"to restore it from {backup}"
+            )
+        if not dry_run:
+            restore_interrupted_swap(dataset, backup)
+            _remove_abandoned_workdirs(dataset)
+        _validate_options(dataset, target_bytes, min_files, max_input_bytes)
+        # Hold every registered stream writer's lease too: a live stream makes
+        # this refuse, and a stream cannot start while the directory is swapped.
+        with exclusive_dataset(dataset, owner_id=f"onager-{uuid.uuid4()}"):
+            return _compact_dataset_locked(
+                dataset,
+                target_bytes=target_bytes,
+                min_files=min_files,
+                max_input_bytes=max_input_bytes,
+                dry_run=dry_run,
+            )
+
+
+def restore_interrupted_swap(dataset: Path, backup: Path) -> bool:
+    """Put the dataset back when a run died between moving it aside and installing its replacement.
+
+    Call it while holding the dataset's Onager lock. Returns True when the dataset was restored.
+    """
+    if dataset.exists() or not backup.is_dir():
+        return False
+    os.replace(backup, dataset)
+    return True
+
+
+def _remove_abandoned_workdirs(dataset: Path) -> None:
+    """Delete the working copies of runs that died. The caller holds the lock, so none is live."""
+    prefix = f".{dataset.name}.onager-"
+    for path in dataset.parent.iterdir():
+        if path.name.startswith(prefix) and path.name != f"{prefix}backup" and path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def _compact_dataset_locked(
@@ -147,7 +176,12 @@ def _compact_dataset_locked(
             con.close()
 
         if backup.exists():
-            raise FatalError(f"stale Onager backup exists; remove it manually: {backup}")
+            # The dataset exists too (a missing one was restored above), so an earlier run
+            # died after installing its result and before deleting this copy.
+            raise FatalError(
+                f"a backup from an interrupted compaction is still there: {backup}. "
+                f"{dataset} is complete; delete the backup and run again"
+            )
         os.replace(dataset, backup)
         try:
             os.replace(temp_dir, dataset)
@@ -172,12 +206,7 @@ def _compact_dataset_locked(
             shutil.rmtree(temp_dir)
 
 
-def _validate_options(
-    dataset: Path,
-    target_bytes: int,
-    min_files: int,
-    max_input_bytes: int | None,
-) -> None:
+def _validate_location(dataset: Path) -> None:
     first_part = dataset.parts[0].lower() if dataset.parts else ""
     if str(dataset).lower().startswith(("s3://", "gs://", "gcs://")) or first_part.rstrip(":") in {
         "s3",
@@ -185,6 +214,17 @@ def _validate_options(
         "gcs",
     }:
         raise FatalError("Onager compaction currently supports local Parquet directories only")
+    if not dataset.parent.is_dir():
+        raise FatalError(f"dataset directory not found: {dataset}")
+
+
+def _validate_options(
+    dataset: Path,
+    target_bytes: int,
+    min_files: int,
+    max_input_bytes: int | None,
+) -> None:
+    _validate_location(dataset)
     if not dataset.exists() or not dataset.is_dir():
         raise FatalError(f"dataset directory not found: {dataset}")
     if target_bytes <= 0:
