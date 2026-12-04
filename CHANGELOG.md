@@ -52,6 +52,11 @@ State databases are unchanged and need no migration. Upgrade steps:
 
 ### Fixed
 
+- Agent guides: the operate guide said `arsenal run` exits 1 on failure; it exits 2 since the
+  exit-code change, so the guide now says non-zero. A new test checks every command, option and
+  complete spec example in the guides against the real CLIs and spec models, so a renamed option
+  fails CI instead of misleading an agent. The Claude Code plugin version moves to 1.0.0 so
+  installed copies pick up the `verify` guide and these corrections.
 - Onager: a `compact` or `promote_backfill` that was killed between moving the dataset aside and
   installing its replacement left the dataset directory missing, and every later run failed with
   "dataset directory not found". The next run now restores the dataset from the backup beside it

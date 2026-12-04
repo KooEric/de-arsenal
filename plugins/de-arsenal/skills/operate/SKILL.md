@@ -32,7 +32,7 @@ The person says when and where ("every morning on this PC, tell me on Slack if
 it breaks"); you set it up and show them one test alert.
 
 There is no server or scheduler to install. `arsenal run` is one command that
-exits 0 when every step succeeded and 1 otherwise, so anything that runs a
+exits 0 when every step succeeded and non-zero otherwise, so anything that runs a
 command on a timer can run it. A rerun continues from where the last one
 stopped, so a schedule that fires again after a crash is the retry.
 
