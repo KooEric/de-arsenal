@@ -38,6 +38,11 @@ minor.
   an undelivered record in `pilum run`, and so on). A scheduler that fails a task on any
   non-zero exit needs no change. A script that tests for exactly `1` to detect a failed run has
   to test for non-zero.
+- `arsenal dataset` error messages and the `recovery` hint in `arsenal dataset status` are in
+  English and start with `error:` like every other command; they were Korean.
+- The package READMEs of `de-augur` and `de-vigil` are in English.
+- Python 3.13 is tested in CI and listed in the classifiers of every package. `de-hasta` and
+  `de-ballista` gain classifiers.
 - CLI help for `arsenal`, `arsenal dataset`, `pugio`, `gladius` and `augur` is in English
   throughout; it was part Korean. Commands, options and output are unchanged.
 - PyPI descriptions of `pugio`, `de-gladius` and `de-augur` are in English. `de-scorpio` and

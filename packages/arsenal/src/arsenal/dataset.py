@@ -49,7 +49,9 @@ def fingerprints(pattern: str) -> dict[str, str]:
             with path.open("rb") as stream:
                 result[path.as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
     if not result:
-        raise FatalError(f"입력 파일이 없습니다. 파일 도착 여부와 경로를 확인하세요: {pattern}")
+        raise FatalError(
+            f"no input file matches {pattern}. Check that the file arrived and the path is right"
+        )
     return result
 
 
@@ -97,14 +99,13 @@ def load_excel(db: duckdb.DuckDBPyConnection, path: str, table: str) -> None:
         import fastexcel  # pyright: ignore[reportMissingImports]
     except ImportError as e:
         raise FatalError(
-            "Excel 파일을 읽으려면 excel 추가 기능을 설치하세요: "
-            'uv tool install "de-arsenal[excel]"'
+            'reading Excel files needs the excel extra: uv tool install "de-arsenal[excel]"'
         ) from e
     try:
         sheet = fastexcel.read_excel(path).load_sheet(0, dtypes="string")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         batch = sheet.to_arrow()  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     except Exception as e:  # fastexcel raises its own error types per failure
-        raise FatalError(f"Excel 파일을 읽을 수 없습니다. 파일을 확인하세요: {path} ({e})") from e
+        raise FatalError(f"cannot read the Excel file {path}: {e}") from e
     db.register("excel_sheet", batch)
     try:
         db.execute(f"CREATE TEMP TABLE {table} AS SELECT * FROM excel_sheet")
@@ -130,7 +131,9 @@ def input_reader(paths: list[str]) -> str | None:
         return "read_parquet(?)"
     if suffixes <= EXCEL_SUFFIXES:
         return None
-    raise FatalError("한 작업에는 같은 형식의 CSV, JSONL, Parquet 또는 Excel 파일을 지정하세요.")
+    raise FatalError(
+        "all files of one dataset must have the same format: CSV, JSONL, Parquet or Excel"
+    )
 
 
 def read_inputs(db: duckdb.DuckDBPyConnection, paths: list[str]) -> None:
@@ -142,7 +145,7 @@ def read_inputs(db: duckdb.DuckDBPyConnection, paths: list[str]) -> None:
             continue
         load_input(db, path, reader, "part")
         if not align(db, "raw", "part"):
-            raise FatalError(f"파일 간 열 또는 자료형이 다릅니다. 열 구성을 확인하세요: {path}")
+            raise FatalError(f"{path} has different columns or types from the other files")
         db.execute("INSERT INTO raw BY NAME SELECT * FROM part")
         db.execute("DROP TABLE part")
 
@@ -185,7 +188,7 @@ def compare(
         # Compare against a copy: the published table is read-only during a preview.
         db.execute("CREATE TEMP TABLE baseline AS FROM published")
         if not align(db, "baseline", "candidate"):
-            raise FatalError("게시된 결과와 열 또는 자료형이 다릅니다. 입력 스키마를 확인하세요.")
+            raise FatalError("the input has different columns or types from the published result")
         base = "baseline"
     schema = db.execute(f"DESCRIBE {base}").fetchall()
     columns = ", ".join(quote_ident(row[0]) for row in schema)
@@ -204,7 +207,7 @@ def compare(
         ).fetchone()
         if invalid:
             raise FatalError(
-                f"{rules.key} 식별값이 비었거나 중복됩니다 ({label}). 예: {invalid[0]!r}"
+                f"key {rules.key} is empty or duplicated ({label}), for example {invalid[0]!r}"
             )
     return {
         "added": diff(db, f"FROM candidate ANTI JOIN {base} USING ({key})"),
@@ -226,7 +229,7 @@ def assess(db: duckdb.DuckDBPyConnection, rules: Rules, previous: dict[str, Any]
     old = previous.get("fingerprints", {})
     read_inputs(db, list(files))
     if files != fingerprints(rules.files):
-        raise FatalError("검토 중 입력이 변경됐습니다. 다시 실행하세요.")
+        raise FatalError("the input changed while it was being read. Run again")
     db.execute(
         "CREATE TEMP TABLE candidate AS SELECT "
         + ("DISTINCT " if rules.distinct else "")
@@ -304,7 +307,7 @@ def execute(
                 }
             )
             if not values.get("files"):
-                raise FatalError("첫 실행에는 --files 'input/*.csv'처럼 입력을 지정하세요.")
+                raise FatalError("the first run needs the input, for example --files 'input/*.csv'")
             rules = Rules(**values)
             target = parse_target(rules.postgres_table, rules.postgres_dsn_env)
             report = assess(db, rules, previous)
@@ -316,7 +319,7 @@ def execute(
             ).hexdigest()
             if expect is not None and report["version"] != expect:
                 raise FatalError(
-                    "미리보기 이후 입력 또는 게시 버전이 달라졌습니다. 다시 검토하세요."
+                    "the input or the published version changed after the preview. Preview again"
                 )
             if apply:
                 now = datetime.now(UTC).isoformat()
@@ -384,7 +387,7 @@ def status_report(path: Path = STORE) -> dict[str, Any]:
         "rules": last.get("rules"),
         "error": failure[0] if failure else None,
         "failed_at": failure[1] if failure else None,
-        "recovery": "입력을 확인하고 arsenal dataset preview 후 arsenal dataset apply"
+        "recovery": "check the input, then arsenal dataset preview and arsenal dataset apply"
         if failure or stale
         else None,
     }
@@ -398,7 +401,7 @@ def handle(apply: bool, **opts: Any) -> None:
     try:
         emit(execute(apply, **opts))
     except (FatalError, OSError, duckdb.Error) as exc:
-        typer.echo(str(exc), err=True)
+        typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(EXIT_TOOL_ERROR) from exc
 
 
@@ -468,7 +471,7 @@ def status() -> None:
     try:
         report = status_report()
     except duckdb.Error as exc:
-        typer.echo(str(exc), err=True)
+        typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(EXIT_TOOL_ERROR) from exc
     emit(report)
     if report["state"] != "published":

@@ -59,7 +59,7 @@ def test_sensor_revisions_and_recovery(tmp_path: Path, monkeypatch: pytest.Monke
     assert report("preview")["changes"]["removed"]["count"] == 1
     (tmp_path / "new.csv").unlink()
     command("dataset", "apply", code=2)
-    assert "입력 파일" in json.loads(command("status", code=1))["dataset"]["error"]
+    assert "no input file" in json.loads(command("status", code=1))["dataset"]["error"]
 
 
 def test_events_without_identifiers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -172,7 +172,7 @@ def test_jsonl_real_type_change_is_still_refused(
     _jsonl(snapshot, [{"id": "a", "fee": "free"}])
     refused = runner.invoke(app, ["dataset", "apply"])
     assert refused.exit_code == 2
-    assert "자료형" in refused.output
+    assert "different columns or types" in refused.output
     assert _published_types()["fee"] == "BIGINT"
     with duckdb.connect(".arsenal/dataset.duckdb", read_only=True) as db:
         assert db.execute("SELECT fee FROM published").fetchall() == [(100,)]
