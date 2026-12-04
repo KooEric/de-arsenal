@@ -1,6 +1,6 @@
 [project]
 name = "de-arsenal"
-version = "1.0.0"
+version = "1.0.1"
 description = "Resumable data pipelines on one machine: files, APIs and databases to Parquet, DuckDB transforms, and a review step before publishing."
 readme = "README.md"
 requires-python = ">=3.11"
