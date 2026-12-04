@@ -284,13 +284,14 @@ def portable_drift(src: Sources) -> list[str]:
     actual: set[str] = set()
     if out_dir.is_dir():
         actual = {p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()}
-    problems = [f"{PORTABLE_REL}/{rel} is missing" for rel in sorted(expected.keys() - actual)]
+    prefix = PORTABLE_REL.as_posix()  # forward slashes on Windows too
+    problems = [f"{prefix}/{rel} is missing" for rel in sorted(expected.keys() - actual)]
     problems += [
-        f"{PORTABLE_REL}/{rel} is not part of the skill" for rel in sorted(actual - expected.keys())
+        f"{prefix}/{rel} is not part of the skill" for rel in sorted(actual - expected.keys())
     ]
     for rel in sorted(expected.keys() & actual):
         if _lf_bytes(out_dir / rel) != expected[rel]:
-            problems.append(f"{PORTABLE_REL}/{rel} is out of date")
+            problems.append(f"{prefix}/{rel} is out of date")
     if problems:
         problems.append("run `python3 scripts/build_skill.py` and commit skills/de-arsenal/")
     return problems
