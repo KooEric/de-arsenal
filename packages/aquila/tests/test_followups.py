@@ -221,5 +221,5 @@ def test_cli_iceberg_errors_are_one_line(tmp_path: Path, monkeypatch: pytest.Mon
     )
 
     expected = "NO_SUCH_TOKEN" if importlib.util.find_spec("pyiceberg") else "needs pyiceberg"
-    assert result.exit_code == 1 and expected in result.output
+    assert result.exit_code == 2 and expected in result.output
     assert not (tmp_path / "c.db").exists()

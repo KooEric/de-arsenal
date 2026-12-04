@@ -133,12 +133,12 @@ def test_cli_plan_status_replay_reset(tmp_path: Path) -> None:
     assert json.loads(applied.stdout)["action"] == "reset"
 
 
-def test_cli_run_against_a_dead_endpoint_exits_1_and_status_alerts(tmp_path: Path) -> None:
+def test_cli_run_against_a_dead_endpoint_exits_2_and_status_alerts(tmp_path: Path) -> None:
     spec_path = _project(tmp_path)
 
     result = runner.invoke(app, ["run", str(spec_path)])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     report = json.loads(result.stdout.splitlines()[0])
     assert report["ok"] is False and "unavailable" in report["aborted"]
     status = runner.invoke(app, ["status", str(spec_path)])
@@ -147,14 +147,14 @@ def test_cli_run_against_a_dead_endpoint_exits_1_and_status_alerts(tmp_path: Pat
 
 def test_cli_errors_are_one_line(tmp_path: Path) -> None:
     result = runner.invoke(app, ["plan", str(tmp_path / "nope.yaml")])
-    assert result.exit_code == 1 and "error: dispatch spec file not found" in result.output
+    assert result.exit_code == 2 and "error: dispatch spec file not found" in result.output
 
     spec_path = _project(tmp_path, rows=5)
     raw = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
     raw["safety"]["max_first_dispatch"] = 1
     spec_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     refused = runner.invoke(app, ["run", str(spec_path)])
-    assert refused.exit_code == 1 and "--confirm-initial-load" in refused.output
+    assert refused.exit_code == 2 and "--confirm-initial-load" in refused.output
 
 
 def test_de_pilum_installs_without_the_other_tools() -> None:

@@ -18,6 +18,11 @@ from pilum.loader import load_dispatch
 from pilum.runner import dispatch_status, review_plan, run_dispatch
 from pilum.sensitive import sensitive_message
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Pilum (experimental) — send changed records to HTTP endpoints and Slack.")
 
 
@@ -39,7 +44,7 @@ _SAMPLE = 3
 
 def _fail(error: Exception) -> typer.Exit:
     typer.echo(f"error: {error}", err=True)
-    return typer.Exit(1)
+    return typer.Exit(EXIT_TOOL_ERROR)
 
 
 def _shown_key(key: dict[str, Any], labels: Mapping[str, Sensitivity]) -> dict[str, Any]:
@@ -112,7 +117,8 @@ def run_cmd(
     if not report.ok:
         if report.aborted:
             typer.echo(f"error: {report.aborted}", err=True)
-        raise typer.Exit(1)
+            raise typer.Exit(EXIT_TOOL_ERROR)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command(name="status")
@@ -125,7 +131,7 @@ def status_cmd(spec_path: Path) -> None:
         raise _fail(error) from error
     typer.echo(json.dumps(payload, sort_keys=True))
     if payload["alert"]:
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command(name="replay")

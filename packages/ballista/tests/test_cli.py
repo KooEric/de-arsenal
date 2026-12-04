@@ -137,7 +137,7 @@ def test_run_without_object_store_extra_explains_how_to_install(
 
     result = runner.invoke(app, _run_args(transform, profile, tmp_path / "state"))
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "de-ballista[object-store]" in result.output
     assert "never-echo-this-secret" not in result.output
 
@@ -232,7 +232,7 @@ def test_run_is_blocked_when_live_probe_fails(
 
     result = runner.invoke(app, _run_args(transform, profile, tmp_path / "state"))
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "environment.image" in result.output
     assert fake_integration.submitted == []
 
@@ -268,7 +268,7 @@ def test_input_version_auto_is_refused_for_non_parquet_inputs(tmp_path: Path) ->
         app, ["plan", str(transform), "--profile", str(profile), "--input-version", "auto"]
     )
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "only supported for Parquet" in result.output
 
 

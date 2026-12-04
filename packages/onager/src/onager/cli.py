@@ -9,6 +9,10 @@ from arsenal_core.version import version_callback
 from onager import __version__
 from onager.compact import compact_dataset
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Onager — safe Parquet small-file compaction.")
 
 
@@ -45,7 +49,7 @@ def compact(
         )
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(
         f"selected={report.selected_files} preserved={report.preserved_files} "
         f"input_bytes={report.input_bytes} output_bytes={report.output_bytes} "

@@ -4,28 +4,14 @@
 - 검증 실패 시 필드 경로가 담긴 FatalError
 """
 
-import os
-import re
 from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
 
-from arsenal_core.errors import FatalError, MissingEnvError
-from arsenal_core.yaml_io import yaml_error_summary
+from arsenal_core.errors import FatalError
+from arsenal_core.yaml_io import substitute_env, yaml_error_summary
 from gladius.spec import TransformSpec
-
-_ENV_PATTERN = re.compile(r"\$\{(\w+)\}")
-
-
-def _substitute_env(text: str) -> str:
-    def repl(m: re.Match[str]) -> str:
-        value = os.environ.get(m.group(1))
-        if value is None:
-            raise MissingEnvError(m.group(1))
-        return value
-
-    return _ENV_PATTERN.sub(repl, text)
 
 
 def load_transform(path: Path) -> TransformSpec:
@@ -39,7 +25,7 @@ def load_transform(path: Path) -> TransformSpec:
         raise FatalError(f"cannot read spec file {path}: {e}") from e
 
     try:
-        raw = yaml.safe_load(_substitute_env(text))
+        raw = substitute_env(yaml.safe_load(text))
     except yaml.YAMLError as e:
         raise FatalError(f"invalid YAML in {path}: {yaml_error_summary(e)}") from e
     try:

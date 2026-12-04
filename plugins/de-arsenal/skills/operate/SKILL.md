@@ -60,7 +60,7 @@ PG_DSN=postgresql://user:password@db.internal:5432/app
 
 `flock -n` stops a slow run from overlapping the next. macOS has no `flock`;
 Arsenal's own lock already refuses a second run of the same pipeline, which
-then exits 1 with `pipeline ... is busy`.
+then exits 2 with `pipeline ... is busy`.
 
 Pick an odd minute rather than `0 * * * *`: APIs are busiest on the hour.
 

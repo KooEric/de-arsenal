@@ -187,7 +187,7 @@ def test_broken_recipe_fails_the_test(tmp_path: Path) -> None:
     """
     dest = tmp_path / "broken-proj"
     result = runner.invoke(app, ["init", "not-a-real-recipe", "--dest", str(dest)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert not dest.exists() or not any(dest.iterdir())
 
 
@@ -216,7 +216,7 @@ def test_empty_input_folder_is_a_clear_error(tmp_path: Path) -> None:
 
     result = runner.invoke(app, ["run", "--project", str(dest)])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "matches no files" in result.output and "allow_empty" in result.output
     assert not list((dest / "data").rglob("*.parquet"))
     assert not (dest / "data" / "clean.tmp").exists()

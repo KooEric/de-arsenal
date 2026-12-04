@@ -5,7 +5,15 @@ pyyaml의 str(YAMLError)는 캐럿이 그려진 여러 줄 덤프라 CLI 에러�
 로더 에러 메시지 품질은 곧 UX다 (docs/06-conventions.md).
 """
 
+import os
+import re
+from typing import Any
+
 import yaml
+
+from arsenal_core.errors import MissingEnvError
+
+_ENV_PATTERN = re.compile(r"\$\{(\w+)\}")
 
 
 def yaml_error_summary(e: yaml.YAMLError) -> str:
@@ -16,3 +24,26 @@ def yaml_error_summary(e: yaml.YAMLError) -> str:
         context = f"{e.context}: " if e.context else ""
         return f"{context}{e.problem}{where}"
     return str(e)
+
+
+def substitute_env(value: Any) -> Any:
+    """Replace ``${VAR}`` in every string value of a parsed YAML document.
+
+    Substitution happens after parsing, so a value is always taken literally: a secret
+    holding ``#``, ``:`` or quotes cannot be cut short or change the document's structure,
+    and ``${VAR}`` inside a YAML comment is never read. Mapping keys are left as written.
+    """
+    if isinstance(value, str):
+        return _ENV_PATTERN.sub(_env_value, value)
+    if isinstance(value, dict):
+        return {key: substitute_env(item) for key, item in value.items()}  # pyright: ignore[reportUnknownVariableType]
+    if isinstance(value, list):
+        return [substitute_env(item) for item in value]  # pyright: ignore[reportUnknownVariableType]
+    return value
+
+
+def _env_value(match: re.Match[str]) -> str:
+    resolved = os.environ.get(match.group(1))
+    if resolved is None:
+        raise MissingEnvError(match.group(1))
+    return resolved

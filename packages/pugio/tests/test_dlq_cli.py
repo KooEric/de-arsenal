@@ -112,7 +112,7 @@ def test_dlq_retry_invalid_spec_exits_nonzero(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("name: x\n", encoding="utf-8")
     result = runner.invoke(app, ["dlq", "retry", str(bad), "--unit", "whatever"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error" in result.output
 
 
@@ -158,7 +158,7 @@ def test_dlq_retry_unknown_id_errors(tmp_path: Path) -> None:
     assert result.exit_code == 0
 
     result = runner.invoke(app, ["dlq", "retry", str(spec_path), "--unit", "bogus-unit-id"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "no quarantined unit with id bogus-unit-id" in result.output
 
 
@@ -210,7 +210,7 @@ validate:
     unit_id = line.split()[0]
 
     retry_result = runner.invoke(app, ["dlq", "retry", str(spec_path), "--unit", unit_id])
-    assert retry_result.exit_code == 1
+    assert retry_result.exit_code == 2
     assert "cursor/link" in retry_result.output
 
     spec = load_pipeline(spec_path)
