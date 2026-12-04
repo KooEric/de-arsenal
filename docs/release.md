@@ -1,3 +1,57 @@
+# v1.0.0 릴리스 절차
+
+첫 안정 버전. 16번째 패키지 **Libra**(`de-libra`, experimental)가 처음 배포되고, 모든 도구의 종료 코드가
+0/1/2로 통일된다(#84). 내역은 [CHANGELOG](../CHANGELOG.md), 사용자 절차는 [upgrade-1.0.md](upgrade-1.0.md).
+
+**major인 이유**: 종료 코드가 호환되지 않게 바뀌었고(1 → 2), 1.0부터 SemVer 안정성 약속을 시작한다. 교차 핀을
+`>=1.0,<1.1`로 옮긴다. 상태 DB는 바뀌지 않고 마이그레이션도 없다.
+
+**순서를 지켜야 하는 이유**: `main`에는 이미 `de-libra`가 들어 있어서 태그를 push하면 `release.yml`이 16개를
+모두 올리려 한다. `de-libra`는 PyPI에 프로젝트가 없으므로, pending publisher 등록(4번)과 수동 최초 게시(5번)를
+태그보다 먼저 한다. 그 전에 태그를 push하면 게시가 중간에 실패한다.
+
+## 절차
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증
+
+   ```bash
+   uv sync
+   uv run python scripts/check_release_metadata.py   # "16 packages at v1.0.0"
+   uv run ruff check . && uv run ruff format --check .
+   uv run pyright
+   uv run python scripts/gen_schema_docs.py --check
+   uv run python scripts/build_skill.py --check      # "ok: 12 guides"
+   uv run pytest
+   uv build --all-packages && ls dist/ | wc -l       # sdist + wheel × 16 = 32
+   ```
+
+3. 수동 점검
+   - [ ] `libra diff --before a.sql --after b.sql --key id --database w.duckdb`가 DuckDB에서 리포트를 낸다.
+   - [ ] CHANGELOG `## [1.0.0]`의 날짜 (PR에서 2026-12-04로 기입. 태그가 다른 날이면 고친다).
+4. PyPI 준비 — 신규 배포명 1개 (계정 소유자). PyPI **Publishing → Pending publishers**에 등록한다.
+
+   | 필드 | 값 |
+   |---|---|
+   | PyPI project name | `de-libra` |
+   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Workflow name | `release.yml` |
+   | Environment name | `pypi` |
+
+5. 검증 전용 실행 → `de-libra` 최초 게시 → 태그
+
+   ```bash
+   gh workflow run release.yml -f version=1.0.0 -f publish_package=none
+   gh workflow run release.yml -f version=1.0.0 -f publish_package=de-libra
+   gh release create v1.0.0 --target <머지 커밋 SHA> --title v1.0.0 --generate-notes
+   ```
+
+6. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.0.0/json`이 모두 `200`.
+7. PyPI에서 설치한 1.0.0으로 `arsenal --version` 첫 줄이 `de-arsenal 1.0.0`, `libra --version`이
+   `de-libra 1.0.0`이다.
+
+---
+
 # v0.9.3 패치 릴리스 절차
 
 Augur 평가기가 시간대 없는 자정 `TIMESTAMP`와 같은 날짜의 `DATE`를 같은 값으로 채점한다(#80). 이전에는

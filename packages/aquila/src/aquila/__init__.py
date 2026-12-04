@@ -11,7 +11,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("de-aquila")
 except PackageNotFoundError:
-    __version__ = "0.9.3"
+    __version__ = "1.0.0"
 
 from aquila.uri import dataset_id, normalize_uri
 

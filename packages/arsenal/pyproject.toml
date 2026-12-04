@@ -1,16 +1,16 @@
 [project]
 name = "de-arsenal"
-version = "0.9.3"
+version = "1.0.0"
 description = "Arsenal — 원클릭 데이터 스택. 수집→검증→변환→쿼리를 명령 하나로 (pugio+gladius 우산 CLI)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
-    "arsenal-core>=0.9,<0.10",
-    "pugio>=0.9,<0.10",
-    "de-gladius>=0.9,<0.10",
-    "de-scorpio>=0.9,<0.10",
+    "arsenal-core>=1.0,<1.1",
+    "pugio>=1.0,<1.1",
+    "de-gladius>=1.0,<1.1",
+    "de-scorpio>=1.0,<1.1",
     "typer>=0.12",
 ]
 classifiers = [
@@ -32,10 +32,10 @@ hive = ["pugio[hive]"]
 iceberg = ["pugio[iceberg]"]
 dlt = ["pugio[dlt]"]
 dbt = ["dbt-duckdb>=1.8,<2"]
-streaming = ["de-hasta>=0.9,<0.10"]
-distributed = ["de-ballista>=0.9,<0.10"]
-catalog = ["de-aquila>=0.9,<0.10"]
-dispatch = ["de-pilum>=0.9,<0.10"]
+streaming = ["de-hasta>=1.0,<1.1"]
+distributed = ["de-ballista>=1.0,<1.1"]
+catalog = ["de-aquila>=1.0,<1.1"]
+dispatch = ["de-pilum>=1.0,<1.1"]
 
 [project.urls]
 Homepage = "https://github.com/KooEric/de-arsenal"
