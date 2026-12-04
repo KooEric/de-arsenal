@@ -37,8 +37,15 @@ result has three rows, and the zip codes keep their leading zeros:
 └───────┴──────────┴─────────┴────────┘
 ```
 
-CI runs the same `init` and `run` on every change (`tests/e2e/test_recipes.py`). To use your
-own data, replace `input/sample.csv`.
+CI runs the same `init` and `run` on every change (`tests/e2e/test_recipes.py`).
+
+To try it without installing anything, put `uvx --from de-arsenal` in front of each command,
+for example `uvx --from de-arsenal arsenal init csv-cleanup`. It needs only
+[uv](https://docs.astral.sh/uv/).
+
+To use your own data, replace `input/sample.csv`, or point `collect.yaml` at your files and
+edit `transform.yaml` to say what the clean table should hold. `arsenal check` validates both
+without running anything, and `arsenal run` again only processes what is new.
 
 ## What it does
 
@@ -196,7 +203,18 @@ Install the CLI once on the machine that runs the work, then add the skills to y
 | Claude Code | `/plugin marketplace add KooEric/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
 | Codex | `$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal` |
 
-Then say what you want in a new session. The Claude Code plugin installs twelve skills, one per pipeline stage: `start`, `ingest`,
+Then open a new session in the folder with your data and say what you want, for example:
+
+| You say | The agent |
+|---|---|
+| "Clean up the CSV files in `input/` and remove duplicates." | Looks at the files, writes `collect.yaml` and `transform.yaml`, runs them and reports rows in and out |
+| "Pull this API every morning and keep only new records." | Writes the collect spec with paging and a schedule (cron, Task Scheduler or GitHub Actions) |
+| "Show me what the new file would change before you publish it." | Runs `arsenal dataset preview` and lists added, removed and changed rows |
+| "Check how my SQL change alters the result." | Runs `libra diff` on the old and new SQL and reports changed rows and columns |
+| "Yesterday's run failed. Why?" | Reads the error and the run log, and suggests the fix |
+
+Everything the agent writes stays as files you can read and edit, and `arsenal dataset apply`
+publishes only what the preview showed. The Claude Code plugin installs twelve skills, one per pipeline stage: `start`, `ingest`,
 `stream`, `transform`, `dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`
 and `doctor`. Codex gets the same guides as one skill, `skills/de-arsenal/`, which is built
 from them. They also build into a skill ZIP for ChatGPT and Claude uploads, and
