@@ -161,7 +161,12 @@ JOIN 때문에 품목이 여러 개인 주문이 전부 중복됐고, 매출 합
   아직 검증 안 됨"으로 표시하고 내보낸다.
 - **CI와 에이전트:** `--fail-on 'dup_keys>0'`이면 0이 아닌 종료 코드로 끝나고,
   `--format text|json|markdown`으로 PR 코멘트든 에이전트든 같은 숫자를 받는다.
-- **다음 단계:** 양쪽 결과를 contract와 품질 기준으로 채점하고 오프라인 HTML 리포트를 만든다.
+- **양쪽을 채점한다.** `--contract orders.yaml`(타입, null 허용, 유일성, 범위, 허용 값)의 규칙마다
+  이전·이후 결과에서 위반 건수를 웨어하우스 안에서 세고, Censor의 A+~F 등급으로 매긴다.
+  예: `contract orders  10/10 (A+) -> 8/10 (B)`, `broken: order_id unique  0 -> 173 violating`.
+  `--fail-on 'contract_broken>0'`이면 CI를 멈춘다.
+- **오프라인 리포트.** `--html report.html`이 파일 하나를 만든다(라이트·다크). 숫자는 모두 내장된
+  JSON에서 나오고, 사람이나 에이전트가 덧붙인 메모(`--notes`)는 "측정값 아님" 상자에 들어간다.
 
 엔진별 설정과 전체 실행 기록: [packages/libra/README.md](packages/libra/README.md).
 

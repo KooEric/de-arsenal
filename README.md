@@ -169,7 +169,12 @@ doubled. Tests that only check the query runs would pass.
   yet verified on a real warehouse".
 - **CI and agents:** `--fail-on 'dup_keys>0'` exits non-zero, and `--format text|json|markdown`
   gives a PR comment or an agent the same numbers.
-- **Next:** scoring both sides against contract and quality rules, and an offline HTML report.
+- **Grades both sides.** `--contract orders.yaml` (types, nullability, uniqueness, ranges,
+  accepted values) counts each rule in the warehouse for the old and new result and grades
+  them on Censor's A+ to F scale: `contract orders  10/10 (A+) -> 8/10 (B)`, then
+  `broken: order_id unique  0 -> 173 violating`. `--fail-on 'contract_broken>0'` stops CI on it.
+- **Offline report.** `--html report.html` writes one file, light or dark. Every number comes
+  from embedded JSON; notes you or an agent add (`--notes`) sit in a box marked "not measured".
 
 Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
 
