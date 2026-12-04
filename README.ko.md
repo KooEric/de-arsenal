@@ -157,8 +157,9 @@ JOIN 때문에 품목이 여러 개인 주문이 전부 중복됐고, 매출 합
   나온 후보이지 증명이 아니며, 출력에도 그렇게 적힌다.
 - **입력:** 파일 하나를 Git 리비전과 비교(`--git main`)하거나 두 파일(`--before`/`--after`)을
   비교한다. `--where`로 양쪽을 같은 범위로 좁힌다.
-- **엔진:** DuckDB와 Databricks는 실제 실행으로 검증했다. Snowflake는 "실제 웨어하우스에서는
-  아직 검증 안 됨"으로 표시하고 내보낸다.
+- **엔진:** DuckDB, Databricks, Snowflake 모두 실제 실행으로 검증했다(Databricks Free Edition과
+  Snowflake 체험 계정, TPC-H 샘플). 키와 contract 컬럼은 대소문자를 가리지 않으므로
+  `--key o_orderkey`가 Snowflake의 `O_ORDERKEY`를 찾는다.
 - **CI와 에이전트:** `--fail-on 'dup_keys>0'`이면 0이 아닌 종료 코드로 끝나고,
   `--format text|json|markdown`으로 PR 코멘트든 에이전트든 같은 숫자를 받는다.
 - **양쪽을 채점한다.** `--contract orders.yaml`(타입, null 허용, 유일성, 범위, 허용 값)의 규칙마다

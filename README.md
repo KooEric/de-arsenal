@@ -165,8 +165,9 @@ doubled. Tests that only check the query runs would pass.
   links come from static analysis: candidates, not proof, and the output says so.
 - **Inputs:** a file compared against a Git revision (`--git main`), or two files
   (`--before`/`--after`). `--where` narrows both sides to the same slice.
-- **Engines:** DuckDB and Databricks are verified with real runs. Snowflake ships marked "not
-  yet verified on a real warehouse".
+- **Engines:** DuckDB, Databricks and Snowflake, each verified with a real run (Databricks Free
+  Edition and a Snowflake trial on the TPC-H samples). Keys and contract columns match
+  case-insensitively, so `--key o_orderkey` finds Snowflake's `O_ORDERKEY`.
 - **CI and agents:** `--fail-on 'dup_keys>0'` exits non-zero, and `--format text|json|markdown`
   gives a PR comment or an agent the same numbers.
 - **Grades both sides.** `--contract orders.yaml` (types, nullability, uniqueness, ranges,
