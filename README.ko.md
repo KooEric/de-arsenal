@@ -135,27 +135,35 @@ AI 어시스턴트가 JOIN이나 `SUM`을 고치고 테스트도 통과했는데
 
 ```bash
 uv tool install de-libra
-libra diff models/orders.sql --git main --key order_id \
-  --engine duckdb --database warehouse.duckdb --fail-on 'dup_keys>0'
+libra diff --before old.sql --after new.sql --key o_orderkey --engine databricks
 ```
+
+Databricks 서버리스 SQL warehouse에서 `samples.tpch`로 실제로 돌린 결과다. 새 쿼리는
+`lineitem`에 LEFT JOIN을 하나 더했다.
 
 ```text
-rows                      1,204 -> 1,377 (+173)
-order_id duplicates       0 -> 173
-keys not compared         173 (duplicated on a side)
-FAILED: dup_keys>0
+rows                      102,941 -> 191,045 (+88,104)
+o_orderkey duplicates     0 -> 88,104
+keys not compared         88,104 (duplicated on a side)
+  o_totalprice            14,837 changed, total 15,561,679,365.10 -> 33,620,449,108.80
 ```
 
-새 SQL에서 늘어난 173행이 전부 중복된 order id다. JOIN 조건 하나가 빠졌을 때 나오는 모양이다.
-`--fail-on`은 이것을 0이 아닌 종료 코드로 바꿔 CI나 에이전트 루프를 멈춘다.
+JOIN 때문에 품목이 여러 개인 주문이 전부 중복됐고, 매출 합계가 두 배 넘게 부풀었다. 쿼리가
+돌아가는지만 보는 테스트는 통과했을 변경이다.
 
-- **입력:** 파일 하나를 Git 리비전과 비교(`--git`)하거나 두 파일(`--before`/`--after`)을
+- **원인 줄을 짚는다.** arche 스냅샷 두 개(`--arche DIR --arche-base DIR`)를 주면 각 차이가
+  원인일 가능성이 높은 코드 변경을 가리킨다. 예:
+  `<- likely models/orders.sql:7 (added: JOIN key orders.order_id, refunds.order_id)`. 정적 분석에서
+  나온 후보이지 증명이 아니며, 출력에도 그렇게 적힌다.
+- **입력:** 파일 하나를 Git 리비전과 비교(`--git main`)하거나 두 파일(`--before`/`--after`)을
   비교한다. `--where`로 양쪽을 같은 범위로 좁힌다.
-- **엔진:** DuckDB는 실제 실행으로 검증했다. Databricks와 Snowflake는 실제 실행 기록이 남을
-  때까지 "실제 웨어하우스에서는 아직 검증 안 됨"으로 표시하고 내보낸다.
-- **출력:** `--format text`, `json`, `markdown`. PR 코멘트든 에이전트든 같은 숫자를 받는다.
-- **다음 단계:** arche의 `changes.json`을 읽어 각 차이가 원인일 가능성이 높은 파일과 줄을
-  가리키게 하고(증명이 아니라 후보), 양쪽 결과를 contract와 품질 기준으로 채점한다.
+- **엔진:** DuckDB와 Databricks는 실제 실행으로 검증했다. Snowflake는 "실제 웨어하우스에서는
+  아직 검증 안 됨"으로 표시하고 내보낸다.
+- **CI와 에이전트:** `--fail-on 'dup_keys>0'`이면 0이 아닌 종료 코드로 끝나고,
+  `--format text|json|markdown`으로 PR 코멘트든 에이전트든 같은 숫자를 받는다.
+- **다음 단계:** 양쪽 결과를 contract와 품질 기준으로 채점하고 오프라인 HTML 리포트를 만든다.
+
+엔진별 설정과 전체 실행 기록: [packages/libra/README.md](packages/libra/README.md).
 
 ## 에이전트에게 말로 시키기
 
@@ -187,7 +195,7 @@ Cursor 규칙도 만든다. 설치
 | **Arsenal** | 프로젝트 CLI: `init`, `check`, `run`, `status`, `query`, `peek`(가린 미리보기). 파일을 검토하고 게시하는 `dataset`. 시작용 레시피 3종 | `de-arsenal` | stable |
 | **Pugio** | 수집: REST, CSV/JSONL/Excel, DB, dlt 소스 → Parquet, DuckDB, Postgres, S3/GCS, Redshift·Iceberg(둘 다 experimental). `pugio transfer`: 행을 가져오지 않고 Hive/Redshift 쿼리 → S3 → Redshift `COPY`([experimental](examples/transfer/README.md)) | `pugio` | stable |
 | **Gladius** | YAML 변환을 DuckDB SQL로 컴파일. 증분 실행, Python UDF, 즉석 쿼리 | `de-gladius` | stable |
-| **Libra** | SQL 변경의 데이터 비교: 이전·이후 SQL을 DuckDB·Databricks·Snowflake 안에서 돌려 집계된 차이(행 수, 중복 키, 바뀐 값)만 가져온다. 1.0 신규 | `de-libra` | experimental |
+| **Libra** | SQL 변경의 데이터 비교: 이전·이후 SQL을 DuckDB·Databricks·Snowflake 안에서 돌려 집계된 차이(행 수, 중복 키, 바뀐 값)만 가져온다. arche 스냅샷 두 개를 주면 차이마다 원인일 가능성이 높은 코드 변경을 짚는다. 1.0 신규 | `de-libra` | experimental |
 | **Onager** | 로컬 Parquet의 small-file compaction과 격리 백필 | `de-onager` | beta |
 | **Scutum** | 라이브러리: Arrow 데이터 계약과 파일 잠금 (Pugio가 사용) | `de-scutum` | beta |
 | **Scorpio** | 라이브러리: freshness 판정과 스트림 상태 (`status` 명령들이 사용) | `de-scorpio` | beta |

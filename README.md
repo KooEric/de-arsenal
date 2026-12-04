@@ -143,29 +143,35 @@ keys, and how many values changed in each column. No raw rows leave the warehous
 
 ```bash
 uv tool install de-libra
-libra diff models/orders.sql --git main --key order_id \
-  --engine duckdb --database warehouse.duckdb --fail-on 'dup_keys>0'
+libra diff --before old.sql --after new.sql --key o_orderkey --engine databricks
 ```
+
+A real run on a Databricks serverless SQL warehouse against `samples.tpch`, where the new
+query added a LEFT JOIN to `lineitem`:
 
 ```text
-rows                      1,204 -> 1,377 (+173)
-order_id duplicates       0 -> 173
-keys not compared         173 (duplicated on a side)
-FAILED: dup_keys>0
+rows                      102,941 -> 191,045 (+88,104)
+o_orderkey duplicates     0 -> 88,104
+keys not compared         88,104 (duplicated on a side)
+  o_totalprice            14,837 changed, total 15,561,679,365.10 -> 33,620,449,108.80
 ```
 
-The new SQL added 173 rows, all of them duplicated order ids, which is what a JOIN that lost
-a condition looks like. `--fail-on` turns that into a non-zero exit for CI or an agent loop.
+The JOIN fanned every multi-line order out into duplicates, and total revenue more than
+doubled. Tests that only check the query runs would pass.
 
-- **Inputs:** a file compared against a Git revision (`--git`), or two files
+- **Points at the line.** Give it two arche snapshots (`--arche DIR --arche-base DIR`) and each
+  difference names the code change that likely caused it, such as
+  `<- likely models/orders.sql:7 (added: JOIN key orders.order_id, refunds.order_id)`. These
+  links come from static analysis: candidates, not proof, and the output says so.
+- **Inputs:** a file compared against a Git revision (`--git main`), or two files
   (`--before`/`--after`). `--where` narrows both sides to the same slice.
-- **Engines:** DuckDB is verified with real runs. Databricks and Snowflake ship marked "not
-  yet verified on a real warehouse" until a real run is recorded.
-- **Output:** `--format text`, `json` or `markdown`, so a PR comment or an agent gets the same
-  numbers.
-- **Next:** reading arche's `changes.json` so each difference points at the file and line that
-  likely caused it (a likely cause, not proof), and scoring both sides against contract and
-  quality rules.
+- **Engines:** DuckDB and Databricks are verified with real runs. Snowflake ships marked "not
+  yet verified on a real warehouse".
+- **CI and agents:** `--fail-on 'dup_keys>0'` exits non-zero, and `--format text|json|markdown`
+  gives a PR comment or an agent the same numbers.
+- **Next:** scoring both sides against contract and quality rules, and an offline HTML report.
+
+Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
 
 ## Describe it to an agent
 
@@ -198,7 +204,7 @@ and they exchange data only as Parquet files.
 | **Arsenal** | Project CLI: `init`, `check`, `run`, `status`, `query`, `peek` (masked preview); `dataset` to review and publish files; three starter recipes | `de-arsenal` | stable |
 | **Pugio** | Ingestion: REST, CSV/JSONL/Excel, databases, dlt sources → Parquet, DuckDB, Postgres, S3/GCS, Redshift and Iceberg (both experimental). `pugio transfer`: Hive/Redshift query → S3 → Redshift `COPY` without pulling rows through ([experimental](examples/transfer/README.md)) | `pugio` | stable |
 | **Gladius** | YAML transforms compiled to DuckDB SQL; incremental runs, Python UDFs, ad-hoc queries | `de-gladius` | stable |
-| **Libra** | Data diff for SQL changes: runs the old and new SQL inside DuckDB, Databricks or Snowflake and returns only aggregate differences (row counts, duplicate keys, changed values). New in 1.0 | `de-libra` | experimental |
+| **Libra** | Data diff for SQL changes: runs the old and new SQL inside DuckDB, Databricks or Snowflake and returns only aggregate differences (row counts, duplicate keys, changed values); with two arche snapshots, names the code change that likely caused each one. New in 1.0 | `de-libra` | experimental |
 | **Onager** | Small-file compaction and isolated backfills for local Parquet | `de-onager` | beta |
 | **Scutum** | Library: Arrow data contracts and a file lock (used by Pugio) | `de-scutum` | beta |
 | **Scorpio** | Library: freshness checks and stream health (used by `status` commands) | `de-scorpio` | beta |
