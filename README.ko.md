@@ -36,8 +36,14 @@ arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
 └───────┴──────────┴─────────┴────────┘
 ```
 
-CI가 변경마다 같은 `init`과 `run`을 실행한다(`tests/e2e/test_recipes.py`). 자기 데이터로 하려면
-`input/sample.csv`를 바꾼다.
+CI가 변경마다 같은 `init`과 `run`을 실행한다(`tests/e2e/test_recipes.py`).
+
+아무것도 설치하지 않고 해 보려면 명령 앞에 `uvx --from de-arsenal`을 붙인다. 예:
+`uvx --from de-arsenal arsenal init csv-cleanup`. [uv](https://docs.astral.sh/uv/)만 있으면 된다.
+
+자기 데이터로 하려면 `input/sample.csv`를 바꾸거나, `collect.yaml`이 내 파일을 가리키게 하고
+`transform.yaml`에 정리된 테이블에 남길 내용을 적는다. `arsenal check`는 아무것도 실행하지 않고
+두 파일을 검사하고, `arsenal run`을 다시 하면 새로 생긴 것만 처리한다.
 
 ## 무엇을 해 주나
 
@@ -188,7 +194,18 @@ YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무
 | Claude Code | `/plugin marketplace add KooEric/de-arsenal` 다음 `/plugin install de-arsenal@de-arsenal` |
 | Codex | `$skill-installer https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
 
-그다음 새 세션에서 하고 싶은 일을 말하면 된다. Claude Code 플러그인은 파이프라인 단계별 스킬 12개(`start`, `ingest`, `stream`, `transform`,
+그다음 데이터가 있는 폴더에서 새 세션을 열고 하고 싶은 일을 말하면 된다. 예:
+
+| 이렇게 말하면 | 에이전트가 하는 일 |
+|---|---|
+| "input 폴더 CSV들 정리하고 중복 빼 줘" | 파일을 살펴보고 `collect.yaml`과 `transform.yaml`을 써서 실행한 뒤, 들어간 행과 나온 행을 보고한다 |
+| "이 API에서 매일 아침 새 것만 받아오게 해 줘" | 페이지네이션이 들어간 수집 스펙과 스케줄(cron, 작업 스케줄러, GitHub Actions)을 만든다 |
+| "새 파일로 바꾸기 전에 뭐가 바뀌는지 보여 줘" | `arsenal dataset preview`로 추가·삭제·수정될 행을 보여 준다 |
+| "이 SQL 고친 게 결과를 어떻게 바꾸는지 확인해 줘" | `libra diff`로 고치기 전과 후를 돌려서 바뀐 행과 컬럼을 보고한다 |
+| "어제 실행이 왜 실패했어?" | 에러와 실행 기록을 읽고 고칠 방법을 알려 준다 |
+
+에이전트가 만든 것은 모두 읽고 고칠 수 있는 파일로 남고, `arsenal dataset apply`는 미리 본 내용과 같을 때만 게시한다.
+Claude Code 플러그인은 파이프라인 단계별 스킬 12개(`start`, `ingest`, `stream`, `transform`,
 `dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`, `doctor`)를 설치한다. Codex는 같은 문서로
 만든 스킬 하나(`skills/de-arsenal/`)를 받는다. 같은 문서로 ChatGPT·Claude 업로드용 스킬 ZIP과, Codex·Cursor·Copilot·로컬 모델 에이전트가 읽는 `AGENTS.md`와
 Cursor 규칙도 만든다. 설치
