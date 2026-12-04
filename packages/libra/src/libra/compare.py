@@ -239,6 +239,20 @@ def schema_diff(before: Sequence[Column], after: Sequence[Column]) -> dict[str, 
     }
 
 
+def resolve(name: str, columns: Sequence[Column], label: str) -> str:
+    """The result's own spelling of ``name``: an exact match, else a unique case-insensitive one.
+
+    Snowflake returns unquoted names in upper case, so ``--key order_id`` must find ORDER_ID.
+    """
+    names = [c.name for c in columns]
+    if name in names:
+        return name
+    folded = [n for n in names if n.lower() == name.lower()]
+    if len(folded) == 1:
+        return folded[0]
+    raise FatalError(f"key column {name} is not in the {label} result")
+
+
 def run(
     engine: Engine,
     before: Query,
@@ -248,10 +262,9 @@ def run(
 ) -> Report:
     before_cols = engine.columns(before.body())
     after_cols = engine.columns(after.body())
-    for label, cols in (("before", before_cols), ("after", after_cols)):
-        missing = [k for k in key if k not in {c.name for c in cols}]
-        if missing:
-            raise FatalError(f"key column {', '.join(missing)} is not in the {label} result")
+    key = [resolve(k, before_cols, "before") for k in key]
+    for k in key:
+        resolve(k, after_cols, "after")
     builder = Builder(engine.dialect, before, after)
     has_key = bool(key)
     report = Report(

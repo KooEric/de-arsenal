@@ -98,10 +98,17 @@ def _literal(value: str | int | float) -> str:
     return repr(value)
 
 
-def rules(contract: Contract, q: Builder) -> list[Rule]:
+def _actual(found: Sequence[Column]) -> dict[str, Column]:
+    """Contract names match result columns case-insensitively (Snowflake upper-cases them)."""
+    return {c.name.lower(): c for c in found}
+
+
+def rules(contract: Contract, q: Builder, found: Sequence[Column] = ()) -> list[Rule]:
+    actual = _actual(found)
     out: list[Rule] = []
     for col in contract.columns:
-        c = q.q(col.name)
+        match = actual.get(col.name.lower())
+        c = q.q(match.name if match is not None else col.name)
         out.append(Rule(col.name, "present", None))
         if col.type is not None:
             out.append(Rule(col.name, f"type {col.type}", None))
@@ -128,20 +135,22 @@ def rules(contract: Contract, q: Builder) -> list[Rule]:
     return out
 
 
-def _schema_count(rule: Rule, columns: dict[str, str]) -> int:
-    if rule.column not in columns:
+def _schema_count(rule: Rule, columns: dict[str, Column]) -> int:
+    column = columns.get(rule.column.lower())
+    if column is None:
         return 1
     if rule.rule.startswith("type "):
-        return 0 if family(columns[rule.column]) == rule.rule.removeprefix("type ") else 1
+        return 0 if family(column.type) == rule.rule.removeprefix("type ") else 1
     return 0
 
 
 def _side(
-    engine: Engine, q: Builder, table: str, found: Sequence[Column], checks: list[Rule]
+    engine: Engine, q: Builder, table: str, found: Sequence[Column], contract: Contract
 ) -> list[int]:
-    columns = {c.name: c.type for c in found}
+    columns = _actual(found)
+    checks = rules(contract, q, found)
     counts = [_schema_count(r, columns) for r in checks]
-    runnable = [i for i, r in enumerate(checks) if r.expression and r.column in columns]
+    runnable = [i for i, r in enumerate(checks) if r.expression and r.column.lower() in columns]
     if runnable:
         fields = ", ".join(f"{checks[i].expression} AS r{n}" for n, i in enumerate(runnable))
         rows = engine.rows(q.wrap(f"SELECT {fields} FROM {table}"))
@@ -151,8 +160,8 @@ def _side(
 
 
 def _extra(contract: Contract, found: Sequence[Column]) -> int:
-    expected = {c.name for c in contract.columns}
-    return 0 if contract.allow_extra else sum(1 for c in found if c.name not in expected)
+    expected = {c.name.lower() for c in contract.columns}
+    return 0 if contract.allow_extra else sum(1 for c in found if c.name.lower() not in expected)
 
 
 def score(
@@ -163,8 +172,8 @@ def score(
     after: Sequence[Column],
 ) -> dict[str, Any]:
     checks = rules(contract, q)
-    old = _side(engine, q, BEFORE, before, checks)
-    new = _side(engine, q, AFTER, after, checks)
+    old = _side(engine, q, BEFORE, before, contract)
+    new = _side(engine, q, AFTER, after, contract)
     outcomes = [Outcome(r.column, r.rule, b, a) for r, b, a in zip(checks, old, new, strict=True)]
     if not contract.allow_extra:
         outcomes.append(

@@ -20,7 +20,7 @@ CONTRACT = """
 name: orders
 allow_extra: false
 columns:
-  - {name: order_id, nullable: false, unique: true}
+  - {name: ORDER_ID, nullable: false, unique: true}
   - {name: amount, type: numeric, min: 0, max: 100000}
   - {name: status, type: string, accepted: [open, paid]}
   - {name: customer_id, type: date}
@@ -53,7 +53,7 @@ def test_contract_names_broken_rules(tmp_path: Path) -> None:
     block = json.loads(result.output)["contract"]
     broken = {(r["column"], r["rule"]): r["after"] for r in block["broken"]}
     assert broken == {
-        ("order_id", "unique"): 5,
+        ("ORDER_ID", "unique"): 5,
         ("amount", ">= 0"): 105,
         ("status", "accepted values"): 105,
         ("*", "no extra columns"): 1,
@@ -69,11 +69,11 @@ def test_contract_names_broken_rules(tmp_path: Path) -> None:
 def test_contract_text_and_fail_on(tmp_path: Path) -> None:
     result = runner.invoke(app, [*args(tmp_path), "--fail-on", "contract_broken>0"])
     assert result.exit_code == 1
-    assert "broken: order_id unique" in result.output
+    assert "broken: ORDER_ID unique" in result.output
     swapped = [*args(tmp_path)]
     swapped[2], swapped[4] = swapped[4], swapped[2]
     fixed = runner.invoke(app, swapped)
-    assert "fixed: order_id unique" in fixed.output
+    assert "fixed: ORDER_ID unique" in fixed.output
 
 
 def test_html_report(tmp_path: Path) -> None:

@@ -108,3 +108,10 @@ def test_type_helpers() -> None:
     assert is_complex("STRUCT(a INTEGER)") and is_complex("INTEGER[]")
     assert plain(__import__("decimal").Decimal("2.0")) == 2
     assert plain(__import__("decimal").Decimal("2.5")) == 2.5
+
+
+def test_key_matches_case_insensitively(engine: DuckDBEngine) -> None:
+    upper = "SELECT order_id AS ORDER_ID, amount FROM orders"
+    report = run(engine, Query(upper), Query(upper), ["order_id"], ("a", "b"))
+    assert report.key == ["ORDER_ID"]
+    assert report.keys == {"only_before": 0, "only_after": 0, "in_both": 100}
