@@ -29,6 +29,7 @@ result has three rows, and the zip codes keep their leading zeros:
 ```text
 ┌───────┬──────────┬─────────┬────────┐
 │  id   │ customer │   zip   │ amount │
+│ int64 │ varchar  │ varchar │ double │
 ├───────┼──────────┼─────────┼────────┤
 │     1 │ Alice    │ 02139   │   42.5 │
 │     2 │ Bob      │ 94105   │   17.0 │
@@ -39,7 +40,7 @@ result has three rows, and the zip codes keep their leading zeros:
 CI runs the same `init` and `run` on every change (`tests/e2e/test_recipes.py`). To use your
 own data, replace `input/sample.csv`.
 
-## Why people use it
+## What it does
 
 - **Kill it any time.** Each page, file or batch is recorded when its write finishes. Stop a
   run with Ctrl-C or `kill -9` and run it again: finished units are skipped. In four
@@ -136,8 +137,8 @@ exporter and the record of a run against a production table.
 
 ## Check what a SQL change does to the data
 
-An AI assistant edits a JOIN or a `SUM`, the tests pass, and nobody can say what happened to
-the numbers. `libra diff` (package `de-libra`, new in 1.0) runs the old and the new SQL
+When an AI assistant edits a JOIN or a `SUM`, the tests can pass while the numbers move.
+`libra diff` (package `de-libra`, new in 1.0) runs the old and the new SQL
 **inside your warehouse** and brings back only aggregate differences: row counts, duplicate
 keys, and how many values changed in each column. No raw rows leave the warehouse by default.
 
@@ -220,13 +221,13 @@ and they exchange data only as Parquet files.
 | **Aquila** | Catalog in one SQLite file: datasets, schema history, lineage (including `arsenal dataset` publications), contracts, tags | `de-aquila` | preview |
 | **Augur** | Natural-language questions to SQL, with an eval harness; Claude, OpenAI or a local model | `de-augur` | experimental |
 | **Pilum** | Reverse ETL: send changed records to HTTP endpoints and Slack, once per change | `de-pilum` | experimental |
-| **Censor** | Audit: grades a project from its files (specs, validation rules, literal secrets, schedule, agent setup) and, with `--tier standard`, from its run state and data (failed units, freshness, duplicate keys, NULLs). Audits a bare file, DuckDB or Postgres dataset too. Read-only; names what to fix. Also runs as `arsenal eval` | `de-censor` | experimental |
-| **Vigil** | Detection: runs rule files (YAML with one SELECT and fixture cases) over a normalized security-log table, records each alert once, and reports ATT&CK techniques that have no rule. Rules without tests fail `vigil test`. Ships with a CloudTrail recipe | `de-vigil` | experimental |
+| **Censor** | Audit: grades a project from its files and, with `--tier standard`, from its run state and data. Read-only; names what to fix, with evidence. Also runs as `arsenal eval` | `de-censor` | experimental |
+| **Vigil** | Detection: runs rule files over a normalized security-log table, records each alert once, and reports ATT&CK techniques that have no rule. Ships with a CloudTrail recipe | `de-vigil` | experimental |
 
 **stable**: YAML fields are only added within a minor series, and state files migrate
 forward. **beta**: works and is tested, but has little use outside this repo.
 **preview / experimental**: formats and commands may change in any release.
-The project is pre-1.0 and has no long-term API commitment; see the
+Only tools marked stable carry that commitment. Each release's changes are in the
 [CHANGELOG](CHANGELOG.md).
 
 ## Install
@@ -251,9 +252,8 @@ The project is pre-1.0 and has no long-term API commitment; see the
 
 The base install does not pull in Spark, Kubernetes, Iceberg or Postgres drivers
 (`packages/arsenal/tests/test_base_install.py` checks this).
-Installing `de-arsenal` also puts `pugio` and `gladius` on PATH (0.6.15+), so `pugio status` and
-`arsenal collect status` both work. On 0.6.14 and earlier, `uv tool install de-arsenal` exposed only
-`arsenal`; use `arsenal collect …` and `arsenal transform …` there.
+Installing `de-arsenal` also puts `pugio` and `gladius` on PATH, so `pugio status` and
+`arsenal collect status` both work.
 From source: clone, `uv sync`, and prefix commands with `uv run`.
 
 ## Examples
@@ -315,88 +315,22 @@ Postgres upsert, needs `[postgres]`).
 
 ## Security model
 
-DE Arsenal sends data off your machine on four paths, and all four go through one set of
-deterministic rules in `arsenal_core.security`. Each column is classified `sensitive`,
-`categorical`, `free_text` or `plain` from its name, its type and a sample of its values. A
-`sensitive` value does not leave on these paths unless a file you wrote allows it, and
-`censor` shows the evidence. Each "masked" or "held back" below has a test.
+Data leaves your machine on four paths: LLM prompts (Augur), agent previews (`arsenal peek`),
+error text and logs, and Pilum endpoints. All four go through one set of deterministic rules in
+`arsenal_core.security`, which classify each column as `sensitive`, `categorical`, `free_text`
+or `plain` from its name, its type and a sample of its values.
 
-| Path | What leaves | What is held back |
-|---|---|---|
-| **LLM prompts** (Augur) | Table and column names, types, and sample values of `categorical` columns | Samples of every other column are neither stored in `catalog.json` nor sent. A categorical sample over 100 characters, or matching a PII or secret pattern, or looking like a prompt injection, is dropped. When Augur sends a failed query back for repair, the DuckDB error's quoted values are masked (identifiers from the catalog and the SQL stay), and so are secrets and PII. `augur index --no-samples` stores no samples at all |
-| **Agent previews** (`arsenal peek`) | Column type, class and NULL share, min/max of `plain` columns, a few sample rows | Sensitive cells show `***`. Free text is cut at 40 characters with PII and secrets masked, and text that looks like a prompt injection shows only `[의심 텍스트 생략: N자]`. Control and bidi characters become spaces. The agent guides preview rows with `arsenal peek` only; `--show-sensitive` is for a person at a terminal |
-| **Errors and logs** | Error text | Hasta, Pilum, the Pugio Redshift sink and Censor's Postgres target mask the credentials they hold (resolved `${ENV}` values, URL and DSN passwords) with one shared `redact`. DuckDB errors from `arsenal peek`, `augur index` and Augur's repair prompt and trace keep their first line only, with quoted values, PII and secret patterns masked; a Pilum source error keeps its first line with PII and secret patterns masked. `pilum plan` shows non-plain sample keys the way `peek` shows cells (a sensitive key is `***`) |
-| **Pilum endpoints** | The whole record when the spec has no `body` or `text`; otherwise every `{column}` the templates use | A run that would send a `sensitive` column not listed in `safety.allow_sensitive` stops before the first request. The message names columns, never values. No flag skips it; `pilum plan` shows the same finding as a warning ([PL-ADR-6](docs/adr/PL-ADR-6-sensitive-columns.md)) |
+- A `sensitive` value does not leave on these paths unless a file you wrote allows it.
+  `sensitivity.yaml` sets a column's class, and a Pilum spec must list a sensitive column under
+  `safety.allow_sensitive` before a run will send it.
+- `arsenal peek` shows sensitive cells as `***`. Augur sends sample values of `categorical`
+  columns only.
+- `censor audit . --tier standard` lists what can leave, by column name and count.
+- Classification reads a sample, so a rare PII value in a harmlessly named column can be
+  missed. Output you ask for, such as `arsenal query` or `augur ask` results, is not masked.
 
-**How columns are classified.** First match wins: an entry in `sensitivity.yaml`; a sensitive
-name (`email`, `phone`, `card`, `account`, `password`, `token`, `address`, `birth`,
-`user_name`, `이메일`, `주소`, ...); a sample value matching an email, Korean mobile number,
-resident registration number, Luhn-valid card number or secret pattern (API keys, tokens,
-private keys), checked in text columns only, so a 19-digit id is not a card number; then, for
-strings, `categorical` (at most 50 distinct values that repeat) or `free_text`. Numbers, dates and booleans are `plain`. An Aquila dataset tagged `pii=true` has
-its free-text columns treated as `sensitive` by Augur. Augur classifies at `augur index`; after
-`sensitivity.yaml` changes, `augur ask` warns until you index again.
-
-**Limits.**
-
-- Classification samples. Augur, `arsenal peek` and Censor look at the most frequent values in
-  the first 10,000 rows; Pilum at up to 1,000 records, the ones being sent first. A rare PII
-  value in a harmlessly named column can be missed. Such a column comes out `free_text`: its
-  values still never go into an LLM prompt and `peek` masks known patterns in what it shows,
-  but Pilum would send it. Name such columns in `sensitivity.yaml`.
-- Account numbers are recognised by column name only; there is no value pattern for them.
-- Prompt-injection detection is a list of English and Korean phrases. Reworded instructions
-  get through. It hides text from previews and samples; it does not make text safe.
-- When the rules are unsure, LLM prompts get no values: only `categorical` samples are sent.
-
-**Not covered.**
-
-- Output you ask for: `arsenal query`, `gladius query`, `augur ask` results, the DuckDB CLI, or
-  an agent reading data files directly. Only `arsenal peek` masks. Your question to Augur and
-  the SQL it writes go to the model provider as written.
-- Error text from other commands. `arsenal run`, Gladius transforms, Pugio sources and Pilum
-  endpoint errors (beyond the credentials above) can quote data values, such as a value that
-  failed a cast or a response body that echoes the record.
-- Encryption at rest, access control, users and permissions.
-- Network-level blocking (firewall, proxy). The boundary covers DE Arsenal's own code paths,
-  not other programs, your UDFs or dbt and dlt projects run from it.
-- Classification by an LLM. The rules are deterministic; a column they miss is missed.
-- A log of what was sent. Nothing records which values reached a model or an endpoint.
-
-**Checking it with `censor`.**
-
-```bash
-censor audit . --tier standard --dispatch dispatch/alerts.yaml   # --dispatch is repeatable
-```
-
-The security dimension then lists, by column name and count only: `sensitivity.yaml` entries
-that label a sensitive-named column `plain` or `categorical` (warn, every tier); the columns
-each Pilum spec allows under `safety.allow_sensitive` (information; `--dispatch` needs `de-pilum`
-in Censor's environment, e.g. `uv tool install "de-arsenal[dispatch]" --with de-censor`); the sensitive columns in
-each data target (information, `standard`); and text values that look like prompt
-injection, in any text column including sensitive ones (warn in a project, `standard`). Details:
-[packages/censor/README.md](packages/censor/README.md#what-can-leave-egress).
-
-**`sensitivity.yaml`**, in the directory you run the command from (for Censor, the audited
-directory):
-
-```yaml
-columns:
-  "*.memo": sensitive             # any dataset: free text that holds phone numbers
-  "*.order_status": categorical   # let its values reach the Augur prompt
-  "*.coupon_code": free_text      # never send its values to an LLM
-  orders.email: sensitive         # one dataset
-  "orders_*.note": plain          # fnmatch pattern on the dataset name
-```
-
-Keys are `<dataset>.<column>`, matched case-insensitively; quote keys that start with `*`. The
-dataset part is named differently by each tool (Augur: the table name in `sources.yaml` or the
-Aquila dataset; `arsenal peek`: `--dataset`, else the last fixed directory before a glob, the file stem for a
-single file, or the table for `<file>.duckdb:<table>`; Pilum:
-the spec's `name`; Censor: the spec file or data target), so `*.<column>` keys are the ones
-that work everywhere. The most specific key wins. An unknown label or a malformed file stops
-the command with the file name. Upgrading from 0.8: [docs/upgrade-0.9.md](docs/upgrade-0.9.md).
-Design: [docs/plans/2026-12-02-data-egress-boundary-design.md](docs/plans/2026-12-02-data-egress-boundary-design.md).
+The table of what leaves and what is held back on each path, the classification rules, the
+limits and what is not covered are in [docs/security-model.md](docs/security-model.md).
 
 ## Tested on real data
 
@@ -413,156 +347,7 @@ what broke, and what is still unproven. Environment for the experiments: Linux, 
 | Silent data-loss bugs found by real data, all fixed | **5** (0.5.3: 2, 0.6.0: 3) |
 | Largest real load | 9.55M rows in 4.0 s; 19.7M rows transformed in 5.96 s |
 | A production database table through review and publish | 3,365 rows: 793 added, 2,559 updated and 0 removed between two real states |
-| Automated tests | 869, run in CI on Linux, macOS and Windows with Python 3.11 and 3.12; also weekly and on every pull request against the newest dependency releases (DuckDB 2.x included) |
-
-### Experiments
-
-**1. GitHub API, killed mid-run.** 169 commits, 5 per page, `kill -9` during the fetch.
-
-```text
-$ pugio status gh-commits.yaml        # right after kill -9
-done: 8
-running: 1
-$ pugio run gh-commits.yaml           # immediately
-error: pipeline 'gh-commits' is busy (lease held by pugio-6b4b… until 02:17:16)
-$ pugio run gh-commits.yaml           # after the lease expired
-done: fetched=26 written=26 skipped=8 quarantined=0
-$ pugio run gh-commits.yaml           # after completion
-done: fetched=1 written=0 skipped=34 quarantined=0      # 0.70s
-```
-
-The dead runner's lease blocked a second writer, the resume skipped the 8 finished
-pages, and the result was 169 rows with 169 distinct commit ids.
-
-**2. GitLab API, 9,554 issues over `Link`-header paging.** Killed after 8 seconds.
-
-```text
-$ pugio status gl-issues.yaml         # right after kill -9
-done: 6
-running: 1
-$ pugio run gl-issues.yaml            # resume
-done: fetched=90 written=90 skipped=0 quarantined=0
-$ count(*), count(DISTINCT id)  /  API header x-total
-9554, 9554  /  9554
-$ pugio run gl-issues.yaml            # after completion
-done: fetched=0 written=0 skipped=0 quarantined=0       # 0.44s
-```
-
-Link paging cannot know the next URL in advance, so the last cursor is stored with the
-state. The resume continued from it without re-requesting the 6 finished pages.
-96 pages, 39 MB, limited to 5 requests per second.
-
-**3. A messy public CSV through the validation gate.** World airports, 86,343 rows by
-13 columns: 87.7% of ICAO codes empty, names in several scripts, coordinates as a
-`"lat, lon"` string. Split into 7 files by continent, with 3 elevations in the EU file
-corrupted to `999999`.
-
-| Step | Result |
-|---|---|
-| First run | Only the EU file was quarantined, reason `max:elevation_ft=3`. The other 6 files loaded: 73,701 rows in 0.50 s |
-| After fixing the source | The 6 good files were skipped, only EU was reprocessed. 86,343 rows, equal to the source, no duplicate `ident` |
-| Transform | filter, derive (parse coordinates, feet to metres), dedup and select compiled to one CTE query: 0.29 s, 4,572 airports |
-| Sanity query | Highest airport: Daocheng Yading (DCY), 4,411 m, which matches the real one |
-
-**4. A stream killed six times.** A local cursor API (20,000 events, then 250 per
-second), `kill -9` every 0.8 to 2.5 seconds, six times, then a clean stop.
-
-```text
-$ hasta status orders.yaml            # right after a crash
-"status": "stalled", "reasons": ["a runner holds an expired lease (it likely died); it will be taken over"], "fence": 6
-$ count(*), count(DISTINCT id), min(id), max(id)
-rows=24000 distinct=24000 min=1 max=24000 gaps=0 dups=0
-```
-
-**5. NYC taxi trips, 19.7M rows across three schema generations** (2019, 2022, 2024).
-
-| What | Result |
-|---|---|
-| Schema change between runs (2022-01 then 2024-01) | Blocked by `schema_drift: block`, naming one renamed column and six type changes |
-| Bulk load with a crash (2024 Q1, 9.55M rows) | 4.0 s, about 2.4M rows per second. Killed after 5 of 10 units: no half-written file; after the resume the row count (9,554,778) and the `total_amount` sum (256,692,913.53) equal the source |
-| Transform over all five files | 19.7M rows in, 19.2M out, 5.96 s. `airport_fee` and `Airport_fee` were merged |
-
-**6. Benchmarks on other hardware** (synthetic data, warm cache, no network: an upper
-bound for the engine, not an expected production rate).
-
-| Workload | M3 Pro, 12 cores | Linux, 4 vCPU |
-|---|---:|---:|
-| Transform 1 GB, 13M rows of Parquet | 0.105 s | 0.376 s |
-| Stream 1M events | 2.99 s | 3.26 s |
-| Re-run a finished stream | 0.9 ms | 0.8 ms |
-
-**7. Natural language to SQL (Augur).** The same 34 evaluation cases on four models.
-Read a high score as "the evaluation set is too easy" (3 small tables), not as "the
-model is perfect".
-
-| Model | Correct | Failures |
-|---|---:|---|
-| `gemini-3.1-flash-lite` | 34 / 34 | none |
-| `claude-sonnet-5-5` | 30 / 34 | WRONG_SHAPE 2, WRONG_RESULT 1, UNANSWERABLE 1 |
-| `Qwen3.8-27B-4bit`, local | 31 / 34 | WRONG_RESULT 2, WRONG_SHAPE 1 |
-| `Qwen3-Coder-30B-A3B-Instruct-4bit`, local | 26 / 34 | WRONG_RESULT 6, EXEC_ERROR 2 |
-
-Sonnet's four misses are disagreements with the golden SQL more than wrong SQL: it
-returned extra columns twice, added a `status = 'paid'` filter to "revenue by category",
-and declared "orders that are COMPLETED" unanswerable instead of mapping it to `paid`
-(the trap that case is built to catch). 14,655 input and 2,545 output tokens for the run,
-no repairs.
-
-The local row is `augur eval --provider local` (0.8.1 from PyPI) against rapid-mlx on an
-M3 Pro with 36 GB, with no API key set: 193 seconds of model time for the 34 cases,
-13,163 input and 4,631 output tokens, 10 repairs, nothing sent off the machine. Its
-misses are mostly added conditions: a `status = 'paid'` filter on three questions that
-did not ask for one, a `GROUP BY status … LIMIT 1` on "how many orders in total", "signed
-up in 2025" written as an empty range (`> 2025-12-31 AND < 2026-01-01`), and `status =
-'completed'` for the COMPLETED trap. The two execution errors referred to tables by name
-(`FROM orders`) instead of by path, and the one repair did not fix them.
-
-Qwen3.8-27B is rapid-mlx's suggested model for a 36 GB Mac. On the same M3 Pro, with
-`rapid-mlx/Qwen3.8-27B-4bit-MTP-MLX`, it took 143 seconds of model time, 9,471 input and
-1,026 output tokens and one repair, and scored 31 / 34; a separate run of
-`mlx-community/Qwen3.8-27B-4bit` gave the same 31 with the same failure modes. Its three
-misses are the same kinds Sonnet made: extra `product_id` and `price`
-columns for "which products are software", a `status = 'paid'` filter on "revenue by
-category" (Sonnet added the same one), and `status = 'completed'` for the COMPLETED trap.
-Both local rows ran on the same machine, but each model ran once.
-
-**8. A production Cloudflare D1 table through `arsenal dataset`** (0.6.7 from PyPI). A
-catalog table of 3,365 rows and 20 columns, exported as a snapshot by key. Two real
-states of the table were published in turn; nothing was written to the database.
-
-| Step | Result |
-|---|---|
-| Publish the older state, preview the current one | 2,572 rows published; then 793 added, 0 removed, 2,559 updated |
-| Of the updates | 384 soft deletes (`active` 1 → 0), 43 renames, 86 that changed only a timestamp |
-| Export again with nothing changed | Byte-identical file, 0 changes |
-| Remove 2 rows and edit 2 in the local file | `removed` 2 and `updated` 2, naming keys and fields |
-| Null one column in every row of the JSONL snapshot | 0.6.7 refused it as a schema change. Fixed in 0.6.8: 2,458 updates |
-
-The real data had no hard deletes, so `removed` was exercised only on the local file.
-Details and the exporter: [examples/real-world/d1-snapshot](examples/real-world/d1-snapshot/README.md).
-
-### Bugs that only real data found
-
-Every one of these ended with exit code 0 and a success message.
-
-| Found | What happened | Evidence | Fixed in |
-|---|---|---|---|
-| The `github-issues` recipe fetched one page | `mode: offset` sent row offsets to a page-numbered parameter, so page 0 was followed by page 5. An e2e test had mocked `page=0` and pinned the bug as correct | 6 of 21 issues collected | 0.5.3: 21 of 21. That spec is now a validation error |
-| `NA` in a CSV became NULL depending on how files were split | pyarrow treats `NA` as a null token; a file whose column is all `NA` inferred the type `null` | 39,842 North American rows (46%) lost their `continent` | 0.5.3: only an empty cell is null |
-| The README's first four commands failed | The `csv-cleanup` recipe shipped no input, the ingest step reported success with 0 rows, and the transform died on a raw DuckDB error | exit 1 on a fresh install | 0.6.0: sample data ships; an empty input path is an error |
-| Leading zeros vanished from CSV columns | A zip code column was inferred as an integer | `01234` stored as `1234` | 0.6.0: such columns stay strings; `column_types` pins a type |
-| A plain CSV could not be loaded into Postgres | The sink refused dates, naive timestamps, small integers and all-empty columns | `unsupported arrow type` on a real Postgres 16 | 0.6.0: all four load |
-
-One more failed loudly instead of silently: `arsenal dataset` refused a JSONL snapshot whose
-column was empty in every row (experiment 8), fixed in 0.6.8.
-
-Two limits were confirmed and addressed in 0.6.0:
-
-- **Validation quarantined whole units.** With 1.2% bad rows spread over every chunk of
-  the NYC data, all 10 units were quarantined and 0 of 9.55M rows were loaded.
-  `on_violation: split` now loads the rows that pass and sets aside only the failing ones.
-- **Type differences between files of one run went unnoticed.** Pugio now warns and names
-  the files, and fails the run under `schema_drift: block`.
+| Automated tests | Over 2,000, run in CI on Linux, macOS and Windows with Python 3.11 and 3.12; also weekly and on every pull request against the newest dependency releases (DuckDB 2.x included) |
 
 ### What these runs do and do not show
 
@@ -577,18 +362,8 @@ Two limits were confirmed and addressed in 0.6.0:
 - **Not shown:** behaviour over time. Every run above is a single execution; nothing has
   run on a schedule for weeks.
 
-### How each sink was verified
-
-| Sink | Verified against | Not verified |
-|---|---|---|
-| Parquet (local) | Real files in every experiment above | |
-| DuckDB | Real DuckDB files in the test suite | |
-| Postgres | A real Postgres 16: idempotency, upsert, type round-trips; `arsenal dataset` publication replacing rows with views and grants kept, and a failed publication leaving both copies unchanged | Managed services (RDS, Aurora) |
-| Redshift (experimental) | `insert` path executed on Postgres, which accepts the same SQL; `copy` path through the statements it issues | **Any real Redshift cluster** |
-| Iceberg (experimental) | Real Iceberg tables with a SQLite catalog and a local warehouse | REST and Glue catalogs, S3, **reading back from Trino** |
-| `pugio ddl` for Trino | The printed statement only | **Running it in Trino** |
-| Pilum (experimental) | A local endpoint over real HTTP; a crash between response and ledger write is simulated in tests | Real third-party APIs, Slack |
-| Ballista | A kind cluster with 3 rows in CI: correctness only | A real cluster, any performance baseline |
+The eight experiments with their output, the bugs only real data found, and how each sink
+was verified are in [docs/real-data.md](docs/real-data.md).
 
 ## Documentation
 
@@ -599,6 +374,8 @@ Two limits were confirmed and addressed in 0.6.0:
 | [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | Agent skills: install, what each skill does, what was run |
 | [docs/reference/](docs/reference/) | Every YAML field, generated from the code |
 | [docs/08-limits.md](docs/08-limits.md) | Guarantees and non-guarantees |
+| [docs/security-model.md](docs/security-model.md) | What can leave the machine on each path, how columns are classified, limits |
+| [docs/real-data.md](docs/real-data.md) | The eight real-data experiments, the bugs they found, how each sink was verified |
 | [docs/11-real-data-experiments.md](docs/11-real-data-experiments.md) · [experiments/](experiments/real-data/README.md) | Results on real APIs and data (GitHub, GitLab, airports CSV, NYC taxi), bugs found, limits confirmed |
 | [examples/real-world/](examples/real-world/) | Specs for GitHub, Notion, Slack, Stripe and data.go.kr; the Cloudflare D1 snapshot exporter |
 | [examples/deploy/](examples/deploy/README.md) | Running on a schedule with cron, GitHub Actions or a container |
