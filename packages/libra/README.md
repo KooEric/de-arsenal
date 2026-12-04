@@ -2,6 +2,9 @@
 
 > The scales. Weigh what the old SQL and the new SQL produce, before you trust the change.
 
+**Experimental.** Commands and options may still change within 1.x; the rest of DE Arsenal
+follows the 1.0 stability promise.
+
 When an AI assistant (or a person) edits a SQL model, Libra runs the old and the new
 version inside your warehouse and reports how the results differ: row counts, empty and
 duplicate keys, keys that appear on only one side, how many values changed per column,
