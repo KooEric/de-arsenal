@@ -84,7 +84,8 @@ write or edit `sensitivity.yaml` to downgrade a column; ask the person.
 
 ## 4. Failures
 
-`pilum run` exits 1 when any record was not delivered. Read `pilum status`:
+`pilum run` exits 1 when any record was not delivered, and 2 when it could not run
+at all (bad spec, destination unavailable). Read `pilum status`:
 
 - 408, 429, 5xx and network errors are retried, then left queued for the next
   run, then parked as dead letters after `dlq.after_attempts` tries.

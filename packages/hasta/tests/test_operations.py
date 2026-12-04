@@ -264,7 +264,7 @@ def test_reset_refuses_while_a_runner_holds_the_lease(tmp_path: Path) -> None:
 
     result = cli.invoke(app, ["checkpoint", "reset", str(path), "--confirm"])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "live-runner" in result.output
     store = state(tmp_path)
     assert store.checkpoint("orders", "orders").generation == 0  # type: ignore[union-attr]

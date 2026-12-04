@@ -33,6 +33,11 @@ from gladius.loader import load_transform
 from pugio.cli import app as pugio_app
 from pugio.runner import run_pipeline as _pugio_run_pipeline
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(
     help="Data pipelines you can stop, rerun and review before they publish. "
     "Start with: init → run → query."
@@ -78,9 +83,9 @@ _RECIPES_DIRNAME = "recipes"
 
 
 def _fatal(e: ArsenalError) -> typer.Exit:
-    """ArsenalError → `error: {e}` 출력 + exit(1). 커맨드에서는 `raise _fatal(e) from e`로 사용."""
+    """Print `error: {e}` and return the tool-error exit. Use as `raise _fatal(e) from e`."""
     typer.echo(f"error: {e}", err=True)
-    return typer.Exit(1)
+    return typer.Exit(EXIT_TOOL_ERROR)
 
 
 def _available_recipes() -> list[str]:
@@ -311,7 +316,7 @@ def check(project: Path = Path(".")) -> None:
             typer.echo(f"skip   {distributed.transform.name}: distributed runs are not checked")
     if errors:
         typer.echo(f"{errors} file(s) with errors", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
     typer.echo("all specs valid")
 
 
@@ -334,7 +339,7 @@ def status(
             alert = summary["state"] != "published"
             dataset.emit({"project": proj_dir.name, "dataset": summary, "alert": alert})
             if alert:
-                raise typer.Exit(1)
+                raise typer.Exit(EXIT_FAILURES)
             return
         proj = load_project(proj_dir / "arsenal.yaml")
         _check_optional_tools(proj)
@@ -376,7 +381,7 @@ def status(
         payload["catalog"] = catalog
     typer.echo(json.dumps(payload, sort_keys=True, default=str))
     if payload["alert"]:
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command()
@@ -403,7 +408,7 @@ def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
                     typer.echo(line)
     else:
         typer.echo(f"error: unsupported --format: {fmt!r} (table | csv | jsonl)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
 
 
 @app.command()
@@ -458,7 +463,7 @@ def eval_(ctx: typer.Context) -> None:
         if e.name not in ("censor", "censor.cli"):
             raise  # Censor is installed but broken: show the real error, not an install hint
         typer.echo(INSTALL_HINT, err=True)
-        raise typer.Exit(2) from None
+        raise typer.Exit(EXIT_TOOL_ERROR) from None
     code = run_cli(["audit", *ctx.args])
     if code:
         raise typer.Exit(code)

@@ -237,7 +237,7 @@ def test_plan_warns_instead_of_refusing(cli_runner: CliRunner, spec_file_with_em
 
 def test_cli_run_refuses_with_one_line(cli_runner: CliRunner, spec_file_with_email: Path) -> None:
     result = cli_runner.invoke(app, ["run", str(spec_file_with_email)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "allow_sensitive" in result.output and "kim@example.com" not in result.output
 
 

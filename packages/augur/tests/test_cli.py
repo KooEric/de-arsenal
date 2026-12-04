@@ -76,17 +76,17 @@ def test_ask_non_select_exits_1(
     assert "NON_SELECT" in result.output
 
 
-def test_ask_without_catalog_exits_1(tmp_path: Path) -> None:
+def test_ask_without_catalog_exits_2(tmp_path: Path) -> None:
     result = runner.invoke(cli.app, ["ask", "q", "--catalog", str(tmp_path / "missing.json")])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "augur index" in result.output
 
 
-def test_index_bad_sources_exits_1(tmp_path: Path) -> None:
+def test_index_bad_sources_exits_2(tmp_path: Path) -> None:
     bad = tmp_path / "sources.yaml"
     bad.write_text("nothing: here\n", encoding="utf-8")
     result = runner.invoke(cli.app, ["index", str(bad), "--catalog", str(tmp_path / "c.json")])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
 
 
 def test_eval_and_report(tmp_path: Path, data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:

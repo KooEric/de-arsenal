@@ -2,7 +2,7 @@
 
 Each run transfers its own data interval: ``--start`` is the interval start date and
 ``--end`` the interval end date (exclusive), so a run loads exactly one day and a
-backfill loads each day once. ``pugio transfer`` exits 1 on any failure, the task
+backfill loads each day once. ``pugio transfer`` exits 2 on any failure, the task
 fails, and Airflow retries it; a retry resumes where the last attempt stopped.
 
 Secrets are read from Airflow connections when the task runs, registered with the

@@ -15,6 +15,11 @@ from arsenal.dataset_postgres import parse_target, publish
 from arsenal_core.errors import FatalError
 from gladius.compile.ident import quote_ident
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Review what new files change in a dataset, then publish it.")
 STORE = Path(".arsenal/dataset.duckdb")
 EXCEL_SUFFIXES = frozenset({".xlsx", ".xlsm", ".xlsb", ".xls"})
@@ -394,7 +399,7 @@ def handle(apply: bool, **opts: Any) -> None:
         emit(execute(apply, **opts))
     except (FatalError, OSError, duckdb.Error) as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
 
 
 @app.command()
@@ -464,7 +469,7 @@ def status() -> None:
         report = status_report()
     except duckdb.Error as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     emit(report)
     if report["state"] != "published":
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)

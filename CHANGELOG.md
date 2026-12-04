@@ -29,6 +29,15 @@ minor.
 
 ### Changed
 
+- **Exit codes are the same in every tool: 0 ok, 1 the check found a problem, 2 the command
+  could not run.** Censor and Vigil already worked this way. `arsenal`, `pugio`, `de-gladius`,
+  `de-hasta`, `de-onager`, `de-pilum`, `de-aquila`, `de-ballista` and `de-augur` exited 1 for
+  every failure; they now exit 2 for a bad spec, a missing file, an unreachable source, a wrong
+  option or a failed run, and keep 1 for the checks listed in
+  [docs/exit-codes.md](docs/exit-codes.md) (stale data, a failed pipeline in `arsenal status`,
+  an undelivered record in `pilum run`, and so on). A scheduler that fails a task on any
+  non-zero exit needs no change. A script that tests for exactly `1` to detect a failed run has
+  to test for non-zero.
 - CLI help for `arsenal`, `arsenal dataset`, `pugio`, `gladius` and `augur` is in English
   throughout; it was part Korean. Commands, options and output are unchanged.
 - PyPI descriptions of `pugio`, `de-gladius` and `de-augur` are in English. `de-scorpio` and

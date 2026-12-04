@@ -29,6 +29,11 @@ from augur.keys import (
 )
 from augur.llm import Provider, needs_api_key, provider_from_name
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Augur — questions in plain words to SQL, with an eval harness.")
 
 
@@ -66,7 +71,7 @@ def _provider(name: str, model: str | None) -> Provider:
 
 def _fail(e: Exception) -> t.NoReturn:
     typer.echo(f"error: {e}", err=True)
-    raise typer.Exit(1) from e
+    raise typer.Exit(EXIT_TOOL_ERROR) from e
 
 
 def _load_catalog(path: Path) -> Catalog:
@@ -156,7 +161,7 @@ def ask_cmd(
         typer.echo(f"-- retrieved: {trace.retrieved_tables}\n{trace.sql}\n", err=True)
     if trace.error:
         typer.echo(f"error: {trace.error}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
     for row in rows:
         typer.echo(json.dumps([str(v) for v in row], ensure_ascii=False))
 

@@ -21,6 +21,10 @@ from gladius.engine import run_transform
 from gladius.engine import show as show_table
 from gladius.loader import load_transform
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(help="Gladius — YAML transforms compiled to DuckDB SQL, and ad-hoc queries.")
 
 
@@ -45,7 +49,7 @@ def compile_cmd(spec_path: Path) -> None:
         sql = compile_sql(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(sql)
 
 
@@ -57,7 +61,7 @@ def run_cmd(spec_path: Path) -> None:
         out = run_transform(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(f"done: {out}")
 
 
@@ -73,7 +77,7 @@ def query_cmd(
         result = run_query(effective_sql)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
 
     if fmt == "table":
         show_table(result)
@@ -86,7 +90,7 @@ def query_cmd(
             typer.echo(json.dumps(row))
     else:
         typer.echo(f"error: unsupported --format: {fmt!r} (table | csv | jsonl)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
 
 
 if __name__ == "__main__":
