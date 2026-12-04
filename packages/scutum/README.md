@@ -25,8 +25,10 @@ when `nullable` is false; columns outside the contract are violations unless
 `allow_extra=True`. Pugio applies it through a pipeline's `contract` block, with a block,
 quarantine or warn policy.
 
-`FileLock` creates a lock file with `O_EXCL` and retries with backoff. It does not detect a
-lock left behind by a process that was killed; remove that file by hand.
+`FileLock` creates a lock file with `O_EXCL` and retries with backoff. The file records its
+owner's process id and host, and a lock whose owner no longer runs on the same host is taken
+over. On Windows, and for an owner on another host, a lock left behind by a killed process
+has to be removed by hand.
 
 The distribution is `de-scutum`; the import name is `scutum`.
 Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme).
