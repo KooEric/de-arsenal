@@ -93,6 +93,7 @@ class Report:
     schema: dict[str, Any]
     keys: dict[str, int] | None = None
     changes: dict[str, Any] | None = None
+    likely_causes: dict[str, Any] | None = None
 
     def metrics(self) -> dict[str, float]:
         """Flat numbers that --fail-on conditions refer to."""

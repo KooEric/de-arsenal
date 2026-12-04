@@ -24,6 +24,11 @@ minor.
   warehouse and the report says so. `--git REF` compares a file with its committed version,
   `--fail-on 'dup_keys>0'` sets exit 1, and `--format json|markdown` suits agents and pull
   requests.
+- `libra diff --arche DIR [--arche-base DIR]` reads an arche run (`columns.json`,
+  `changes.json`) and links each difference to the SQL line that likely caused it: changed
+  columns to the line that redefined them, new duplicate keys to added JOIN or GROUP BY keys,
+  keys appearing or disappearing to filters and JOIN keys. Links are labelled as candidates,
+  not proof.
 - Agent guide `verify` (twelfth guide): run `libra diff` after every SQL edit and report the
   numbers before calling the change done.
 

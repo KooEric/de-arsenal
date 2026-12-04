@@ -46,6 +46,10 @@ Read the JSON `metrics` and say what changed in numbers, before saying the chang
 - `verified: false` means that engine has not been run against a real warehouse yet;
   say so when you report.
 
+When arche is installed, run it on the head and base commits first and pass
+`--arche <head-run> --arche-base <base-run>`: each difference then carries a
+`likely` file:line. Quote it as a likely cause, not a proven one.
+
 If the numbers show an unintended change, fix the SQL and run `libra diff` again. Do not
 report the edit as finished on a hunch.
 

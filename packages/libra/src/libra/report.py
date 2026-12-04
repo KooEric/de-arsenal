@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from arsenal_core.errors import FatalError
+from libra.attribution import cause_text
 from libra.compare import Report
 
 CONDITION = re.compile(r"^\s*([a-z_]+)\s*(>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?)\s*$")
@@ -81,6 +82,12 @@ def _delta(before: Any, after: Any) -> str:
     return ""
 
 
+def _causes(report: Report, group: str, name: str) -> list[tuple[str, str]]:
+    block = report.likely_causes or {}
+    found: list[dict[str, Any]] = block.get(group, {}).get(name, [])
+    return [("", f"<- {cause_text(c)}") for c in found]
+
+
 def lines(report: Report) -> list[tuple[str, str]]:
     """(label, value) pairs shared by the text and Markdown renderers."""
     b, a = report.before, report.after
@@ -88,10 +95,13 @@ def lines(report: Report) -> list[tuple[str, str]]:
     if report.key:
         key = ", ".join(report.key)
         out.append((f"{key} duplicates", f"{_n(b.duplicate_keys)} -> {_n(a.duplicate_keys)}"))
+        out += _causes(report, "rows", "dup_keys")
         out.append((f"{key} empty", f"{_n(b.null_keys)} -> {_n(a.null_keys)}"))
     if report.keys is not None:
         out.append(("keys only before", _n(report.keys["only_before"])))
+        out += _causes(report, "rows", "only_before")
         out.append(("keys only after", _n(report.keys["only_after"])))
+        out += _causes(report, "rows", "only_after")
     if report.changes is not None:
         compared = report.changes["compared_keys"]
         out.append(
@@ -105,14 +115,18 @@ def lines(report: Report) -> list[tuple[str, str]]:
                 old, new = b.columns[name].get("sum"), a.columns[name].get("sum")
                 totals = f", total {_n(old)} -> {_n(new)}" if old is not None else ""
                 out.append((f"  {name}", f"{_n(count)} changed{totals}"))
+                out += _causes(report, "columns", name)
         for name in report.changes["not_compared"]:
             out.append((f"  {name}", "type changed, values not compared"))
     for column in report.schema["added"]:
         out.append(("column added", f"{column['name']} ({column['type']})"))
+        out += _causes(report, "columns", column["name"])
     for column in report.schema["removed"]:
         out.append(("column removed", f"{column['name']} ({column['type']})"))
+        out += _causes(report, "columns", column["name"])
     for column in report.schema["retyped"]:
         out.append(("column retyped", f"{column['name']} {column['before']} -> {column['after']}"))
+        out += _causes(report, "columns", column["name"])
     return out
 
 
@@ -132,12 +146,16 @@ def to_text(report: Report, failures: list[str]) -> str:
     width = max(len(label) for label, _ in rows)
     body = [f"{label.ljust(width)}  {value}" for label, value in rows]
     tail = [f"FAILED: {f}" for f in failures]
+    if report.likely_causes is not None:
+        body += ["", f"Links marked likely are {report.likely_causes['note']}."]
     return "\n".join([*_header(report), "", *body, *([""] + tail if tail else [])])
 
 
 def to_markdown(report: Report, failures: list[str]) -> str:
     out = ["### libra diff", "", *[f"- {h}" for h in _header(report)], "", "| | |", "|---|---|"]
     out += [f"| {label.strip()} | {value} |" for label, value in lines(report)]
+    if report.likely_causes is not None:
+        out += ["", f"_Links marked likely are {report.likely_causes['note']}._"]
     if failures:
         out += ["", *[f"**Failed:** `{f}`" for f in failures]]
     return "\n".join(out)

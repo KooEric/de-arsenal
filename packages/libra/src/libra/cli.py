@@ -11,6 +11,7 @@ import typer
 from arsenal_core.errors import ArsenalError, FatalError
 from arsenal_core.version import version_callback
 from libra import __version__
+from libra.attribution import attribute
 from libra.compare import Query, run
 from libra.engines import DEFAULT_TIMEOUT_SECONDS, connect
 from libra.report import failed, parse_conditions, to_json, to_markdown, to_text
@@ -80,6 +81,16 @@ def diff(
         typer.Option("--fail-on", help="Exit 1 when this holds, e.g. 'dup_keys>0'. Repeatable."),
     ] = None,
     output: Annotated[Format, typer.Option("--format", help="Report format.")] = Format.text,
+    arche: Annotated[
+        Path | None,
+        typer.Option(
+            "--arche", help="arche run folder (changes.json, columns.json) for the change."
+        ),
+    ] = None,
+    arche_base: Annotated[
+        Path | None,
+        typer.Option("--arche-base", help="arche run folder for the old commit, for exact links."),
+    ] = None,
     timeout: Annotated[
         int, typer.Option("--timeout", help="Seconds a warehouse query may run.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -103,6 +114,10 @@ def diff(
             )
         finally:
             warehouse.close()
+        if arche is not None:
+            report.likely_causes = attribute(report, arche, arche_base, sql or after)
+        elif arche_base is not None:
+            raise FatalError("--arche-base needs --arche")
         failures = failed(report, conditions)
     except ArsenalError as e:
         typer.echo(f"libra: {e}", err=True)

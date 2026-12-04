@@ -27,6 +27,8 @@ libra diff --before old.sql --after new.sql --key order_id --database warehouse.
 | `--where COND` | Apply a condition to both results, to limit the cost |
 | `--fail-on 'dup_keys>0'` | Exit 1 when a condition holds. Repeatable, or comma-separated |
 | `--format text\|json\|markdown` | Markdown suits a pull request comment; JSON suits an agent |
+| `--arche DIR` | Point each difference at the SQL line that likely caused it, from an arche run (below) |
+| `--arche-base DIR` | arche run of the old commit, so only JOINs, filters and GROUP BYs the change added or removed are named |
 | `--timeout SECONDS` | Statement timeout set on the warehouse session (default 600) |
 
 `--fail-on` metrics: `rows_before`, `rows_after`, `rows_delta`, `null_keys`,
@@ -34,6 +36,37 @@ libra diff --before old.sql --after new.sql --key order_id --database warehouse.
 `in_both`, `changed_rows`, `columns_added`, `columns_removed`, `columns_retyped`.
 
 Exit codes: 0 no condition held, 1 a `--fail-on` condition held, 2 tool error.
+
+## Which line caused it (with arche)
+
+[arche](https://github.com/KooEric/arche) reads SQL statically and records column lineage
+with source lines. Give Libra an arche run of the changed repo and the report names the
+line behind each difference:
+
+```bash
+python3 -B arche/scripts/arche.py . --out /tmp/arche-head            # head commit
+git worktree add /tmp/base main && python3 -B arche/scripts/arche.py /tmp/base --out /tmp/arche-base
+python3 -B arche/scripts/changes.py --out /tmp/arche-head --base main --head HEAD --base-out /tmp/arche-base
+
+libra diff models/orders.sql --git main --key order_id \
+  --arche /tmp/arche-head --arche-base /tmp/arche-base
+```
+
+```text
+order_id duplicates       0 -> 173
+                          <- likely models/orders.sql:7 (added: JOIN key orders.order_id, refunds.order_id)
+column added              discount_rate (DECIMAL(2,1))
+                          <- likely models/orders.sql:5 (added: 0.1 AS discount_rate)
+column retyped            amount DECIMAL(22,1) -> DECIMAL(23,1)
+                          <- likely models/orders.sql:3 (redefined: o.amount + COALESCE(r.fee, 0) AS amount)
+```
+
+- A column that changed is linked to the line where arche saw it added, removed or redefined.
+- More duplicate keys are linked to JOIN and GROUP BY keys the change added or removed; keys
+  appearing or disappearing are linked to filters and JOIN keys.
+- These are candidates from static analysis, never proof, and the report says so. Without
+  `--arche-base`, every JOIN, filter and GROUP BY in the file is listed as `present`.
+- Only arche's output files are read; arche is not a dependency.
 
 ## Connections
 
