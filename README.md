@@ -188,14 +188,18 @@ The agent skills inspect the data, write the specs, run them and report in row c
 The specs stay ordinary YAML: you can edit them by hand, and `arsenal check` validates
 every spec without running anything.
 
-```text
-/plugin marketplace add KooEric/de-arsenal
-/plugin install de-arsenal@de-arsenal
-```
+Install the CLI once on the machine that runs the work, then add the skills to your agent:
 
-That installs twelve skills in Claude Code, one per pipeline stage: `start`, `ingest`,
+| Where | Type this |
+|---|---|
+| Terminal (the CLI) | `uv tool install de-arsenal` (or `pip install de-arsenal`) |
+| Claude Code | `/plugin marketplace add KooEric/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
+| Codex | `$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal` |
+
+Then say what you want in a new session. The Claude Code plugin installs twelve skills, one per pipeline stage: `start`, `ingest`,
 `stream`, `transform`, `dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`
-and `doctor`. The same guides build into a portable skill for ChatGPT, Claude and Codex, and
+and `doctor`. Codex gets the same guides as one skill, `skills/de-arsenal/`, which is built
+from them. They also build into a skill ZIP for ChatGPT and Claude uploads, and
 into an `AGENTS.md` and Cursor rules for Codex, Cursor, Copilot and agents driven by a
 local model. Setup, and what has and has not been run, are in
 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md). For recurring work, keep
