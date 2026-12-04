@@ -21,7 +21,11 @@ from gladius.engine import run_transform
 from gladius.engine import show as show_table
 from gladius.loader import load_transform
 
-app = typer.Typer(help="Gladius — 변환·쿼리. 선언이 SQL로 컴파일된다.")
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_TOOL_ERROR = 2
+
+app = typer.Typer(help="Gladius — YAML transforms compiled to DuckDB SQL, and ad-hoc queries.")
 
 
 @app.callback()
@@ -39,25 +43,25 @@ def main(
 
 @app.command(name="compile")
 def compile_cmd(spec_path: Path) -> None:
-    """변환 스펙이 생성할 SQL을 출력한다 (실행하지 않음)."""
+    """Print the SQL a transform spec compiles to. Runs nothing."""
     try:
         spec = load_transform(spec_path)
         sql = compile_sql(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(sql)
 
 
 @app.command(name="run")
 def run_cmd(spec_path: Path) -> None:
-    """변환 실행: Parquet in → DuckDB → Parquet out."""
+    """Run a transform: Parquet in, DuckDB, Parquet out."""
     try:
         spec = load_transform(spec_path)
         out = run_transform(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(f"done: {out}")
 
 
@@ -65,15 +69,15 @@ def run_cmd(spec_path: Path) -> None:
 def query_cmd(
     sql: str,
     fmt: str = typer.Option("table", "--format", help="table | csv | jsonl"),
-    limit: int = typer.Option(0, help="0 = 제한 없음"),
+    limit: int = typer.Option(0, help="Maximum rows to show; 0 shows all."),
 ) -> None:
-    """수집·변환 결과 Parquet에 즉석 SQL (미니 DWH)."""
+    """Run SQL over the ingested and transformed Parquet files."""
     effective_sql = sql if limit <= 0 else f"SELECT * FROM ({sql}) AS _gladius_query LIMIT {limit}"
     try:
         result = run_query(effective_sql)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
 
     if fmt == "table":
         show_table(result)
@@ -86,7 +90,7 @@ def query_cmd(
             typer.echo(json.dumps(row))
     else:
         typer.echo(f"error: unsupported --format: {fmt!r} (table | csv | jsonl)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
 
 
 if __name__ == "__main__":

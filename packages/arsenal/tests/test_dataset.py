@@ -26,9 +26,9 @@ def test_sensor_revisions_and_recovery(tmp_path: Path, monkeypatch: pytest.Monke
     ]
     runner = CliRunner()
 
-    def command(*args: str, success: bool = True) -> str:
+    def command(*args: str, code: int = 0) -> str:
         result = runner.invoke(app, list(args))
-        assert result.exit_code == (0 if success else 1), (result.output, result.exception)
+        assert result.exit_code == code, (result.output, result.exception)
         return result.output
 
     def report(*args: str) -> dict[str, Any]:
@@ -47,8 +47,8 @@ def test_sensor_revisions_and_recovery(tmp_path: Path, monkeypatch: pytest.Monke
     assert update["files"] == {"new.csv": "new", "sensor.csv": "revised"}
     assert update["changes"]["updated"]["examples"][0]["before"]["reading"] == "2"
     assert update["changes"]["added"]["count"] == 1
-    command("dataset", "apply", "--expect", same["version"], success=False)
-    failed = json.loads(command("status", success=False))["dataset"]
+    command("dataset", "apply", "--expect", same["version"], code=2)
+    failed = json.loads(command("status", code=1))["dataset"]
     assert failed["state"] == "failed" and failed["result"]["rows"] == 1
     assert failed["last_success"] and failed["recovery"]
     report("apply", "--expect", update["version"])
@@ -58,8 +58,8 @@ def test_sensor_revisions_and_recovery(tmp_path: Path, monkeypatch: pytest.Monke
     source.unlink()
     assert report("preview")["changes"]["removed"]["count"] == 1
     (tmp_path / "new.csv").unlink()
-    command("dataset", "apply", success=False)
-    assert "입력 파일" in json.loads(command("status", success=False))["dataset"]["error"]
+    command("dataset", "apply", code=2)
+    assert "no input file" in json.loads(command("status", code=1))["dataset"]["error"]
 
 
 def test_events_without_identifiers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,7 +89,7 @@ def test_parquet_schema_change_preserves_publication(
     assert json.loads(published.output)["changes"]["added"]["examples"] == [{"sample": 7}]
     with duckdb.connect() as db:
         db.execute("COPY (SELECT 'outage' AS event) TO 'b.parquet'")
-    assert runner.invoke(app, ["dataset", "apply"]).exit_code == 1
+    assert runner.invoke(app, ["dataset", "apply"]).exit_code == 2
     result = runner.invoke(
         app,
         [
@@ -171,8 +171,8 @@ def test_jsonl_real_type_change_is_still_refused(
     )
     _jsonl(snapshot, [{"id": "a", "fee": "free"}])
     refused = runner.invoke(app, ["dataset", "apply"])
-    assert refused.exit_code == 1
-    assert "자료형" in refused.output
+    assert refused.exit_code == 2
+    assert "different columns or types" in refused.output
     assert _published_types()["fee"] == "BIGINT"
     with duckdb.connect(".arsenal/dataset.duckdb", read_only=True) as db:
         assert db.execute("SELECT fee FROM published").fetchall() == [(100,)]
@@ -191,7 +191,7 @@ def test_jsonl_files_of_one_snapshot_may_differ_in_an_empty_column(
     assert json.loads(result.output)["result"]["rows"] == 3
     assert _published_types()["fee"] == "BIGINT"
     _jsonl(tmp_path / "part-3.jsonl", [{"id": "c", "fee": "free"}])
-    assert runner.invoke(app, ["dataset", "apply"]).exit_code == 1
+    assert runner.invoke(app, ["dataset", "apply"]).exit_code == 2
 
 
 def _workbook(path: Path, rows: list[list[Any]]) -> None:
@@ -203,10 +203,10 @@ def _workbook(path: Path, rows: list[list[Any]]) -> None:
     book.save(path)
 
 
-def _dataset(*args: str, success: bool = True) -> dict[str, Any]:
+def _dataset(*args: str, code: int = 0) -> dict[str, Any]:
     result = CliRunner().invoke(app, ["dataset", *args])
-    assert result.exit_code == (0 if success else 1), (result.output, result.exception)
-    return json.loads(result.output) if success else {"output": result.output}
+    assert result.exit_code == code, (result.output, result.exception)
+    return json.loads(result.output) if code == 0 else {"output": result.output}
 
 
 def test_excel_ledger_is_read_as_text_and_diffed_by_key(
@@ -260,7 +260,7 @@ def test_unreadable_workbook_names_the_file(
     pytest.importorskip("fastexcel")
     monkeypatch.chdir(tmp_path)
     (tmp_path / "broken.xlsb").write_bytes(b"not a workbook")
-    result = _dataset("preview", "--files", "*.xlsb", success=False)
+    result = _dataset("preview", "--files", "*.xlsb", code=2)
     assert "broken.xlsb" in result["output"]
 
 
@@ -268,7 +268,7 @@ def test_excel_and_csv_cannot_be_mixed(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.chdir(tmp_path)
     (tmp_path / "a.csv").write_text("id\n1\n")
     (tmp_path / "b.xlsx").write_bytes(b"x")
-    result = _dataset("preview", "--files", "*.*", success=False)
+    result = _dataset("preview", "--files", "*.*", code=2)
     assert "Excel" in result["output"]
 
 
@@ -278,7 +278,7 @@ def test_excel_without_extra_says_how_to_install(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setitem(sys.modules, "fastexcel", None)
     (tmp_path / "ledger.xlsx").write_bytes(b"x")
-    result = _dataset("preview", "--files", "*.xlsx", success=False)
+    result = _dataset("preview", "--files", "*.xlsx", code=2)
     assert "de-arsenal[excel]" in result["output"]
 
 
@@ -295,7 +295,7 @@ def test_postgres_target_needs_schema_table_and_dsn_env(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "a.csv").write_text("id\n1\n")
-    result = _dataset("preview", "--files", "*.csv", *args, success=False)
+    result = _dataset("preview", "--files", "*.csv", *args, code=2)
     assert "--postgres" in result["output"]
 
 
@@ -306,7 +306,7 @@ def test_postgres_dsn_env_must_be_set_before_apply(
     monkeypatch.delenv("ARSENAL_UNSET_PG", raising=False)
     (tmp_path / "a.csv").write_text("id\n1\n")
     args = ["--postgres-table", "ledger.t", "--postgres-dsn-env", "ARSENAL_UNSET_PG"]
-    result = _dataset("apply", "--files", "*.csv", *args, success=False)
+    result = _dataset("apply", "--files", "*.csv", *args, code=2)
     assert "ARSENAL_UNSET_PG" in result["output"]
     status = json.loads(CliRunner().invoke(app, ["status"]).output)["dataset"]
     assert status["state"] == "failed"

@@ -88,7 +88,7 @@ def test_cli_prints_ddl_after_a_run(tmp_path: Path) -> None:
     spec_path = _pipeline(tmp_path, {"type": "parquet", "path": str(out)})
 
     before = runner.invoke(app, ["ddl", str(spec_path)])
-    assert before.exit_code == 1 and "run the pipeline once first" in before.output
+    assert before.exit_code == 2 and "run the pipeline once first" in before.output
 
     assert runner.invoke(app, ["run", str(spec_path)]).exit_code == 0
     result = runner.invoke(app, ["ddl", str(spec_path), "--schema", "analytics"])
@@ -104,4 +104,4 @@ def test_cli_prints_ddl_after_a_run(tmp_path: Path) -> None:
 def test_cli_refuses_other_sinks(tmp_path: Path) -> None:
     sink = {"type": "duckdb", "path": str(tmp_path / "o.duckdb"), "table": "t", "merge_key": ["id"]}
     result = runner.invoke(app, ["ddl", str(_pipeline(tmp_path, sink))])
-    assert result.exit_code == 1 and "describes a parquet sink" in result.output
+    assert result.exit_code == 2 and "describes a parquet sink" in result.output

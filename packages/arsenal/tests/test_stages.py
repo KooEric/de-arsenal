@@ -107,7 +107,7 @@ def test_missing_extra_names_the_install_command_before_running_anything(
 
     result = runner.invoke(app, ["run", "--project", str(tmp_path)])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert f"de-arsenal[{extra}]" in result.output
     assert ran == []  # nothing half-ran
 

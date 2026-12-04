@@ -33,7 +33,7 @@ destination:
 ```bash
 pip install de-pilum
 pilum plan churn.yaml       # counts and sample keys; sends nothing, writes nothing
-pilum run churn.yaml        # exits 1 if any record was not delivered
+pilum run churn.yaml        # exits 1 if any record was not delivered, 2 if it could not run
 pilum status churn.yaml     # ledger size, last run, dead letters; exits 1 on alerts
 pilum replay churn.yaml     # put dead letters back in line for the next run
 pilum reset churn.yaml --confirm   # forget what was sent; next run sends everything

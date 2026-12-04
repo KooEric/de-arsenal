@@ -99,7 +99,7 @@ def test_run_executes_dbt_reference_after_pipelines(
 
 def test_run_bad_manifest_exits_with_clean_error(tmp_path: Path) -> None:
     result = runner.invoke(app, ["run", "--project", str(tmp_path)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
     assert "Traceback" not in result.output
 
@@ -109,7 +109,7 @@ def test_run_missing_pipeline_spec_exits_clean_and_names_file(tmp_path: Path) ->
     (tmp_path / "arsenal.yaml").write_text(MANIFEST, encoding="utf-8")
     # collect.yaml intentionally not created
     result = runner.invoke(app, ["run", "--project", str(tmp_path)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert result.output.startswith("error:")
     assert "Traceback" not in result.output
     assert "collect.yaml" in result.output
@@ -130,7 +130,7 @@ def test_run_missing_transform_spec_exits_clean_and_names_file(
     monkeypatch.setattr("arsenal.cli._run_pipeline", fake_run_pipeline)
     # transform.yaml intentionally not created
     result = runner.invoke(app, ["run", "--project", str(tmp_path)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert result.output.startswith("error:")
     assert "Traceback" not in result.output
     assert "transform.yaml" in result.output
@@ -152,7 +152,7 @@ def test_init_refuses_to_overwrite_existing_files(tmp_path: Path) -> None:
     dest.mkdir()
     (dest / "arsenal.yaml").write_text("keep me", encoding="utf-8")
     result = runner.invoke(app, ["init", "csv-cleanup", "--dest", str(dest)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
     assert (dest / "arsenal.yaml").read_text(encoding="utf-8") == "keep me"
     assert not (dest / "collect.yaml").exists()  # 부분 복사 없음 — 전부 아니면 전무
@@ -167,14 +167,14 @@ def test_init_list_prints_available_recipes() -> None:
 
 def test_init_unknown_recipe_lists_available(tmp_path: Path) -> None:
     result = runner.invoke(app, ["init", "does-not-exist", "--dest", str(tmp_path / "x")])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
     assert "github-issues" in result.output
 
 
 def test_init_without_recipe_or_list_is_a_clean_error() -> None:
     result = runner.invoke(app, ["init"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
 
 
@@ -197,7 +197,7 @@ def test_query_wraps_arsenal_error_as_clean_exit(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr("gladius.engine.query", boom)
     result = runner.invoke(app, ["query", "not sql"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error: bad sql" in result.output
 
 
@@ -238,7 +238,7 @@ def test_query_format_unsupported_is_clean_error(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr("gladius.engine.query", fake_query)
     result = runner.invoke(app, ["query", "SELECT 1", "--format", "bogus"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
     assert "bogus" in result.output
 

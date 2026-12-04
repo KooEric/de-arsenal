@@ -75,7 +75,7 @@ def test_index_reads_aquila_and_reports_a_missing_catalog(tmp_path: Path, data_d
     assert [t.table for t in Catalog.load(out).tables] == sorted(TABLE_NAMES)
 
     missing = runner.invoke(cli.app, ["index", "--aquila", str(tmp_path / "nope.db")])
-    assert missing.exit_code == 1 and "aquila catalog not found" in missing.output
+    assert missing.exit_code == 2 and "aquila catalog not found" in missing.output
     with pytest.raises(FatalError):
         tables_from_aquila(tmp_path / "nope.db")
 
@@ -86,7 +86,7 @@ def test_index_without_sources_or_catalog_explains_both_options(
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(cli.app, ["index"])
 
-    assert result.exit_code == 1 and "--aquila" in result.output
+    assert result.exit_code == 2 and "--aquila" in result.output
 
 
 def test_pii_tag_read_from_aquila(aquila_db_with_pii_tag: Path) -> None:

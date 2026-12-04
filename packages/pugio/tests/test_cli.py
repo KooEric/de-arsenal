@@ -84,5 +84,5 @@ def test_invalid_spec_exits_nonzero(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("name: x\n", encoding="utf-8")
     result = runner.invoke(app, ["run", str(bad)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "source" in result.output  # 어떤 필드가 문제인지 보인다
