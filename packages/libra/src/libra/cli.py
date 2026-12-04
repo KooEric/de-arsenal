@@ -1,0 +1,123 @@
+"""libra CLI. The report goes to stdout. Exit 0 ok, 1 a --fail-on condition held, 2 tool error."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from arsenal_core.errors import ArsenalError, FatalError
+from arsenal_core.version import version_callback
+from libra import __version__
+from libra.compare import Query, run
+from libra.engines import DEFAULT_TIMEOUT_SECONDS, connect
+from libra.report import failed, parse_conditions, to_json, to_markdown, to_text
+from libra.sources import clean, load_pair
+
+app = typer.Typer(
+    help="Libra — compare what old and new SQL produce, inside the warehouse, in aggregate.",
+    no_args_is_help=True,
+)
+
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
+
+class Engine(StrEnum):
+    duckdb = "duckdb"
+    databricks = "databricks"
+    snowflake = "snowflake"
+
+
+class Format(StrEnum):
+    text = "text"
+    json = "json"
+    markdown = "markdown"
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=version_callback("de-libra", __version__),
+        is_eager=True,
+        help="Print the version and exit.",
+    ),
+) -> None:
+    """Libra — compare what old and new SQL produce, inside the warehouse, in aggregate."""
+    del version
+
+
+@app.command()
+def diff(
+    sql: Annotated[
+        Path | None, typer.Argument(help="SQL file to compare with its --git version.")
+    ] = None,
+    git: Annotated[
+        str | None, typer.Option("--git", help="Compare SQL with its version at this ref.")
+    ] = None,
+    before: Annotated[Path | None, typer.Option("--before", help="Old SQL file.")] = None,
+    after: Annotated[Path | None, typer.Option("--after", help="New SQL file.")] = None,
+    key: Annotated[
+        list[str] | None,
+        typer.Option("--key", help="Column that identifies a row. Repeat for a composite key."),
+    ] = None,
+    engine: Annotated[Engine, typer.Option("--engine", help="Where to run both queries.")] = (
+        Engine.duckdb
+    ),
+    database: Annotated[
+        str | None, typer.Option("--database", help="DuckDB database file (read-only).")
+    ] = None,
+    where: Annotated[
+        str | None,
+        typer.Option("--where", help="Condition applied to both results, to limit cost."),
+    ] = None,
+    fail_on: Annotated[
+        list[str] | None,
+        typer.Option("--fail-on", help="Exit 1 when this holds, e.g. 'dup_keys>0'. Repeatable."),
+    ] = None,
+    output: Annotated[Format, typer.Option("--format", help="Report format.")] = Format.text,
+    timeout: Annotated[
+        int, typer.Option("--timeout", help="Seconds a warehouse query may run.")
+    ] = DEFAULT_TIMEOUT_SECONDS,
+) -> None:
+    """Run the old and new SQL in the warehouse and report how the results differ.
+
+    Only counts, totals and numeric ranges come back; rows stay in the warehouse.
+    """
+    try:
+        conditions = parse_conditions(fail_on or [])
+        pair = load_pair(sql, before, after, git)
+        warehouse = connect(engine.value, database, timeout)
+        try:
+            scope = _where(where, warehouse.dialect)
+            report = run(
+                warehouse,
+                Query(clean(pair.before, pair.before_label, warehouse.dialect), scope),
+                Query(clean(pair.after, pair.after_label, warehouse.dialect), scope),
+                key or [],
+                (pair.before_label, pair.after_label),
+            )
+        finally:
+            warehouse.close()
+        failures = failed(report, conditions)
+    except ArsenalError as e:
+        typer.echo(f"libra: {e}", err=True)
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
+    render = {Format.text: to_text, Format.json: to_json, Format.markdown: to_markdown}[output]
+    typer.echo(render(report, failures))
+    if failures:
+        raise typer.Exit(EXIT_FAILURES)
+
+
+def _where(condition: str | None, dialect: str) -> str | None:
+    if condition is None:
+        return None
+    try:
+        clean(f"SELECT 1 WHERE {condition}", "--where", dialect)
+    except FatalError as e:
+        raise FatalError(f"--where is not a valid condition: {e}") from e
+    return condition

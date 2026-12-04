@@ -32,6 +32,7 @@ For a specific task, read the relevant guide:
 - [Send records to an API or Slack](references/dispatch.md)
 - [Grade a project or dataset](references/evaluate.md)
 - [Run security detection rules](references/detect.md)
+- [Check how a SQL change alters the data](references/verify.md)
 
 Use a shell with DE Arsenal 0.9.0 or later and access to the inputs. Check the
 installed version with `arsenal --version` (first line: `de-arsenal <version>`;
