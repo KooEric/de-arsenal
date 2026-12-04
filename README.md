@@ -136,8 +136,6 @@ exporter and the record of a run against a production table.
 
 ## Check what a SQL change does to the data
 
-<!-- de-libra: replace the planned command and output below with a captured run when the package lands. -->
-
 An AI assistant edits a JOIN or a `SUM`, the tests pass, and nobody can say what happened to
 the numbers. `libra diff` (package `de-libra`, new in 1.0) runs the old and the new SQL
 **inside your warehouse** and brings back only aggregate differences: row counts, duplicate
@@ -145,16 +143,29 @@ keys, and how many values changed in each column. No raw rows leave the warehous
 
 ```bash
 uv tool install de-libra
-libra diff models/orders.sql --git main --key order_id --engine databricks
+libra diff models/orders.sql --git main --key order_id \
+  --engine duckdb --database warehouse.duckdb --fail-on 'dup_keys>0'
 ```
 
-- **Engines:** DuckDB and Databricks are verified with real runs. Snowflake ships marked
-  "not yet verified on a real warehouse".
-- **With arche:** pass arche's `changes.json` (`--changes changes.json`) and each difference
-  points at the file and line that likely caused it. That link is a likely cause, not proof,
-  and the report says so.
-- **In CI or an agent loop:** `--fail-on 'dup_keys>0'` exits non-zero, and `--format json`
-  gives the numbers to an agent without letting it rewrite them.
+```text
+rows                      1,204 -> 1,377 (+173)
+order_id duplicates       0 -> 173
+keys not compared         173 (duplicated on a side)
+FAILED: dup_keys>0
+```
+
+The new SQL added 173 rows, all of them duplicated order ids, which is what a JOIN that lost
+a condition looks like. `--fail-on` turns that into a non-zero exit for CI or an agent loop.
+
+- **Inputs:** a file compared against a Git revision (`--git`), or two files
+  (`--before`/`--after`). `--where` narrows both sides to the same slice.
+- **Engines:** DuckDB is verified with real runs. Databricks and Snowflake ship marked "not
+  yet verified on a real warehouse" until a real run is recorded.
+- **Output:** `--format text`, `json` or `markdown`, so a PR comment or an agent gets the same
+  numbers.
+- **Next:** reading arche's `changes.json` so each difference points at the file and line that
+  likely caused it (a likely cause, not proof), and scoring both sides against contract and
+  quality rules.
 
 ## Describe it to an agent
 
@@ -169,9 +180,9 @@ every spec without running anything.
 /plugin install de-arsenal@de-arsenal
 ```
 
-That installs eleven skills in Claude Code, one per pipeline stage: `start`, `ingest`,
-`stream`, `transform`, `dispatch`, `trust`, `detect`, `evaluate`, `ask`, `operate` and
-`doctor`. The same guides build into a portable skill for ChatGPT, Claude and Codex, and
+That installs twelve skills in Claude Code, one per pipeline stage: `start`, `ingest`,
+`stream`, `transform`, `dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`
+and `doctor`. The same guides build into a portable skill for ChatGPT, Claude and Codex, and
 into an `AGENTS.md` and Cursor rules for Codex, Cursor, Copilot and agents driven by a
 local model. Setup, and what has and has not been run, are in
 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md). For recurring work, keep
@@ -187,7 +198,7 @@ and they exchange data only as Parquet files.
 | **Arsenal** | Project CLI: `init`, `check`, `run`, `status`, `query`, `peek` (masked preview); `dataset` to review and publish files; three starter recipes | `de-arsenal` | stable |
 | **Pugio** | Ingestion: REST, CSV/JSONL/Excel, databases, dlt sources → Parquet, DuckDB, Postgres, S3/GCS, Redshift and Iceberg (both experimental). `pugio transfer`: Hive/Redshift query → S3 → Redshift `COPY` without pulling rows through ([experimental](examples/transfer/README.md)) | `pugio` | stable |
 | **Gladius** | YAML transforms compiled to DuckDB SQL; incremental runs, Python UDFs, ad-hoc queries | `de-gladius` | stable |
-| **Libra** | Data diff for SQL changes: runs the old and new SQL inside DuckDB, Databricks or Snowflake and returns only aggregate differences; with arche's `changes.json`, names the likely line behind each one. New in 1.0 | `de-libra` | experimental |
+| **Libra** | Data diff for SQL changes: runs the old and new SQL inside DuckDB, Databricks or Snowflake and returns only aggregate differences (row counts, duplicate keys, changed values). New in 1.0 | `de-libra` | experimental |
 | **Onager** | Small-file compaction and isolated backfills for local Parquet | `de-onager` | beta |
 | **Scutum** | Library: Arrow data contracts and a file lock (used by Pugio) | `de-scutum` | beta |
 | **Scorpio** | Library: freshness checks and stream health (used by `status` commands) | `de-scorpio` | beta |
