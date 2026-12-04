@@ -13,6 +13,23 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `arsenal guide`: says where the current folder stands (no project, not run yet, last run
+  succeeded, needs attention) and which commands to run next. Reads only.
+- Next-step hints after `arsenal check`, `run`, `status` and `dataset preview/apply`, and on a
+  missing `arsenal.yaml` or a bare table name in `arsenal query`. They are `hint:` lines on stderr,
+  shown only when stderr is a terminal (`ARSENAL_HINTS=1` forces them on, `ARSENAL_HINTS=0` off);
+  stdout and exit codes do not change.
+- Tab completion for values: recipe names (`arsenal init`), `query --format`, and file paths for
+  `peek` and `dataset preview/apply --files`. Install once with `arsenal --install-completion`.
+- `arsenal init` suggests the closest recipe name on a typo.
+
+### Changed
+
+- `arsenal init` no longer prints `cd .` when it scaffolds into the current folder, and lists
+  `arsenal check` before `arsenal run`.
+
 ## [1.0.0] - 2026-12-04
 
 The first stable release. All 16 packages move to `1.0.0`; internal pins move to

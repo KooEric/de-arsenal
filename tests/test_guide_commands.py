@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 import typer
+import typer.testing
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -169,3 +170,29 @@ def test_guides_have_complete_spec_examples() -> None:
 def test_every_complete_spec_example_validates(where: str, document: dict[str, Any]) -> None:
     del where
     _spec_model(document).model_validate(document)
+
+
+def test_every_command_arsenal_guide_prints_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`arsenal guide` and the next-step hints are guides too: same check, every state."""
+    from arsenal import guide
+
+    monkeypatch.chdir(tmp_path)
+    states = [guide.guide_lines(tmp_path)]
+    (tmp_path / "arsenal.yaml").write_text("name: [broken", encoding="utf-8")
+    states.append(guide.guide_lines(tmp_path))
+    (tmp_path / "arsenal.yaml").unlink()
+    arsenal_app = importlib.import_module("arsenal.cli").app
+    typer.testing.CliRunner().invoke(arsenal_app, ["init", "csv-cleanup"])
+    states.append(guide.guide_lines(tmp_path))
+    typer.testing.CliRunner().invoke(arsenal_app, ["run"])
+    states.append(guide.guide_lines(tmp_path))
+    states.append([guide.COMPLETION_TIP, *guide.look_at_data_steps(["./data/x/*.parquet"])])
+
+    commands = _commands()
+    text = "```\n" + "\n".join(line for lines in states for line in lines) + "\n```"
+    mentions = _mentions(text)
+    assert len(mentions) >= 10
+    problems = [p for _, tokens in mentions for p in _problems(tokens, commands)]
+    assert not problems, "\n".join(problems)

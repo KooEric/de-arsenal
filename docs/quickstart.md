@@ -43,6 +43,20 @@ all specs valid
 차례로 실행한다. 한 단계만 다시 돌리거나 상태를 자세히 볼 때 `pugio`·`gladius`를 직접 쓴다.
 `gladius compile`은 변환이 실행할 DuckDB SQL을 출력한다.
 
+## 쓰다가 막히면
+
+- **`arsenal guide`**: 지금 폴더가 어느 단계인지(프로젝트 없음, 아직 실행 안 함, 실행 성공, 확인 필요)와
+  다음에 칠 명령을 보여준다. 읽기만 하고 아무것도 바꾸지 않는다.
+- **다음 단계 힌트**: 터미널에서 `check`, `run`, `status`, `dataset preview/apply`를 쓰면 끝에
+  `hint: ...` 한 줄이 stderr로 나온다. 예: `dataset preview` 뒤에는 그 결과를 그대로 게시하는
+  `arsenal dataset apply ... --expect <version>`. 스크립트·cron·에이전트처럼 stderr가 터미널이 아니면
+  나오지 않고, stdout(JSON, CSV)과 종료 코드는 힌트와 상관없이 같다. `ARSENAL_HINTS=1`은 어디서나 켜고,
+  `ARSENAL_HINTS=0`은 끈다.
+- **Tab 자동완성**: `arsenal --install-completion`을 한 번 실행하고 새 셸을 연다(zsh, bash, fish,
+  PowerShell). 명령과 옵션 외에 `arsenal init <Tab>`은 레시피 이름, `query --format <Tab>`은 형식,
+  `peek <Tab>`과 `dataset preview --files <Tab>`은 파일 경로를 채운다.
+- 레시피 이름이나 명령을 잘못 치면 가장 가까운 이름을 제안한다(`Did you mean 'csv-cleanup'?`).
+
 ## 운영 체크리스트
 
 테스트하면서 실제로 부딪힌 문제들이다.

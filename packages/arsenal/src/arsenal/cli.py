@@ -19,7 +19,7 @@ import duckdb
 import pyarrow.csv as pa_csv
 import typer
 
-from arsenal import __version__, dataset, stages, transforms
+from arsenal import __version__, dataset, guide, stages, transforms
 from arsenal.peek import peek_source, render_report
 from arsenal.project import ArsenalProject, DbtProjectRef, DistributedRef, StreamRef, load_project
 from arsenal_core.errors import ArsenalError, FatalError
@@ -40,7 +40,7 @@ EXIT_TOOL_ERROR = 2
 
 app = typer.Typer(
     help="Data pipelines you can stop, rerun and review before they publish. "
-    "Start with: init → run → query."
+    "Start with: init → run → query. Lost? Run `arsenal guide`."
 )
 
 # `arsenal --version` also lists whichever sibling distributions are installed.
@@ -80,7 +80,7 @@ def main(
     del version
 
 
-_RECIPES_DIRNAME = "recipes"
+_RECIPES_DIRNAME = guide.RECIPES_DIRNAME
 
 
 def _fatal(e: ArsenalError) -> typer.Exit:
@@ -90,15 +90,16 @@ def _fatal(e: ArsenalError) -> typer.Exit:
 
 
 def _available_recipes() -> list[str]:
-    root = resources.files("arsenal") / _RECIPES_DIRNAME
-    return sorted(p.name for p in root.iterdir() if p.is_dir())
+    return guide.available_recipes()
 
 
 def _scaffold_recipe(recipe: str, dest: Path) -> None:
     """레시피 패키지 데이터를 dest로 복사. 기존 파일이 하나라도 있으면 통째로 거부."""
     available = _available_recipes()
     if recipe not in available:
-        raise FatalError(f"unknown recipe: {recipe!r} (available: {', '.join(available)})")
+        guess = guide.did_you_mean(recipe, available)
+        maybe = f" Did you mean {guess!r}?" if guess else ""
+        raise FatalError(f"unknown recipe: {recipe!r} (available: {', '.join(available)}).{maybe}")
 
     src_root = resources.files("arsenal") / _RECIPES_DIRNAME / recipe
     entries = list(_recipe_files(src_root, Path()))
@@ -127,7 +128,9 @@ def _recipe_files(root: Traversable, prefix: Path) -> Iterator[tuple[Path, Trave
 
 @app.command()
 def init(
-    recipe: str | None = typer.Argument(None, help="Recipe name, e.g. csv-cleanup."),
+    recipe: str | None = typer.Argument(
+        None, help="Recipe name, e.g. csv-cleanup.", autocompletion=guide.complete_recipes
+    ),
     dest: Path = Path("."),
     list_recipes: bool = typer.Option(False, "--list", help="List the available recipes."),
 ) -> None:
@@ -143,9 +146,14 @@ def init(
     except ArsenalError as e:
         raise _fatal(e) from e
     typer.echo(f"done: {recipe} scaffolded into {dest}")
-    typer.echo(f"  1. cd {dest}")
-    typer.echo("  2. edit collect.yaml / transform.yaml as needed")
-    typer.echo("  3. arsenal run")
+    steps = [] if dest.resolve() == Path.cwd().resolve() else [f"cd {dest}"]
+    steps += [
+        "read README.md, then edit the specs arsenal.yaml lists as needed",
+        "arsenal check",
+        "arsenal run",
+    ]
+    for number, step in enumerate(steps, start=1):
+        typer.echo(f"  {number}. {step}")
 
 
 @contextlib.contextmanager
@@ -242,8 +250,8 @@ def _run_recorded_transform(proj_dir: Path, ref: Path | DbtProjectRef) -> None:
 @app.command()
 def run(project: Path = Path(".")) -> None:
     """Run arsenal.yaml in order: ingest, stream, transform, submit. A rerun resumes."""
+    proj_dir = project if project.is_absolute() else project.absolute()
     try:
-        proj_dir = project if project.is_absolute() else project.absolute()
         proj = load_project(proj_dir / "arsenal.yaml")
         _check_optional_tools(proj)
         with _chdir(proj_dir):
@@ -256,7 +264,9 @@ def run(project: Path = Path(".")) -> None:
             for distributed in proj.distributed:
                 _run_distributed(proj.name, distributed)
     except ArsenalError as e:
-        raise _fatal(e) from e
+        error = _fatal(e)
+        guide.missing_manifest_hint(proj_dir)
+        raise error from e
     parts = [f"{len(proj.pipelines)} pipeline(s)"]
     if proj.streams:
         parts.append(f"{len(proj.streams)} stream(s)")
@@ -264,6 +274,10 @@ def run(project: Path = Path(".")) -> None:
     if proj.distributed:
         parts.append(f"{len(proj.distributed)} distributed run(s) submitted")
     typer.echo("done: " + ", ".join(parts))
+    if guide.hints_enabled():
+        with _chdir(proj_dir):
+            steps = guide.look_at_data_steps(guide.outputs(proj))
+        guide.hint("look at the result: " + "  or  ".join(f"`{s}`" for s in steps))
 
 
 def _check_pipeline(path: Path) -> tuple[str, list[str]]:
@@ -287,7 +301,9 @@ def check(project: Path = Path(".")) -> None:
     try:
         proj = load_project(proj_dir / "arsenal.yaml")
     except ArsenalError as e:
-        raise _fatal(e) from e
+        error = _fatal(e)
+        guide.missing_manifest_hint(proj_dir)
+        raise error from e
     errors = 0
     with _chdir(proj_dir):
         for path in proj.pipelines:
@@ -317,8 +333,10 @@ def check(project: Path = Path(".")) -> None:
             typer.echo(f"skip   {distributed.transform.name}: distributed runs are not checked")
     if errors:
         typer.echo(f"{errors} file(s) with errors", err=True)
+        guide.hint("fix the files above, then run `arsenal check` again.")
         raise typer.Exit(EXIT_FAILURES)
     typer.echo("all specs valid")
+    guide.hint("next: `arsenal run`")
 
 
 @app.command()
@@ -332,8 +350,8 @@ def status(
     ),
 ) -> None:
     """Pipelines, streams, transforms and distributed runs in arsenal.yaml (JSON)."""
+    proj_dir = project if project.is_absolute() else project.absolute()
     try:
-        proj_dir = project if project.is_absolute() else project.absolute()
         dataset_path = proj_dir / dataset.STORE
         summary = dataset.status_report(dataset_path) if dataset_path.exists() else None
         if summary is not None and not (proj_dir / "arsenal.yaml").exists():
@@ -360,7 +378,9 @@ def status(
     except duckdb.Error as exc:
         raise _fatal(FatalError(str(exc))) from exc
     except ArsenalError as e:
-        raise _fatal(e) from e
+        error = _fatal(e)
+        guide.missing_manifest_hint(proj_dir)
+        raise error from e
     alerts = (
         [p for p in pipelines if p["alert"]]
         + [t for t in transform_entries if t["alert"]]
@@ -382,16 +402,40 @@ def status(
         payload["catalog"] = catalog
     typer.echo(json.dumps(payload, sort_keys=True, default=str))
     if payload["alert"]:
+        guide.hint(
+            'look for "alert": true above. `arsenal run` resumes where it stopped; '
+            "`arsenal guide` sums it up."
+        )
         raise typer.Exit(EXIT_FAILURES)
 
 
+_QUERY_FORMATS = ("table", "csv", "jsonl")
+
+
+def complete_format(incomplete: str) -> list[str]:
+    return [f for f in _QUERY_FORMATS if f.startswith(incomplete)]
+
+
 @app.command()
-def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
-    """Run SQL over the ingested and transformed Parquet files."""
+def query(
+    sql: str,
+    fmt: str = typer.Option(
+        "table", "--format", help="table | csv | jsonl", autocompletion=complete_format
+    ),
+) -> None:
+    """Run SQL over the ingested and transformed Parquet files.
+
+    Read files by path, e.g. "SELECT count(*) FROM './data/clean/*.parquet'"."""
     try:
         result = gladius_engine.query(sql)
     except ArsenalError as e:
-        raise _fatal(e) from e
+        error = _fatal(e)
+        if "does not exist" in str(e) or "No files found" in str(e):
+            guide.hint(
+                "query reads files by path, e.g. FROM './data/clean/*.parquet'. "
+                "`arsenal guide` lists this project's outputs."
+            )
+        raise error from e
 
     if fmt == "table":
         gladius_engine.show(result)
@@ -414,7 +458,7 @@ def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
 
 @app.command()
 def peek(
-    source: str,
+    source: str = typer.Argument(..., autocompletion=guide.complete_paths),
     rows: int = typer.Option(5, "--rows", min=0, max=100, help="Sample rows to show."),
     dataset_name: str | None = typer.Option(
         None, "--dataset", help="Dataset name for sensitivity.yaml keys (default: from the path)."
@@ -439,6 +483,16 @@ def peek(
     except ArsenalError as e:
         raise _fatal(e) from e
     typer.echo(render_report(report))
+
+
+@app.command("guide")
+def guide_(project: Path = Path(".")) -> None:
+    """Where this folder stands and which command to run next. Reads only."""
+    proj_dir = project if project.is_absolute() else project.absolute()
+    with _chdir(proj_dir):
+        lines = guide.guide_lines(proj_dir)
+    for line in lines:
+        typer.echo(line)
 
 
 INSTALL_HINT = (

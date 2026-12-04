@@ -3,6 +3,7 @@
 import glob
 import hashlib
 import json
+import shlex
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ import duckdb
 import typer
 
 from arsenal.dataset_postgres import parse_target, publish
+from arsenal.guide import complete_paths, hint
 from arsenal_core.errors import FatalError
 from gladius.compile.ident import quote_ident
 
@@ -399,15 +401,35 @@ def emit(report: dict[str, Any]) -> None:
 
 def handle(apply: bool, **opts: Any) -> None:
     try:
-        emit(execute(apply, **opts))
+        report = execute(apply, **opts)
     except (FatalError, OSError, duckdb.Error) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(EXIT_TOOL_ERROR) from exc
+    emit(report)
+    if apply:
+        hint("published. `arsenal dataset status` shows it later.")
+    else:
+        hint(f"nothing is published yet. If this looks right: `{apply_command(report)}`")
+
+
+def apply_command(report: dict[str, Any]) -> str:
+    """The `arsenal dataset apply` that publishes exactly what this preview showed."""
+    parts = ["arsenal dataset apply"]
+    for name, value in report.get("rules", {}).items():
+        flag = "--" + name.replace("_", "-")
+        if value is True:
+            parts.append(flag)
+        elif value not in (None, False):
+            parts.append(f"{flag} {shlex.quote(str(value))}")
+    parts.append(f"--expect {report['version']}")
+    return " ".join(parts)
 
 
 @app.command()
 def preview(
-    files: str | None = None,
+    files: str | None = typer.Option(
+        None, help="Input files, e.g. 'input/*.csv'.", autocompletion=complete_paths
+    ),
     distinct: bool | None = None,
     key: str | None = None,
     time_column: str | None = None,
@@ -436,7 +458,9 @@ def preview(
 
 @app.command()
 def apply(
-    files: str | None = None,
+    files: str | None = typer.Option(
+        None, help="Input files, e.g. 'input/*.csv'.", autocompletion=complete_paths
+    ),
     distinct: bool | None = None,
     key: str | None = None,
     time_column: str | None = None,
