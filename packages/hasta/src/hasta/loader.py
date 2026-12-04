@@ -2,36 +2,27 @@
 
 from __future__ import annotations
 
-import os
-import re
 from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
 
-from arsenal_core.errors import FatalError, MissingEnvError
+from arsenal_core.errors import FatalError
+from arsenal_core.yaml_io import substitute_env, yaml_error_summary
 from hasta.spec import StreamSpec
-
-_ENV_PATTERN = re.compile(r"\$\{(\w+)\}")
-
-
-def _substitute_env(text: str) -> str:
-    def replace(match: re.Match[str]) -> str:
-        value = os.environ.get(match.group(1))
-        if value is None:
-            raise MissingEnvError(match.group(1))
-        return value
-
-    return _ENV_PATTERN.sub(replace, text)
 
 
 def load_stream(path: Path) -> StreamSpec:
     try:
-        raw = yaml.safe_load(_substitute_env(path.read_text(encoding="utf-8")))
+        raw = substitute_env(yaml.safe_load(path.read_text(encoding="utf-8")))
     except FileNotFoundError as error:
         raise FatalError(f"stream spec file not found: {path}") from error
+    except UnicodeDecodeError as error:
+        raise FatalError(f"stream spec {path} is not valid UTF-8: {error}") from error
     except OSError as error:
         raise FatalError(f"cannot read stream spec {path}: {error}") from error
+    except yaml.YAMLError as error:
+        raise FatalError(f"invalid YAML in {path}: {yaml_error_summary(error)}") from error
     try:
         return StreamSpec.model_validate(raw)
     except ValidationError as error:

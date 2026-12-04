@@ -43,7 +43,7 @@ def test_query_cli_formats(tmp_path: Path) -> None:
     assert json.loads(jsonl_result.output.strip()) == {"n": 2}
 
 
-def test_invalid_sql_shows_duckdb_error_and_exit_1() -> None:
+def test_invalid_sql_shows_duckdb_error_and_exit_2() -> None:
     result = runner.invoke(app, ["query", "SELECT * FROM nonexistent_table_xyz"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output

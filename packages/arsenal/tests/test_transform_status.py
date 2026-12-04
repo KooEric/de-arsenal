@@ -129,7 +129,7 @@ def test_never_run_transform_is_reported_without_alert(tmp_path: Path) -> None:
 def test_failed_run_alerts_until_the_next_success(tmp_path: Path) -> None:
     project = transform_project(tmp_path)
     failed = runner.invoke(app, ["run", "--project", str(project)])  # no input Parquet yet
-    assert failed.exit_code == 1
+    assert failed.exit_code == 2
 
     code, payload = status(project)
     assert code == 1
@@ -199,7 +199,7 @@ def test_unreadable_journal_is_a_clean_error(tmp_path: Path) -> None:
 
     result = runner.invoke(app, ["status", "--project", str(project)])
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "transform_runs.json" in result.output and "Traceback" not in result.output
 
 

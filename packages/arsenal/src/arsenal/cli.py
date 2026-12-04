@@ -33,7 +33,15 @@ from gladius.loader import load_transform
 from pugio.cli import app as pugio_app
 from pugio.runner import run_pipeline as _pugio_run_pipeline
 
-app = typer.Typer(help="Arsenal — 원클릭 데이터 스택. init → run → query.")
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
+app = typer.Typer(
+    help="Data pipelines you can stop, rerun and review before they publish. "
+    "Start with: init → run → query."
+)
 
 # `arsenal --version` also lists whichever sibling distributions are installed.
 _SIBLING_DISTRIBUTIONS = (
@@ -76,9 +84,9 @@ _RECIPES_DIRNAME = "recipes"
 
 
 def _fatal(e: ArsenalError) -> typer.Exit:
-    """ArsenalError → `error: {e}` 출력 + exit(1). 커맨드에서는 `raise _fatal(e) from e`로 사용."""
+    """Print `error: {e}` and return the tool-error exit. Use as `raise _fatal(e) from e`."""
     typer.echo(f"error: {e}", err=True)
-    return typer.Exit(1)
+    return typer.Exit(EXIT_TOOL_ERROR)
 
 
 def _available_recipes() -> list[str]:
@@ -119,11 +127,11 @@ def _recipe_files(root: Traversable, prefix: Path) -> Iterator[tuple[Path, Trave
 
 @app.command()
 def init(
-    recipe: str | None = typer.Argument(None, help="레시피 이름 (예: csv-cleanup)"),
+    recipe: str | None = typer.Argument(None, help="Recipe name, e.g. csv-cleanup."),
     dest: Path = Path("."),
-    list_recipes: bool = typer.Option(False, "--list", help="사용 가능한 레시피 목록 출력"),
+    list_recipes: bool = typer.Option(False, "--list", help="List the available recipes."),
 ) -> None:
-    """레시피로 프로젝트 스캐폴드 (예: arsenal init csv-cleanup). --list 로 목록 확인."""
+    """Scaffold a project from a recipe, e.g. `arsenal init csv-cleanup`. See --list."""
     if list_recipes:
         for name in _available_recipes():
             typer.echo(name)
@@ -233,7 +241,7 @@ def _run_recorded_transform(proj_dir: Path, ref: Path | DbtProjectRef) -> None:
 
 @app.command()
 def run(project: Path = Path(".")) -> None:
-    """arsenal.yaml 순서대로 수집→스트림→변환→분산 제출. 재실행 = 재개."""
+    """Run arsenal.yaml in order: ingest, stream, transform, submit. A rerun resumes."""
     try:
         proj_dir = project if project.is_absolute() else project.absolute()
         proj = load_project(proj_dir / "arsenal.yaml")
@@ -309,7 +317,7 @@ def check(project: Path = Path(".")) -> None:
             typer.echo(f"skip   {distributed.transform.name}: distributed runs are not checked")
     if errors:
         typer.echo(f"{errors} file(s) with errors", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
     typer.echo("all specs valid")
 
 
@@ -332,7 +340,7 @@ def status(
             alert = summary["state"] != "published"
             dataset.emit({"project": proj_dir.name, "dataset": summary, "alert": alert})
             if alert:
-                raise typer.Exit(1)
+                raise typer.Exit(EXIT_FAILURES)
             return
         proj = load_project(proj_dir / "arsenal.yaml")
         _check_optional_tools(proj)
@@ -374,12 +382,12 @@ def status(
         payload["catalog"] = catalog
     typer.echo(json.dumps(payload, sort_keys=True, default=str))
     if payload["alert"]:
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command()
 def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
-    """수집·변환 결과에 즉석 SQL (gladius.engine.query 위임)."""
+    """Run SQL over the ingested and transformed Parquet files."""
     try:
         result = gladius_engine.query(sql)
     except ArsenalError as e:
@@ -401,7 +409,7 @@ def query(sql: str, fmt: str = typer.Option("table", "--format")) -> None:
                     typer.echo(line)
     else:
         typer.echo(f"error: unsupported --format: {fmt!r} (table | csv | jsonl)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
 
 
 @app.command()
@@ -417,7 +425,7 @@ def peek(
         help="Show sensitive values unmasked (a person at a terminal only).",
     ),
 ) -> None:
-    """테이블 첫 보기: 스키마, NULL 비율, plain 컬럼 min/max, 표본 행 (민감 값은 ***).
+    """First look at a table: schema, NULL share, min/max, sample rows (sensitive values ***).
 
     SOURCE is a path or glob DuckDB can read, or `<file>.duckdb:<table>`."""
     try:
@@ -456,7 +464,7 @@ def eval_(ctx: typer.Context) -> None:
         if e.name not in ("censor", "censor.cli"):
             raise  # Censor is installed but broken: show the real error, not an install hint
         typer.echo(INSTALL_HINT, err=True)
-        raise typer.Exit(2) from None
+        raise typer.Exit(EXIT_TOOL_ERROR) from None
     code = run_cli(["audit", *ctx.args])
     if code:
         raise typer.Exit(code)
@@ -464,8 +472,8 @@ def eval_(ctx: typer.Context) -> None:
 
 # 개별 도구는 서브커맨드로 그대로 노출 — 우산은 감싸되 가리지 않는다
 app.add_typer(dataset.app, name="dataset")
-app.add_typer(pugio_app, name="collect", help="수집 (pugio)")
-app.add_typer(gladius_app, name="transform", help="변환·쿼리 (gladius)")
+app.add_typer(pugio_app, name="collect", help="Ingest (pugio).")
+app.add_typer(gladius_app, name="transform", help="Transform and query (gladius).")
 
 
 if __name__ == "__main__":

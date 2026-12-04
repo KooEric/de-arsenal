@@ -18,11 +18,24 @@ dependencies = [
     "typer>=0.12",
 ]
 
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Developers",
+]
+
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.1"]
 
 [project.scripts]
 hasta = "hasta.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/KooEric/de-arsenal"
+Repository = "https://github.com/KooEric/de-arsenal"
 
 [build-system]
 requires = ["hatchling"]

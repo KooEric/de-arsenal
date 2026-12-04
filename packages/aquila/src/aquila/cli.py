@@ -14,6 +14,11 @@ from aquila.remote import iceberg_loader
 from aquila.store import CatalogStore, Dataset
 from arsenal_core.version import version_callback
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(
     help="Aquila — datasets, schema history, lineage, contracts and tags in one file."
 )
@@ -55,7 +60,7 @@ def _emit(payload: Any) -> None:
 def _open(db: Path, *, must_exist: bool = True) -> CatalogStore:
     if must_exist and not db.exists():
         typer.echo(f"error: catalog not found: {db} (run `aquila scan` first)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     return CatalogStore(db)
 
 
@@ -63,7 +68,7 @@ def _dataset(store: CatalogStore, ref: str) -> Dataset:
     found = store.resolve(ref)
     if found is None:
         typer.echo(f"error: unknown dataset {ref!r} (try `aquila search`)", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     return found
 
 
@@ -85,7 +90,7 @@ def scan(
         iceberg = iceberg_loader(iceberg_uri, token_env=iceberg_token_env) if iceberg_uri else None
     except RuntimeError as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     if dry_run:
         result = service.collect(targets, root=base, remote=remote, iceberg=iceberg)
         _emit(
@@ -154,7 +159,7 @@ def show(
         store.close()
     _emit(payload)
     if payload["freshness"].get("alert") or payload["contract_findings"]:
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command()
@@ -180,7 +185,7 @@ def lineage(
 
     if direction not in {"up", "down", "both"} or fmt not in {"json", "mermaid"}:
         typer.echo("error: --direction is up|down|both and --format is json|mermaid", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     store = _open(db)
     try:
         dataset = _dataset(store, ref)
@@ -224,7 +229,7 @@ def tag(ref: str, pairs: list[str], db: Path = DbOption) -> None:
         key, sep, value = pair.partition("=")
         if not sep or not key:
             typer.echo(f"error: expected key=value, got {pair!r}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(EXIT_TOOL_ERROR)
         parsed[key.strip()] = value.strip()
     store = _open(db)
     try:

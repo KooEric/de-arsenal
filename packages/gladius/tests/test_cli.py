@@ -45,9 +45,9 @@ def test_run_produces_output(tmp_path: Path) -> None:
     assert list((tmp_path / "out").glob("*.parquet"))
 
 
-def test_invalid_spec_exits_1_with_field_path(tmp_path: Path) -> None:
+def test_invalid_spec_exits_2_with_field_path(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("name: x\n", encoding="utf-8")
     result = runner.invoke(app, ["compile", str(bad)])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "input" in result.output  # 어떤 필드가 문제인지 보인다
