@@ -56,6 +56,7 @@ _SIBLING_DISTRIBUTIONS = (
     "de-ballista",
     "de-censor",
     "de-hasta",
+    "de-libra",
     "de-onager",
     "de-pilum",
     "de-vigil",

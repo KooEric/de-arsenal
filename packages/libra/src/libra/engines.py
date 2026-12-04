@@ -1,0 +1,216 @@
+"""Warehouse connections. Each engine runs a query and returns rows; nothing else crosses back."""
+
+from __future__ import annotations
+
+import importlib
+import os
+import warnings
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import duckdb
+
+from arsenal_core.errors import FatalError, MissingEnvError
+
+DEFAULT_TIMEOUT_SECONDS = 600
+USER_AGENT = "de-libra"
+
+
+@dataclass(frozen=True)
+class Column:
+    name: str
+    type: str
+
+
+class Engine(Protocol):
+    """What the comparison needs from a warehouse."""
+
+    dialect: str
+    verified: bool
+
+    def rows(self, sql: str) -> list[tuple[Any, ...]]: ...
+
+    def columns(self, sql: str) -> list[Column]: ...
+
+    def close(self) -> None: ...
+
+
+def _env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise MissingEnvError(name)
+    return value
+
+
+def _host(value: str) -> str:
+    """Accept a hostname pasted with its scheme or a trailing slash."""
+    return value.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
+
+
+def _optional(module: str, extra: str) -> Any:
+    try:
+        return importlib.import_module(module)
+    except ImportError as e:
+        raise FatalError(f"this engine needs: pip install 'de-libra[{extra}]'") from e
+
+
+def _wrap(error: Exception) -> FatalError:
+    """A warehouse error, reduced to its message: connection strings never reach the output."""
+    message = str(error).strip().splitlines()
+    return FatalError(f"warehouse error: {message[0] if message else type(error).__name__}")
+
+
+class DuckDBEngine:
+    dialect = "duckdb"
+    verified = True
+
+    def __init__(self, database: str = ":memory:") -> None:
+        try:
+            self._db = duckdb.connect(database, read_only=database != ":memory:")
+        except duckdb.Error as e:
+            raise _wrap(e) from e
+
+    def rows(self, sql: str) -> list[tuple[Any, ...]]:
+        try:
+            return self._db.execute(sql).fetchall()
+        except duckdb.Error as e:
+            raise _wrap(e) from e
+
+    def columns(self, sql: str) -> list[Column]:
+        return [Column(str(r[0]), str(r[1])) for r in self.rows(f"DESCRIBE ({sql})")]
+
+    def close(self) -> None:
+        self._db.close()
+
+
+class _DbApiEngine:
+    """Shared cursor handling for warehouses reached through a DB-API driver."""
+
+    dialect = ""
+    verified = False
+
+    def __init__(self, connection: Any) -> None:
+        self._conn = connection
+
+    def _cursor(self) -> Any:
+        return self._conn.cursor()
+
+    def rows(self, sql: str) -> list[tuple[Any, ...]]:
+        cursor = self._cursor()
+        try:
+            cursor.execute(sql)
+            return [tuple(row) for row in cursor.fetchall()]
+        except Exception as e:  # drivers raise their own hierarchies
+            raise _wrap(e) from e
+        finally:
+            cursor.close()
+
+    def _described(self, sql: str) -> Sequence[Any]:
+        cursor = self._cursor()
+        try:
+            cursor.execute(f"SELECT * FROM ({sql}) libra_schema LIMIT 0")
+            cursor.fetchall()
+            return list(cursor.description or [])
+        except Exception as e:
+            raise _wrap(e) from e
+        finally:
+            cursor.close()
+
+    def columns(self, sql: str) -> list[Column]:
+        return [Column(str(d[0]), self._type_name(d[1])) for d in self._described(sql)]
+
+    def _type_name(self, code: Any) -> str:
+        return str(code)
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+class DatabricksEngine(_DbApiEngine):
+    """Databricks SQL warehouse via databricks-sql-connector.
+
+    Reads DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and DATABRICKS_TOKEN.
+    """
+
+    dialect = "databricks"
+    verified = True  # run against a Databricks Free Edition serverless warehouse, 2026-12-04
+
+    def __init__(self, timeout: int = DEFAULT_TIMEOUT_SECONDS, connection: Any = None) -> None:
+        if connection is None:
+            sql = _optional("databricks.sql", "databricks")
+            try:
+                connection = sql.connect(
+                    server_hostname=_host(_env("DATABRICKS_SERVER_HOSTNAME")),
+                    http_path=_env("DATABRICKS_HTTP_PATH"),
+                    access_token=_env("DATABRICKS_TOKEN"),
+                    user_agent_entry=USER_AGENT,
+                )
+            except MissingEnvError:
+                raise
+            except Exception as e:
+                raise _wrap(e) from e
+        super().__init__(connection)
+        self.rows(f"SET STATEMENT_TIMEOUT = {int(timeout)}")
+
+
+class SnowflakeEngine(_DbApiEngine):
+    """Snowflake via snowflake-connector-python.
+
+    Reads SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_PASSWORD, and optionally
+    SNOWFLAKE_WAREHOUSE, SNOWFLAKE_DATABASE, SNOWFLAKE_SCHEMA and SNOWFLAKE_ROLE.
+    """
+
+    dialect = "snowflake"
+    verified = True  # run against a Snowflake trial account (COMPUTE_WH), 2026-12-04
+    OPTIONAL = ("warehouse", "database", "schema", "role")
+
+    def __init__(self, timeout: int = DEFAULT_TIMEOUT_SECONDS, connection: Any = None) -> None:
+        self._names: dict[int, str] = {}
+        if connection is None:
+            connector = _optional("snowflake.connector", "snowflake")
+            settings = {
+                key: os.environ[f"SNOWFLAKE_{key.upper()}"]
+                for key in self.OPTIONAL
+                if os.environ.get(f"SNOWFLAKE_{key.upper()}")
+            }
+            try:
+                with warnings.catch_warnings():
+                    # The driver warns about a session keep-alive default on every connect.
+                    warnings.simplefilter("ignore", FutureWarning)
+                    connection = connector.connect(
+                        account=_env("SNOWFLAKE_ACCOUNT"),
+                        user=_env("SNOWFLAKE_USER"),
+                        password=_env("SNOWFLAKE_PASSWORD"),
+                        application=USER_AGENT,
+                        session_parameters={
+                            "STATEMENT_TIMEOUT_IN_SECONDS": int(timeout),
+                            "QUERY_TAG": USER_AGENT,
+                        },
+                        **settings,
+                    )
+            except MissingEnvError:
+                raise
+            except Exception as e:
+                raise _wrap(e) from e
+            constants = importlib.import_module("snowflake.connector.constants")
+            self._names = dict(getattr(constants, "FIELD_ID_TO_NAME", {}))
+        super().__init__(connection)
+
+    def _type_name(self, code: Any) -> str:
+        return self._names.get(code, str(code)) if isinstance(code, int) else str(code)
+
+
+ENGINES = ("duckdb", "databricks", "snowflake")
+
+
+def connect(name: str, database: str | None, timeout: int) -> Engine:
+    if name == "duckdb":
+        return DuckDBEngine(database or ":memory:")
+    if database is not None:
+        raise FatalError("--database applies to --engine duckdb only")
+    if name == "databricks":
+        return DatabricksEngine(timeout)
+    if name == "snowflake":
+        return SnowflakeEngine(timeout)
+    raise FatalError(f"unknown engine {name!r}; choose one of {', '.join(ENGINES)}")

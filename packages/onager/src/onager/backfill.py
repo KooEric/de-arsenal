@@ -12,6 +12,7 @@ from pathlib import Path
 from scutum import FileLock
 
 from arsenal_core.errors import FatalError
+from onager.compact import restore_interrupted_swap
 
 
 @dataclass(frozen=True)
@@ -70,12 +71,19 @@ def promote_backfill(workspace: BackfillWorkspace, dataset: Path) -> None:
     """Atomically promote a ready backfill output after an explicit operator action."""
     if workspace.status != "ready" or not workspace.output.is_dir():
         raise FatalError("only a ready backfill workspace can be promoted")
-    _validate_dataset(dataset)
     lock_path = dataset.parent / f".{dataset.name}.onager.lock"
     backup = dataset.parent / f".{dataset.name}.backfill-backup"
-    if backup.exists():
-        raise FatalError(f"stale backfill backup exists; remove it manually: {backup}")
+    if not dataset.parent.is_dir():
+        raise FatalError(f"dataset directory not found: {dataset}")
     with FileLock(lock_path):
+        # A promotion that died after moving the dataset aside left only the backup.
+        restore_interrupted_swap(dataset, backup)
+        _validate_dataset(dataset)
+        if backup.exists():
+            raise FatalError(
+                f"a backup from an interrupted promotion is still there: {backup}. "
+                f"{dataset} is complete; delete the backup and promote again"
+            )
         os.replace(dataset, backup)
         try:
             os.replace(workspace.output, dataset)

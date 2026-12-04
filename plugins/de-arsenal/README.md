@@ -38,7 +38,7 @@ agent surface from the same guides; none of them is edited by hand.
 
 | Output | For |
 |---|---|
-| `dist/de-arsenal.zip` | Claude, ChatGPT and Codex skill uploads: one entry point, the eleven guides and their helpers |
+| `dist/de-arsenal.zip` | Claude, ChatGPT and Codex skill uploads: one entry point, the twelve guides and their helpers |
 | `dist/agents/AGENTS.md` and `dist/agents/.agents/skills/de-arsenal/` | Codex, Cursor, Copilot and local-model agents that read `AGENTS.md` |
 | `dist/agents/.cursor/rules/*.mdc` | Cursor: one always-on rule, one rule per guide attached by description or file pattern |
 

@@ -12,8 +12,45 @@ minor.
 
 ## [Unreleased]
 
+### Added
+
+- Libra (`de-libra`, new package, CLI `libra`): `libra diff` runs the old and new version of a
+  SQL query inside the warehouse and reports how the results differ: row counts, empty and
+  duplicate keys, keys on only one side, changed values per column (over keys unique on both
+  sides), numeric totals and ranges, and added, removed or retyped columns. Only aggregates come
+  back; string values are never returned. The SQL is sent unchanged and refused unless it is one
+  query. Engines: DuckDB, Databricks (`de-libra[databricks]`, run against a Databricks Free
+  Edition serverless warehouse) and Snowflake (`de-libra[snowflake]`, run against a trial
+  account with a programmatic access token). Keys and contract columns match
+  case-insensitively, since Snowflake upper-cases unquoted names. `--git REF` compares a file with its committed version,
+  `--fail-on 'dup_keys>0'` sets exit 1, and `--format json|markdown` suits agents and pull
+  requests.
+- `libra diff --arche DIR [--arche-base DIR]` reads an arche run (`columns.json`,
+  `changes.json`) and links each difference to the SQL line that likely caused it: changed
+  columns to the line that redefined them, new duplicate keys to added JOIN or GROUP BY keys,
+  keys appearing or disappearing to filters and JOIN keys. Links are labelled as candidates,
+  not proof.
+- `libra diff --contract FILE` scores both results against a contract (columns, type family,
+  not empty, unique, numeric bounds, accepted values, no extra columns), each rule counted in
+  the warehouse; the report grades both sides on Censor's scale and names rules the change
+  broke or fixed. `--fail-on 'contract_broken>0'` gates on it.
+- `libra diff --html PATH [--notes FILE]` writes an offline HTML report with the report data
+  embedded as JSON; notes appear in a box marked as not measured.
+- Agent guide `verify` (twelfth guide): run `libra diff` after every SQL edit and report the
+  numbers before calling the change done.
+
 ### Fixed
 
+- Onager: a `compact` or `promote_backfill` that was killed between moving the dataset aside and
+  installing its replacement left the dataset directory missing, and every later run failed with
+  "dataset directory not found". The next run now restores the dataset from the backup beside it
+  (`.<name>.onager-backup` or `.<name>.backfill-backup`) before doing anything else, and removes
+  the working copies of dead runs. `compact --dry-run` changes nothing, so it reports the
+  interrupted run and asks for a run without `--dry-run`.
+- Scutum `FileLock`: a lock left by a killed process blocked every later run until someone
+  deleted the file. The lock file now records its owner's process id and host, and a lock whose
+  owner no longer runs on the same host is taken over. On Windows, and for an owner on another
+  host, the lock still has to be removed by hand; the conflict message now names the owner.
 - Pipeline, transform and stream specs: `${VAR}` is now substituted after the YAML is parsed, so
   the value is taken literally. Before, the value was pasted into the YAML text: a secret
   containing ` #` was silently cut at that point (`abc #def` became `abc`), one containing `: `
