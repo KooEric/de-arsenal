@@ -1,42 +1,69 @@
-# Arsenal (`de-arsenal`)
+# DE Arsenal (`de-arsenal`)
 
-> 우산 CLI — Pugio(수집)와 Gladius(변환)를 한 진입점에서 부른다. 새 로직 없음,
-> 위임만 한다(Unix 철학: 개별 도구는 독립적으로 완결됨).
+**Data pipelines you can stop, rerun, and review before they publish.**
 
-`arsenal init <recipe>` → `arsenal run` → `arsenal query`, 세 명령으로
-수집→검증→변환→쿼리를 재현하는 원클릭 데이터 스택. 배포명은 `de-arsenal`,
-설치되는 명령어는 `arsenal`이다.
+DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and
+shows what a new batch would change before it replaces anything. A run killed halfway picks
+up where it stopped without duplicating a row. Pipelines are YAML files on one machine; there
+is no server to run.
 
-## 설치
+[GitHub](https://github.com/KooEric/de-arsenal) ·
+[한국어 README](https://github.com/KooEric/de-arsenal/blob/main/README.ko.md) ·
+[Changelog](https://github.com/KooEric/de-arsenal/blob/main/CHANGELOG.md)
 
-```bash
-uv tool install de-arsenal
-# 또는
-pipx install de-arsenal
-```
-
-## 사용 예
+## Try it in a minute
 
 ```bash
-arsenal init csv-cleanup      # 레시피로 프로젝트 스캐폴드 (arsenal init --list로 목록)
-arsenal run                   # arsenal.yaml 순서대로 수집→변환 일괄 실행. 재실행 = 재개
-arsenal peek './data/clean/*.parquet'   # 스키마·NULL 비율·표본 행 (민감한 값은 ***)
-arsenal query "SELECT count(*) FROM './data/clean/*.parquet'"
+uv tool install de-arsenal          # or: pip install de-arsenal
+arsenal init csv-cleanup            # scaffolds a project with a sample CSV in input/
+arsenal run                         # ingest, then transform
+arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
 ```
 
-`arsenal.yaml` 매니페스트:
+The sample has four rows with one exact duplicate and zip codes that start with `0`. The
+result has three rows, and the zip codes keep their leading zeros. To use your own data,
+replace `input/sample.csv`.
+
+## What you get
+
+- **Resume after any crash.** Each page, file or batch is recorded when its write finishes;
+  a rerun skips finished units and never duplicates a row.
+- **Review, then publish.** `arsenal dataset preview` counts the rows a new batch would add,
+  remove and update; `arsenal dataset apply --expect <version>` publishes exactly that or
+  refuses.
+- **Masked previews for agents.** `arsenal peek` shows schema, NULL share and sample rows with
+  sensitive values as `***`.
+- **Plain files.** Specs are YAML, `gladius compile` prints the SQL, output is Parquet.
+
+```bash
+arsenal peek './data/clean/*.parquet'   # schema, NULL share, sample rows (sensitive values ***)
+arsenal check                           # validate every spec without running anything
+arsenal status                          # last success, data period, any failure
+```
+
+The `arsenal.yaml` manifest lists what `arsenal run` executes, in order:
 
 ```yaml
 name: my-project
-pipelines:      # pugio로 순서대로 실행
+pipelines:      # ingestion specs, run with pugio
   - collect.yaml
-transforms:     # gladius로 순서대로 실행
+transforms:     # transform specs, run with gladius
   - transform.yaml
 ```
 
-## 문서
+Installing `de-arsenal` also puts the `pugio` (ingest) and `gladius` (transform) commands on
+PATH.
 
-- [docs/01-scope.md](../../docs/01-scope.md) — M4 통합·릴리스 범위
-- [docs/08-limits.md](../../docs/08-limits.md) — 정직한 한계선
-- [examples/quickstart](../../examples/quickstart) — 10분 collect → transform → query 데모
-- [저장소 루트 README](../../README.md)
+## Part of a family
+
+DE Arsenal and [arche](https://github.com/KooEric/arche) share one idea: **check what AI
+changed in your code and data before you trust it.** arche maps where a code change reaches,
+`de-libra` measures how much a SQL change moved the result data inside your warehouse, and
+`de-arsenal` publishes only what you reviewed.
+
+## Documentation
+
+- [Full README](https://github.com/KooEric/de-arsenal#readme): every tool, install extras,
+  security model, results on real data
+- [Guarantees and limits](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md)
+- [Agent skills for Claude Code, Codex and Cursor](https://github.com/KooEric/de-arsenal/blob/main/plugins/de-arsenal/README.md)

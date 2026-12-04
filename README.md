@@ -1,8 +1,11 @@
 # DE Arsenal
 
-Command-line tools for data pipelines that run on one machine: ingest from APIs, files
-and databases into Parquet, transform with DuckDB, and query the result. Pipelines are
-YAML files. There is no server to run.
+**Data pipelines you can stop, rerun, and review before they publish.**
+
+DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and
+shows what a new batch would change before it replaces anything. A run killed halfway picks
+up where it stopped without duplicating a row. Pipelines are YAML files on one machine; there
+is no server to run.
 
 **English** | [한국어](README.ko.md)
 
@@ -11,6 +14,8 @@ YAML files. There is no server to run.
 [![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+## Try it in a minute
+
 ```bash
 uv tool install de-arsenal          # or: pip install de-arsenal
 arsenal init csv-cleanup            # scaffolds a project with a sample CSV in input/
@@ -18,18 +23,66 @@ arsenal run                         # ingest, then transform
 arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
 ```
 
-These four commands run as written; CI runs the same `init` and `run` on every change
-(`tests/e2e/test_recipes.py`). To use your own data, replace `input/sample.csv`.
+The sample has four rows with one exact duplicate and zip codes that start with `0`. The
+result has three rows, and the zip codes keep their leading zeros:
 
-## Three ways to use it
+```text
+┌───────┬──────────┬─────────┬────────┐
+│  id   │ customer │   zip   │ amount │
+├───────┼──────────┼─────────┼────────┤
+│     1 │ Alice    │ 02139   │   42.5 │
+│     2 │ Bob      │ 94105   │   17.0 │
+│     3 │ Carol    │ 01234   │  99.99 │
+└───────┴──────────┴─────────┴────────┘
+```
+
+CI runs the same `init` and `run` on every change (`tests/e2e/test_recipes.py`). To use your
+own data, replace `input/sample.csv`.
+
+## Why people use it
+
+- **Kill it any time.** Each page, file or batch is recorded when its write finishes. Stop a
+  run with Ctrl-C or `kill -9` and run it again: finished units are skipped. In four
+  crash-injected experiments on real APIs and data, reruns ended with **0** duplicate or
+  missing rows ([Tested on real data](#tested-on-real-data)).
+- **See the change before it lands.** `arsenal dataset preview` counts the rows a new batch
+  would add, remove and update, with before and after values, and `apply` publishes exactly
+  what you saw or refuses.
+- **No silent successes.** A path that matches no files, a paging mode that cannot work with
+  its parameter, and columns whose type differs between files are errors or warnings. Five
+  real-data bugs that once ended in "success" are now tests.
+- **Nothing hidden.** Specs are plain YAML, `gladius compile` prints the DuckDB SQL a
+  transform will run, and every output is an ordinary file in your working directory.
+- **Fast on a laptop.** 9.55M rows loaded in 4.0 s and 19.7M rows transformed in 6 s on a
+  4 vCPU machine.
+
+What is and is not guaranteed, per sink and per tool, is in [docs/08-limits.md](docs/08-limits.md).
+It is a single-node tool, and there is no comparison with other tools yet.
+
+## Four ways to use it
 
 | You have | Use | Section |
 |---|---|---|
-| Sources to collect and clean on a schedule | A project of YAML specs, run with `arsenal run` | The four commands above, then [Examples](#examples) |
+| Sources to collect and clean on a schedule | A project of YAML specs, run with `arsenal run` | [Try it in a minute](#try-it-in-a-minute), then [Examples](#examples) |
 | Files or a table snapshot that must be reviewed before they replace the published result | `arsenal dataset`, no YAML | [Review, then publish](#review-then-publish) |
+| A SQL change, often written by an AI, that you need to check against real data | `libra diff` (new in 1.0) | [Check what a SQL change does to the data](#check-what-a-sql-change-does-to-the-data) |
 | A request in plain words | The agent skills, which write and run the specs for you | [Describe it to an agent](#describe-it-to-an-agent) |
 
-All three write ordinary files in the working directory: specs, output and bookkeeping.
+All of them write ordinary files in the working directory: specs, output and bookkeeping.
+
+## Part of a family: check what AI changed before you trust it
+
+DE Arsenal and [arche](https://github.com/KooEric/arche) are built around one idea: **check
+what AI changed in your code and data before you trust it.**
+
+| Question | Tool |
+|---|---|
+| Where does this code change reach? Which files, tables and columns? | **arche**: a source-backed map of the repository, with column lineage and change impact |
+| How much did that SQL change move the result data? | **libra** (`de-libra`): runs the old and new SQL inside your warehouse and compares the results |
+| Is the checked data safe to publish and keep running? | **arsenal**: review-then-publish datasets and pipelines that resume without duplicates |
+
+Each tool works on its own. Together, arche finds the columns a change touches, libra
+measures what happened to them, and arsenal publishes only what you reviewed.
 
 ## Review, then publish
 
@@ -81,6 +134,28 @@ To publish a database table this way, export it as a snapshot file first. The
 [Cloudflare D1 example](examples/real-world/d1-snapshot/README.md) has a read-only
 exporter and the record of a run against a production table.
 
+## Check what a SQL change does to the data
+
+<!-- de-libra: replace the planned command and output below with a captured run when the package lands. -->
+
+An AI assistant edits a JOIN or a `SUM`, the tests pass, and nobody can say what happened to
+the numbers. `libra diff` (package `de-libra`, new in 1.0) runs the old and the new SQL
+**inside your warehouse** and brings back only aggregate differences: row counts, duplicate
+keys, and how many values changed in each column. No raw rows leave the warehouse by default.
+
+```bash
+uv tool install de-libra
+libra diff models/orders.sql --git main --key order_id --engine databricks
+```
+
+- **Engines:** DuckDB and Databricks are verified with real runs. Snowflake ships marked
+  "not yet verified on a real warehouse".
+- **With arche:** pass arche's `changes.json` (`--changes changes.json`) and each difference
+  points at the file and line that likely caused it. That link is a likely cause, not proof,
+  and the report says so.
+- **In CI or an agent loop:** `--fail-on 'dup_keys>0'` exits non-zero, and `--format json`
+  gives the numbers to an agent without letting it rewrite them.
+
 ## Describe it to an agent
 
 > Combine the Excel files in this folder into one table and remove the duplicates.
@@ -102,22 +177,6 @@ local model. Setup, and what has and has not been run, are in
 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md). For recurring work, keep
 the project on the machine that runs the job.
 
-## What it does
-
-- **Resumes.** Each page, file or batch is recorded when its write finishes. Stop a
-  run with Ctrl-C or `kill -9` and run it again: finished units are skipped.
-- **Does not duplicate.** Output file names and upsert keys are derived from the input
-  unit, so a repeated unit overwrites itself.
-- **Shows its SQL.** `gladius compile` prints the DuckDB SQL a transform will run.
-- **Fails loudly on ambiguous input.** A path that matches no files, a paging mode
-  that cannot work with its parameter, and columns whose type differs between files
-  are errors or warnings, not silent successes.
-
-What is and is not guaranteed, per sink and per tool: [docs/08-limits.md](docs/08-limits.md).
-It is a single-node tool. What was run against real APIs and data, what broke and what is
-still unproven is in [Tested on real data](#tested-on-real-data). There is no comparison with
-other tools yet.
-
 ## Tools
 
 `arsenal` runs a whole project. Each tool underneath also installs and runs on its own,
@@ -128,6 +187,7 @@ and they exchange data only as Parquet files.
 | **Arsenal** | Project CLI: `init`, `check`, `run`, `status`, `query`, `peek` (masked preview); `dataset` to review and publish files; three starter recipes | `de-arsenal` | stable |
 | **Pugio** | Ingestion: REST, CSV/JSONL/Excel, databases, dlt sources → Parquet, DuckDB, Postgres, S3/GCS, Redshift and Iceberg (both experimental). `pugio transfer`: Hive/Redshift query → S3 → Redshift `COPY` without pulling rows through ([experimental](examples/transfer/README.md)) | `pugio` | stable |
 | **Gladius** | YAML transforms compiled to DuckDB SQL; incremental runs, Python UDFs, ad-hoc queries | `de-gladius` | stable |
+| **Libra** | Data diff for SQL changes: runs the old and new SQL inside DuckDB, Databricks or Snowflake and returns only aggregate differences; with arche's `changes.json`, names the likely line behind each one. New in 1.0 | `de-libra` | experimental |
 | **Onager** | Small-file compaction and isolated backfills for local Parquet | `de-onager` | beta |
 | **Scutum** | Library: Arrow data contracts and a file lock (used by Pugio) | `de-scutum` | beta |
 | **Scorpio** | Library: freshness checks and stream health (used by `status` commands) | `de-scorpio` | beta |
@@ -161,6 +221,7 @@ The project is pre-1.0 and has no long-term API commitment; see the
 | …plus the catalog (Aquila) | `uv tool install "de-arsenal[catalog]"` |
 | …plus reverse ETL (Pilum) | `uv tool install "de-arsenal[dispatch]"` |
 | …plus project audits with `arsenal eval` (Censor) | `uv tool install de-arsenal --with de-censor` |
+| Checking a SQL change against warehouse data (Libra) | `uv tool install de-libra` |
 | …plus detection rules over security logs (Vigil) | `uv tool install de-vigil` |
 | …plus dbt or dlt projects | `"de-arsenal[dbt]"` · `"de-arsenal[dlt]"` |
 | A single tool | `pip install pugio` · `de-gladius` · `de-hasta` · `de-aquila` · `de-pilum` · `de-censor` · `de-vigil` · … |

@@ -5,7 +5,7 @@
     {
       "name": "de-arsenal",
       "source": "./plugins/de-arsenal",
-      "description": "Build and run data pipelines on one machine by describing what you want: files, APIs and databases in, clean tables out."
+      "description": "Describe a data job in plain words: files, APIs and databases in, clean tables out. Pipelines that resume after a crash and show what will change before they publish."
     }
   ]
 }

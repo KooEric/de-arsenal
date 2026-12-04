@@ -1,7 +1,10 @@
 # DE Arsenal
 
-한 대의 머신에서 도는 데이터 파이프라인용 CLI 도구 모음이다. API·파일·DB에서 Parquet로
-수집하고, DuckDB로 변환하고, 결과를 쿼리한다. 파이프라인은 YAML 파일이고 띄울 서버가 없다.
+**끊겨도 이어서 돌고, 게시하기 전에 무엇이 바뀌는지 보여 주는 데이터 파이프라인.**
+
+파일·API·DB에서 Parquet로 수집하고 DuckDB로 정리한 뒤, 새 데이터가 기존 결과를 무엇을 바꾸는지
+확인하고 나서 게시한다. 중간에 죽은 실행은 멈춘 곳부터 이어서 돌고, 행이 중복되지 않는다.
+파이프라인은 YAML 파일이고 컴퓨터 한 대면 된다. 띄울 서버가 없다.
 
 [English](README.md) | **한국어**
 
@@ -10,6 +13,8 @@
 [![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+## 1분 만에 써 보기
+
 ```bash
 uv tool install de-arsenal          # 또는: pip install de-arsenal
 arsenal init csv-cleanup            # input/에 샘플 CSV가 든 프로젝트를 만든다
@@ -17,19 +22,63 @@ arsenal run                         # 수집 후 변환
 arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
 ```
 
-이 네 줄은 적힌 그대로 실행된다. CI가 변경마다 같은 `init`과 `run`을 실행한다
-(`tests/e2e/test_recipes.py`).
-자기 데이터로 하려면 `input/sample.csv`를 바꾼다.
+샘플은 4행이고, 그중 한 행은 완전히 같은 중복이며 우편번호가 `0`으로 시작한다. 결과는 3행이고
+우편번호의 앞자리 0이 그대로 남는다.
 
-## 쓰는 방법 세 가지
+```text
+┌───────┬──────────┬─────────┬────────┐
+│  id   │ customer │   zip   │ amount │
+├───────┼──────────┼─────────┼────────┤
+│     1 │ Alice    │ 02139   │   42.5 │
+│     2 │ Bob      │ 94105   │   17.0 │
+│     3 │ Carol    │ 01234   │  99.99 │
+└───────┴──────────┴─────────┴────────┘
+```
+
+CI가 변경마다 같은 `init`과 `run`을 실행한다(`tests/e2e/test_recipes.py`). 자기 데이터로 하려면
+`input/sample.csv`를 바꾼다.
+
+## 왜 쓰나
+
+- **언제 죽여도 된다.** 페이지·파일·batch 하나의 쓰기가 끝날 때마다 기록한다. Ctrl-C나
+  `kill -9`로 멈춘 뒤 다시 실행하면 끝난 단위는 건너뛴다. 실제 API와 데이터로 강제 종료를 넣은
+  실험 4개에서 재실행 결과의 중복·누락 행은 **0**이었다([실데이터로 검증한 것](#실데이터로-검증한-것)).
+- **반영하기 전에 변화를 본다.** `arsenal dataset preview`가 새 데이터로 추가·삭제·수정될 행을
+  전후 값과 함께 세고, `apply`는 본 것과 똑같을 때만 게시한다.
+- **조용한 성공이 없다.** 매칭되는 파일이 없는 경로, 파라미터와 맞지 않는 페이지네이션 모드,
+  파일마다 타입이 다른 컬럼은 에러나 경고가 된다. 한때 "성공"으로 끝났던 실데이터 버그 5개는
+  지금 테스트로 남아 있다.
+- **숨기는 게 없다.** 스펙은 평범한 YAML이고, `gladius compile`이 변환이 실행할 DuckDB SQL을
+  출력하며, 모든 결과는 작업 디렉터리의 일반 파일이다.
+- **노트북에서도 빠르다.** 4 vCPU 머신에서 955만 행을 4.0초에 적재하고, 1,970만 행을 6초에 변환했다.
+
+sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는 [docs/08-limits.md](docs/08-limits.md)에
+있다. 단일 노드 도구이고, 다른 도구와의 비교는 아직 없다.
+
+## 쓰는 방법 네 가지
 
 | 가진 것 | 쓰는 것 | 볼 곳 |
 |---|---|---|
-| 주기적으로 수집하고 정리할 소스 | YAML 스펙으로 된 프로젝트를 `arsenal run`으로 실행 | 위의 네 줄, 그다음 [예제](#예제) |
+| 주기적으로 수집하고 정리할 소스 | YAML 스펙으로 된 프로젝트를 `arsenal run`으로 실행 | [1분 만에 써 보기](#1분-만에-써-보기), 그다음 [예제](#예제) |
 | 게시된 결과를 바꾸기 전에 검토해야 하는 파일이나 테이블 스냅샷 | `arsenal dataset`. YAML이 필요 없다 | [검토한 뒤 게시하기](#검토한-뒤-게시하기) |
+| 실제 데이터로 확인해야 하는 SQL 변경(AI가 고친 것 포함) | `libra diff` (1.0 신규) | [SQL 변경이 데이터를 어떻게 바꿨는지 보기](#sql-변경이-데이터를-어떻게-바꿨는지-보기) |
 | 말로 하는 요청 | 에이전트 스킬. 스펙을 대신 쓰고 실행한다 | [에이전트에게 말로 시키기](#에이전트에게-말로-시키기) |
 
-세 방법 모두 작업 폴더에 평범한 파일을 남긴다. 스펙, 출력, 진행 기록이 전부 파일이다.
+모두 작업 디렉터리에 평범한 파일(스펙, 결과, 기록)을 남긴다.
+
+## 제품군: AI가 바꾼 코드와 데이터를, 믿기 전에 확인한다
+
+DE Arsenal과 [arche](https://github.com/KooEric/arche)는 하나의 생각으로 묶여 있다. **AI가 바꾼
+코드와 데이터를, 믿기 전에 확인한다.**
+
+| 질문 | 도구 |
+|---|---|
+| 이 코드 변경이 어디까지 닿나? 어느 파일·테이블·컬럼인가? | **arche**: 소스 줄로 근거를 대는 레포 지도, 컬럼 lineage와 변경 영향 |
+| 그 SQL 변경으로 결과 데이터가 얼마나 달라졌나? | **libra** (`de-libra`): 웨어하우스 안에서 이전·이후 SQL을 둘 다 돌려 결과를 비교 |
+| 확인한 데이터를 안전하게 게시하고 계속 돌릴 수 있나? | **arsenal**: 검토 후 게시하는 데이터셋, 중복 없이 이어서 도는 파이프라인 |
+
+각 도구는 혼자서도 동작한다. 함께 쓰면 arche가 변경이 닿는 컬럼을 찾고, libra가 그 컬럼에
+무슨 일이 생겼는지 재고, arsenal이 검토한 것만 게시한다.
 
 ## 검토한 뒤 게시하기
 
@@ -77,6 +126,28 @@ DB 테이블을 이렇게 게시하려면 먼저 스냅샷 파일로 내보낸�
 [Cloudflare D1 예제](examples/real-world/d1-snapshot/README.md)에 읽기 전용 내보내기 스크립트와
 운영 테이블로 돌린 기록이 있다.
 
+## SQL 변경이 데이터를 어떻게 바꿨는지 보기
+
+<!-- de-libra: 패키지가 들어오면 아래 예정 명령과 출력을 실제 실행 기록으로 바꾼다. -->
+
+AI 어시스턴트가 JOIN이나 `SUM`을 고치고 테스트도 통과했는데, 숫자가 어떻게 됐는지는 아무도
+모른다. `libra diff`(패키지 `de-libra`, 1.0 신규)는 이전 SQL과 새 SQL을 **웨어하우스 안에서**
+둘 다 돌리고, 집계된 차이만 가져온다. 행 수, 중복 키, 컬럼별로 값이 바뀐 건수 같은 것들이다.
+기본 설정에서는 원본 행이 웨어하우스 밖으로 나오지 않는다.
+
+```bash
+uv tool install de-libra
+libra diff models/orders.sql --git main --key order_id --engine databricks
+```
+
+- **엔진:** DuckDB와 Databricks는 실제 실행으로 검증했다. Snowflake는 "실제 웨어하우스에서는
+  아직 검증 안 됨"으로 표시하고 내보낸다.
+- **arche와 함께:** arche의 `changes.json`을 넘기면(`--changes changes.json`) 각 차이가 그
+  원인일 가능성이 높은 파일과 줄을 가리킨다. 이 연결은 증명이 아니라 후보이며, 리포트에도 그렇게
+  표시한다.
+- **CI나 에이전트 루프에서:** `--fail-on 'dup_keys>0'`이면 0이 아닌 종료 코드로 끝나고,
+  `--format json`은 에이전트에게 숫자를 넘기되 고쳐 쓸 수는 없게 한다.
+
 ## 에이전트에게 말로 시키기
 
 > 이 폴더의 엑셀 파일들을 하나로 합치고 중복을 빼 줘.
@@ -97,21 +168,6 @@ Cursor 규칙도 만든다. 설치
 방법과 실행해 본 범위는 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md)에 있다.
 반복 작업은 그 작업을 돌리는 머신에 프로젝트를 둔다.
 
-## 하는 일
-
-- **이어서 한다.** 페이지·파일·batch 하나의 쓰기가 끝날 때마다 기록한다. Ctrl-C나
-  `kill -9`로 멈춘 뒤 다시 실행하면 끝난 단위는 건너뛴다.
-- **중복을 만들지 않는다.** 출력 파일명과 upsert 키가 입력 단위에서 정해지므로, 같은
-  단위를 다시 처리하면 자기 자신을 덮어쓴다.
-- **SQL을 보여 준다.** `gladius compile`이 변환이 실행할 DuckDB SQL을 출력한다.
-- **애매한 입력은 조용히 넘어가지 않는다.** 매칭되는 파일이 없는 경로, 파라미터와 맞지
-  않는 페이지네이션 모드, 파일마다 타입이 다른 컬럼은 성공으로 끝나지 않고 에러나
-  경고가 된다.
-
-sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는 [docs/08-limits.md](docs/08-limits.md)에
-있다. 단일 노드 도구다. 실제 API와 데이터에 무엇을 돌렸고, 무엇이 깨졌고, 무엇이 아직 증명되지
-않았는지는 [실데이터로 검증한 것](#실데이터로-검증한-것)에 있다. 다른 도구와의 비교는 아직 없다.
-
 ## 도구
 
 `arsenal`은 프로젝트 전체를 실행한다. 그 아래 도구들은 각자 따로 설치해 쓸 수 있고,
@@ -122,6 +178,7 @@ sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는
 | **Arsenal** | 프로젝트 CLI: `init`, `check`, `run`, `status`, `query`, `peek`(가린 미리보기). 파일을 검토하고 게시하는 `dataset`. 시작용 레시피 3종 | `de-arsenal` | stable |
 | **Pugio** | 수집: REST, CSV/JSONL/Excel, DB, dlt 소스 → Parquet, DuckDB, Postgres, S3/GCS, Redshift·Iceberg(둘 다 experimental). `pugio transfer`: 행을 가져오지 않고 Hive/Redshift 쿼리 → S3 → Redshift `COPY`([experimental](examples/transfer/README.md)) | `pugio` | stable |
 | **Gladius** | YAML 변환을 DuckDB SQL로 컴파일. 증분 실행, Python UDF, 즉석 쿼리 | `de-gladius` | stable |
+| **Libra** | SQL 변경의 데이터 비교: 이전·이후 SQL을 DuckDB·Databricks·Snowflake 안에서 돌려 집계된 차이만 가져온다. arche의 `changes.json`이 있으면 차이마다 원인일 가능성이 높은 줄을 짚는다. 1.0 신규 | `de-libra` | experimental |
 | **Onager** | 로컬 Parquet의 small-file compaction과 격리 백필 | `de-onager` | beta |
 | **Scutum** | 라이브러리: Arrow 데이터 계약과 파일 잠금 (Pugio가 사용) | `de-scutum` | beta |
 | **Scorpio** | 라이브러리: freshness 판정과 스트림 상태 (`status` 명령들이 사용) | `de-scorpio` | beta |
@@ -154,6 +211,7 @@ sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는
 | …+ 카탈로그 (Aquila) | `uv tool install "de-arsenal[catalog]"` |
 | …+ reverse ETL (Pilum) | `uv tool install "de-arsenal[dispatch]"` |
 | …+ `arsenal eval` 프로젝트 감사 (Censor) | `uv tool install de-arsenal --with de-censor` |
+| SQL 변경을 웨어하우스 데이터로 확인 (Libra) | `uv tool install de-libra` |
 | …+ 보안 로그 탐지 룰 (Vigil) | `uv tool install de-vigil` |
 | …+ dbt·dlt 프로젝트 | `"de-arsenal[dbt]"` · `"de-arsenal[dlt]"` |
 | 도구 하나만 | `pip install pugio` · `de-gladius` · `de-hasta` · `de-aquila` · `de-pilum` · `de-censor` · `de-vigil` · … |

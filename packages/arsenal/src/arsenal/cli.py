@@ -33,7 +33,7 @@ from gladius.loader import load_transform
 from pugio.cli import app as pugio_app
 from pugio.runner import run_pipeline as _pugio_run_pipeline
 
-app = typer.Typer(help="Arsenal — 원클릭 데이터 스택. init → run → query.")
+app = typer.Typer(help="Data pipelines you can stop, rerun and review before they publish. Start with: init → run → query.")
 
 # `arsenal --version` also lists whichever sibling distributions are installed.
 _SIBLING_DISTRIBUTIONS = (
