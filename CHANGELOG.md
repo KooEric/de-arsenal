@@ -20,8 +20,9 @@ minor.
   sides), numeric totals and ranges, and added, removed or retyped columns. Only aggregates come
   back; string values are never returned. The SQL is sent unchanged and refused unless it is one
   query. Engines: DuckDB, Databricks (`de-libra[databricks]`, run against a Databricks Free
-  Edition serverless warehouse) and Snowflake (`de-libra[snowflake]`, not yet run against a
-  real warehouse; the report says so). `--git REF` compares a file with its committed version,
+  Edition serverless warehouse) and Snowflake (`de-libra[snowflake]`, run against a trial
+  account with a programmatic access token). Keys and contract columns match
+  case-insensitively, since Snowflake upper-cases unquoted names. `--git REF` compares a file with its committed version,
   `--fail-on 'dup_keys>0'` sets exit 1, and `--format json|markdown` suits agents and pull
   requests.
 - `libra diff --arche DIR [--arche-base DIR]` reads an arche run (`columns.json`,

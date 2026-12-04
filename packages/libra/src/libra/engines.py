@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -161,7 +162,7 @@ class SnowflakeEngine(_DbApiEngine):
     """
 
     dialect = "snowflake"
-    verified = False
+    verified = True  # run against a Snowflake trial account (COMPUTE_WH), 2026-12-04
     OPTIONAL = ("warehouse", "database", "schema", "role")
 
     def __init__(self, timeout: int = DEFAULT_TIMEOUT_SECONDS, connection: Any = None) -> None:
@@ -174,17 +175,20 @@ class SnowflakeEngine(_DbApiEngine):
                 if os.environ.get(f"SNOWFLAKE_{key.upper()}")
             }
             try:
-                connection = connector.connect(
-                    account=_env("SNOWFLAKE_ACCOUNT"),
-                    user=_env("SNOWFLAKE_USER"),
-                    password=_env("SNOWFLAKE_PASSWORD"),
-                    application=USER_AGENT,
-                    session_parameters={
-                        "STATEMENT_TIMEOUT_IN_SECONDS": int(timeout),
-                        "QUERY_TAG": USER_AGENT,
-                    },
-                    **settings,
-                )
+                with warnings.catch_warnings():
+                    # The driver warns about a session keep-alive default on every connect.
+                    warnings.simplefilter("ignore", FutureWarning)
+                    connection = connector.connect(
+                        account=_env("SNOWFLAKE_ACCOUNT"),
+                        user=_env("SNOWFLAKE_USER"),
+                        password=_env("SNOWFLAKE_PASSWORD"),
+                        application=USER_AGENT,
+                        session_parameters={
+                            "STATEMENT_TIMEOUT_IN_SECONDS": int(timeout),
+                            "QUERY_TAG": USER_AGENT,
+                        },
+                        **settings,
+                    )
             except MissingEnvError:
                 raise
             except Exception as e:

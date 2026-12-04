@@ -112,7 +112,7 @@ Credentials come from environment variables only and never appear in output or e
 | Engine | Variables |
 |---|---|
 | Databricks | `DATABRICKS_SERVER_HOSTNAME`, `DATABRICKS_HTTP_PATH`, `DATABRICKS_TOKEN` |
-| Snowflake | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`; optional `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE` |
+| Snowflake | `SNOWFLAKE_ACCOUNT` (account identifier, `ORG-ACCOUNT`), `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD` (a password or a programmatic access token); optional `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE` |
 
 ## What it guarantees, and what it does not
 
@@ -124,8 +124,9 @@ Credentials come from environment variables only and never appear in output or e
 - Value changes are counted over keys that occur exactly once on both sides. Duplicated
   keys are reported, not compared.
 - Columns whose type changed are listed but their values are not compared.
-- The report shows whether the engine has been run against a real warehouse. DuckDB and
-  Databricks have (below); Snowflake has not yet, and its report says so.
+- The report shows whether the engine has been run against a real warehouse. DuckDB,
+  Databricks and Snowflake all have (below); an engine added later starts out marked
+  "not yet verified".
 - Each comparison runs a handful of aggregate queries over both results. On large tables,
   use `--where` to limit what is scanned.
 
@@ -154,3 +155,25 @@ one per such order), and every comparable order's price changed. The total more 
 doubles because it sums the duplicated rows: the fan-out inflates revenue, which is what
 the duplicate-key line warns about. (That run predates the `verified` flag flip, so its
 header still read "not yet verified".)
+
+**Snowflake trial account, `COMPUTE_WH`, 2026-12-04.** The same two queries against
+`SNOWFLAKE_SAMPLE_DATA.TPCH_SF1`, with `--key o_orderkey` (Snowflake returns the column as
+`O_ORDERKEY`; keys and contract columns match case-insensitively). Authenticated with a
+programmatic access token passed as `SNOWFLAKE_PASSWORD`:
+
+```text
+engine: snowflake
+
+rows                      20,572 -> 38,263 (+17,691)
+O_ORDERKEY duplicates     0 -> 17,691
+O_ORDERKEY empty          0 -> 0
+keys only before          0
+keys only after           0
+rows with changed values  2,881 / 2,881
+keys not compared         17,691 (duplicated on a side)
+  O_TOTALPRICE            2,881 changed, total 3,117,388,031.68 -> 6,739,958,512.90
+column added              L_SHIPMODE (TEXT)
+```
+
+The pattern matches the Databricks run on a smaller scale factor. (Recorded before the
+`verified` flag flip, so its header still read "not yet verified".)
