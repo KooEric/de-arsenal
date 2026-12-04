@@ -10,6 +10,8 @@ Outputs (generated, never edited):
   dist/agents/AGENTS.md                        Codex, Cursor, Copilot and local-LLM agents
   dist/agents/.agents/skills/de-arsenal/       the same skill, unpacked, that AGENTS.md links to
   dist/agents/.cursor/rules/*.mdc              Cursor rules: one always-on entry, one per guide
+  skills/de-arsenal/                           the skill, committed, so `$skill-installer` in Codex
+                                               can install it from a GitHub URL (--check compares)
 
 Copy the contents of dist/agents/ into a data project's root to give its agents the guides.
 """
@@ -29,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_REL = Path("plugins/de-arsenal")
 SKILL_NAME = "de-arsenal"
 SKILL_DIR = f".agents/skills/{SKILL_NAME}"
+PORTABLE_REL = Path("skills") / SKILL_NAME  # committed copy of the skill, installable by URL
 MAX_GUIDE_LINES = 250  # ~4k tokens: entry + two guides + work fit a 32k local model
 MAX_ENTRY_LINES = 100
 DONE_HEADING = "## Done when"
@@ -274,6 +277,38 @@ def build_agents(src: Sources, out_dir: Path) -> None:
         (rules_dir / name).write_text(text, encoding="utf-8", newline="\n")
 
 
+def portable_drift(src: Sources) -> list[str]:
+    """Differences between the committed skills/de-arsenal/ and a fresh build."""
+    out_dir = src.root / PORTABLE_REL
+    expected = dict(skill_files(src))
+    actual: set[str] = set()
+    if out_dir.is_dir():
+        actual = {p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()}
+    problems = [f"{PORTABLE_REL}/{rel} is missing" for rel in sorted(expected.keys() - actual)]
+    problems += [
+        f"{PORTABLE_REL}/{rel} is not part of the skill" for rel in sorted(actual - expected.keys())
+    ]
+    for rel in sorted(expected.keys() & actual):
+        if _lf_bytes(out_dir / rel) != expected[rel]:
+            problems.append(f"{PORTABLE_REL}/{rel} is out of date")
+    if problems:
+        problems.append("run `python3 scripts/build_skill.py` and commit skills/de-arsenal/")
+    return problems
+
+
+def write_portable(src: Sources) -> Path:
+    out_dir = src.root / PORTABLE_REL
+    if out_dir.is_symlink() or (out_dir.exists() and not out_dir.is_dir()):
+        raise BuildError(f"{out_dir} is not a plain directory; refusing to replace it")
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    for rel, content in skill_files(src):
+        target = out_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+    return out_dir
+
+
 def build(root: Path, dist: Path) -> list[Path]:
     src = load_sources(root)
     problems = check(src)
@@ -294,13 +329,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.check:
             src = load_sources(ROOT)
-            problems = check(src)
+            problems = check(src) or portable_drift(src)
             if problems:
                 raise BuildError("\n".join(problems))
             print(f"ok: {len(src.guides)} guides")
             return 0
         for path in build(ROOT, args.dist):
             print(path)
+        print(write_portable(load_sources(ROOT)))
     except BuildError as e:
         print(f"build_skill: {e}", file=sys.stderr)
         return 1

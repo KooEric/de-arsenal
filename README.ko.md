@@ -180,14 +180,17 @@ JOIN 때문에 품목이 여러 개인 주문이 전부 중복됐고, 매출 합
 YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무것도 실행하지 않고 모든 스펙을
 검증한다.
 
-```text
-/plugin marketplace add KooEric/de-arsenal
-/plugin install de-arsenal@de-arsenal
-```
+작업을 돌릴 머신에 CLI를 한 번 설치하고, 쓰는 에이전트에 스킬을 넣는다.
 
-이 두 줄은 Claude Code에 파이프라인 단계별 스킬 12개(`start`, `ingest`, `stream`, `transform`,
-`dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`, `doctor`)를 설치한다. 같은 문서로
-ChatGPT·Claude·Codex용 휴대용 스킬과, Codex·Cursor·Copilot·로컬 모델 에이전트가 읽는 `AGENTS.md`와
+| 어디서 | 입력할 것 |
+|---|---|
+| 터미널 (CLI) | `uv tool install de-arsenal` (또는 `pip install de-arsenal`) |
+| Claude Code | `/plugin marketplace add KooEric/de-arsenal` 다음 `/plugin install de-arsenal@de-arsenal` |
+| Codex | `$skill-installer https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
+
+그다음 새 세션에서 하고 싶은 일을 말하면 된다. Claude Code 플러그인은 파이프라인 단계별 스킬 12개(`start`, `ingest`, `stream`, `transform`,
+`dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`, `doctor`)를 설치한다. Codex는 같은 문서로
+만든 스킬 하나(`skills/de-arsenal/`)를 받는다. 같은 문서로 ChatGPT·Claude 업로드용 스킬 ZIP과, Codex·Cursor·Copilot·로컬 모델 에이전트가 읽는 `AGENTS.md`와
 Cursor 규칙도 만든다. 설치
 방법과 실행해 본 범위는 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md)에 있다.
 반복 작업은 그 작업을 돌리는 머신에 프로젝트를 둔다.

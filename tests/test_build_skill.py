@@ -195,3 +195,21 @@ def test_main_check_exits_one_on_problems(
     monkeypatch.setattr(bs, "ROOT", fake_root)
     assert bs.main(["--check"]) == 1
     assert "newtool" in capsys.readouterr().err
+
+
+def test_committed_portable_skill_matches_a_fresh_build() -> None:
+    """skills/de-arsenal/ is what `$skill-installer` installs from GitHub; it must not drift."""
+    assert bs.portable_drift(bs.load_sources(REPO)) == []
+
+
+def test_portable_drift_reports_edited_missing_and_extra_files(fake_root: Path) -> None:
+    src = bs.load_sources(fake_root)
+    out = bs.write_portable(src)
+    assert bs.portable_drift(src) == []
+    (out / "SKILL.md").write_text("edited\n", encoding="utf-8")
+    (out / "references/ask.md").unlink()
+    (out / "notes.txt").write_text("x\n", encoding="utf-8")
+    problems = bs.portable_drift(src)
+    assert "skills/de-arsenal/SKILL.md is out of date" in problems
+    assert "skills/de-arsenal/references/ask.md is missing" in problems
+    assert "skills/de-arsenal/notes.txt is not part of the skill" in problems
