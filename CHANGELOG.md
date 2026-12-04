@@ -3,14 +3,25 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-This project has not yet reached a public API stability commitment (see
-[Known limitations](#known-limitations)); spec-field additions are
-backward-compatible by policy (every internal dependency is pinned to the
-current minor, e.g. `>=0.4,<0.5`). Because `0.x` treats the *minor* as the
-breaking axis, a release that changes behaviour incompatibly takes the next
-minor.
+From 1.0.0 the project follows [Semantic Versioning](https://semver.org/):
+commands, options, spec fields, exit codes, storage formats and state files
+change incompatibly only in a new major version. Packages marked
+experimental (Pilum, Vigil, Libra) are outside that promise until they say
+otherwise. Every internal dependency is pinned to the current minor
+(`>=1.0,<1.1`), so all packages are installed and upgraded together.
+Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-04
+
+The first stable release. All 16 packages move to `1.0.0`; internal pins move to
+`>=1.0,<1.1`, so upgrade them together. New: **Libra** (`de-libra`), which runs the old and new
+version of a SQL query inside the warehouse (DuckDB, Databricks, Snowflake) and reports how the
+results differ in aggregate, with likely-cause links to the SQL line (via arche), contract
+scoring and an HTML report. Breaking: exit codes are now 0 / 1 / 2 in every tool (see Changed).
+State databases are unchanged and need no migration. Upgrade steps:
+[docs/upgrade-1.0.md](docs/upgrade-1.0.md).
 
 ### Added
 
@@ -44,7 +55,7 @@ minor.
 - Agent guides: the operate guide said `arsenal run` exits 1 on failure; it exits 2 since the
   exit-code change, so the guide now says non-zero. A new test checks every command, option and
   complete spec example in the guides against the real CLIs and spec models, so a renamed option
-  fails CI instead of misleading an agent. The Claude Code plugin version moves to 0.4.0 so
+  fails CI instead of misleading an agent. The Claude Code plugin version moves to 1.0.0 so
   installed copies pick up the `verify` guide and these corrections.
 - Onager: a `compact` or `promote_backfill` that was killed between moving the dataset aside and
   installing its replacement left the dataset directory missing, and every later run failed with

@@ -209,7 +209,7 @@ check is that the output counts are the same as after the first run.
 - **Stay on the stable tools** for anything people depend on: Arsenal, Pugio
   and Gladius keep their YAML fields within a minor version. Hasta, Ballista,
   Onager are beta; Aquila, Augur, Pilum and the Redshift and Iceberg sinks can
-  change in any release. Pin the installed version (`de-arsenal==0.9.3`) on
+  change in any release. Pin the installed version (`de-arsenal==1.0.0`) on
   the machine that runs the schedule.
 - **Personal data.** Collected rows, set-aside rows under `.arsenal/dlq/` and
   the output are all plain files on this disk. Say so when the data has names,
