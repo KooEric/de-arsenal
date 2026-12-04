@@ -1,6 +1,22 @@
-# Onager
+# Onager (`de-onager`)
 
-로컬 Parquet small-file compaction과 명시적 promote 방식의 격리 백필을 제공한다.
-실패한 백필 workspace는 상태 증거와 함께 남는다.
+Merges small Parquet files in a local dataset directory into one file, and runs backfills
+in an isolated workspace that replaces the dataset only when you promote it.
 
-PyPI 배포명은 `de-onager`이며 Python import와 CLI 명령은 `onager`를 유지한다.
+```bash
+pip install de-onager
+onager compact ./data/events --dry-run    # show which files would be merged; changes nothing
+onager compact ./data/events              # merge files under 128 MB (--target-bytes)
+```
+
+- The dataset is moved to a sibling backup before the compacted copy is installed, and the
+  backup is removed only after the swap succeeds. A failed install restores the original.
+- Compaction refuses to run while a registered Hasta stream or Pugio run is writing to the
+  dataset, or while a stream has uncommitted batches there.
+- Each run appends a line to `.onager/compaction-log.jsonl` beside the dataset.
+- `run_backfill` and `promote_backfill` (Python API) keep a failed backfill's workspace and
+  its status for inspection.
+- Local directories only. S3 and GCS paths are refused.
+
+The distribution is `de-onager`; the import name and the command are `onager`.
+Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme). Limits: [docs/08-limits.md](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md).

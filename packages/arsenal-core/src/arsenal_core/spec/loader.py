@@ -5,18 +5,14 @@
 - 검증 실패 시 필드 경로가 담긴 FatalError
 """
 
-import os
-import re
 from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
 
-from arsenal_core.errors import FatalError, MissingEnvError
+from arsenal_core.errors import FatalError
 from arsenal_core.spec.models import PipelineSpec
-from arsenal_core.yaml_io import yaml_error_summary
-
-_ENV_PATTERN = re.compile(r"\$\{(\w+)\}")
+from arsenal_core.yaml_io import substitute_env, yaml_error_summary
 
 # discriminated union 필드 → 허용된 태그 값. Pydantic은 이런 필드의 에러 loc에
 # 태그를 끼워 넣는다(예: ("source","rest","url")) — 사용자에게는 YAML 그대로의
@@ -25,16 +21,6 @@ _UNION_TAGS: dict[str, frozenset[str]] = {
     "source": frozenset({"rest", "file", "database", "python", "dlt"}),
     "sink": frozenset({"parquet", "duckdb", "postgres", "redshift", "iceberg"}),
 }
-
-
-def _substitute_env(text: str) -> str:
-    def repl(m: re.Match[str]) -> str:
-        value = os.environ.get(m.group(1))
-        if value is None:
-            raise MissingEnvError(m.group(1))
-        return value
-
-    return _ENV_PATTERN.sub(repl, text)
 
 
 def _clean_loc(loc: tuple[int | str, ...]) -> tuple[int | str, ...]:
@@ -60,7 +46,7 @@ def load_pipeline(path: Path) -> PipelineSpec:
         raise FatalError(f"cannot read spec file {path}: {e}") from e
 
     try:
-        raw = yaml.safe_load(_substitute_env(text))
+        raw = substitute_env(yaml.safe_load(text))
     except yaml.YAMLError as e:
         raise FatalError(f"invalid YAML in {path}: {yaml_error_summary(e)}") from e
     try:

@@ -15,7 +15,7 @@ from arsenal.dataset_postgres import parse_target, publish
 from arsenal_core.errors import FatalError
 from gladius.compile.ident import quote_ident
 
-app = typer.Typer(help="파일 데이터셋의 변경을 검토하고 게시합니다.")
+app = typer.Typer(help="Review what new files change in a dataset, then publish it.")
 STORE = Path(".arsenal/dataset.duckdb")
 EXCEL_SUFFIXES = frozenset({".xlsx", ".xlsm", ".xlsb", ".xls"})
 # Excel keeps `~$name.xlsx` beside a workbook while someone has it open. It is not data.
@@ -406,13 +406,13 @@ def preview(
     measure: str | None = None,
     max_age_hours: float | None = typer.Option(None, min=0),
     postgres_table: str | None = typer.Option(
-        None, help="함께 게시할 Postgres 테이블 (schema.table)"
+        None, help="Postgres table to publish to as well (schema.table)."
     ),
     postgres_dsn_env: str | None = typer.Option(
-        None, help="Postgres 접속 문자열이 든 환경변수 이름"
+        None, help="Name of the environment variable holding the Postgres DSN."
     ),
 ) -> None:
-    """원본과 게시 예정 결과, 마지막 게시 이후 차이를 확인합니다."""
+    """Show the input, the result to publish and the change since the last publication."""
     handle(
         False,
         files=files,
@@ -436,13 +436,13 @@ def apply(
     max_age_hours: float | None = typer.Option(None, min=0),
     expect: str | None = None,
     postgres_table: str | None = typer.Option(
-        None, help="함께 게시할 Postgres 테이블 (schema.table)"
+        None, help="Postgres table to publish to as well (schema.table)."
     ),
     postgres_dsn_env: str | None = typer.Option(
-        None, help="Postgres 접속 문자열이 든 환경변수 이름"
+        None, help="Name of the environment variable holding the Postgres DSN."
     ),
 ) -> None:
-    """현재 파일 집합을 게시합니다. --expect로 미리 본 버전을 지정할 수 있습니다."""
+    """Publish the current files. --expect refuses anything but the previewed version."""
     handle(
         True,
         files=files,
@@ -459,7 +459,7 @@ def apply(
 
 @app.command()
 def status() -> None:
-    """마지막 성공, 데이터 기간, 입력 지연과 실패 복구 방법을 확인합니다."""
+    """Show the last success, the period the data covers, stale input and how to recover."""
     try:
         report = status_report()
     except duckdb.Error as exc:

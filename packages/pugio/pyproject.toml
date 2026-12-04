@@ -1,7 +1,7 @@
 [project]
 name = "pugio"
 version = "0.9.3"
-description = "Pugio — 수집·전송. 재개·멱등·인증 갱신이 기본값인 ETL 엔진"
+description = "Pugio — resumable, idempotent ingestion from REST APIs, files and databases to Parquet, DuckDB and Postgres"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

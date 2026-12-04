@@ -1,7 +1,7 @@
 [project]
 name = "de-gladius"
 version = "0.9.3"
-description = "Gladius — 변환·쿼리. map/steps 선언을 SQL로 컴파일해 DuckDB에서 실행"
+description = "Gladius — YAML transforms compiled to DuckDB SQL, and ad-hoc queries over Parquet"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

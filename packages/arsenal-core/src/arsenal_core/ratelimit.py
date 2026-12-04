@@ -50,7 +50,8 @@ class TokenBucket:
         self._last = now
         if self._tokens < 1.0:
             self._clock.sleep((1.0 - self._tokens) * self._interval)
-            self._tokens = self._burst
+            # The wait earned exactly the one token this call spends, not a full burst.
+            self._tokens = 1.0
             self._last = self._clock.monotonic()
         self._tokens -= 1.0
 

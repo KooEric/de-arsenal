@@ -29,7 +29,7 @@ from augur.keys import (
 )
 from augur.llm import Provider, needs_api_key, provider_from_name
 
-app = typer.Typer(help="Augur — 자연어 → SQL (schema RAG) + eval")
+app = typer.Typer(help="Augur — questions in plain words to SQL, with an eval harness.")
 
 
 @app.callback()
@@ -45,7 +45,9 @@ def main(
     del version
 
 
-auth_app = typer.Typer(help="API 키 설정 — 환경변수 → ~/.config/augur → 프롬프트 순으로 찾는다.")
+auth_app = typer.Typer(
+    help="API keys: read from the environment, then ~/.config/augur, then a prompt."
+)
 app.add_typer(auth_app, name="auth")
 DEFAULT_CATALOG = Path("./data/augur/catalog.json")
 DEFAULT_TRACES = Path("./data/augur/traces.jsonl")
@@ -53,7 +55,7 @@ DEFAULT_EVAL_OUT = Path("./data/augur/eval")
 DEFAULT_AQUILA = Path("./.arsenal/aquila.db")
 
 
-PROVIDER_HELP = "anthropic | openai | local (OpenAI 호환 로컬 서버, --model 필수)"
+PROVIDER_HELP = "anthropic | openai | local (an OpenAI-compatible local server; needs --model)"
 
 
 def _provider(name: str, model: str | None) -> Provider:
@@ -114,10 +116,10 @@ def index(
         typer.Option("--samples/--no-samples", help="Store categorical sample values"),
     ] = True,
 ) -> None:
-    """Parquet 소스를 스캔해 스키마 카탈로그를 만든다.
+    """Scan the Parquet sources and build the schema catalog.
 
-    컬럼은 ./sensitivity.yaml과 Aquila `pii=true` 태그를 반영해 분류하고, categorical
-    컬럼의 표본만 저장한다. --no-samples면 표본을 하나도 저장하지 않는다."""
+    Columns are classified with ./sensitivity.yaml and Aquila `pii=true` tags; only
+    categorical columns keep sample values. --no-samples stores no samples at all."""
     try:
         tables = _read_tables(sources, aquila)
         cat = build_catalog(
@@ -142,7 +144,7 @@ def ask_cmd(
     traces: Annotated[Path, typer.Option("--traces")] = DEFAULT_TRACES,
     show_sql: bool = typer.Option(True, "--show-sql/--no-show-sql"),
 ) -> None:
-    """질문 → SQL → 실행. 모든 호출은 traces.jsonl에 남는다."""
+    """Turn a question into SQL and run it. Every call is logged to traces.jsonl."""
     try:
         cat = _load_catalog(catalog)
         prov = _provider(provider, model)
@@ -169,7 +171,7 @@ def eval_cmd(
     out: Annotated[Path, typer.Option("--out")] = DEFAULT_EVAL_OUT,
     run_id: Annotated[str | None, typer.Option("--run-id")] = None,
 ) -> None:
-    """케이스 파일 전체를 실행하고 실패 모드별 집계를 출력한다."""
+    """Run every case in the file and count the results by failure mode."""
     rid = run_id or time.strftime("%Y%m%dT%H%M%S")
     try:
         cat = _load_catalog(catalog)
@@ -187,7 +189,7 @@ def eval_cmd(
 
 @app.command()
 def report(out: Annotated[Path, typer.Option("--out")] = DEFAULT_EVAL_OUT) -> None:
-    """모든 run의 실패 모드 추이 — 개선 전후 비교용."""
+    """Failure modes across all runs, for before-and-after comparison."""
     pattern = str(out / "*.parquet")
     try:
         with duckdb.connect() as con:
@@ -201,7 +203,7 @@ def report(out: Annotated[Path, typer.Option("--out")] = DEFAULT_EVAL_OUT) -> No
 
 @auth_app.command(name="set")
 def auth_set(provider: Annotated[str, typer.Argument(help="anthropic | openai")]) -> None:
-    """키를 숨김 입력으로 받아 사용자 설정 파일(0600)에 저장한다. 인자로는 받지 않는다."""
+    """Read a key from a hidden prompt and save it to the user config file (mode 0600)."""
     api_key = str(typer.prompt(f"{provider} API key", hide_input=True))
     try:
         path = save_credential(provider, api_key)
@@ -212,7 +214,7 @@ def auth_set(provider: Annotated[str, typer.Argument(help="anthropic | openai")]
 
 @auth_app.command(name="status")
 def auth_status() -> None:
-    """프로바이더별로 키가 어디서 오는지(env | file | none) 보여준다. 값은 앞 4자리만."""
+    """Show where each provider's key comes from (env, file or none) and its first 4 characters."""
     for name in ("anthropic", "openai"):
         found = key_source(name)
         if found is None:
@@ -224,7 +226,7 @@ def auth_status() -> None:
 
 @auth_app.command(name="clear")
 def auth_clear(provider: Annotated[str, typer.Argument(help="anthropic | openai")]) -> None:
-    """설정 파일에서 키를 지운다 (환경변수는 건드리지 않는다)."""
+    """Remove a key from the config file. Environment variables are not touched."""
     try:
         removed = clear_credential(provider)
     except ArsenalError as e:

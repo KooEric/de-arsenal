@@ -1,7 +1,7 @@
 [project]
 name = "de-scorpio"
 version = "0.9.3"
-description = "Scorpio — freshness, lineage and operational alerts"
+description = "Scorpio — freshness checks and stream and run health rules"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

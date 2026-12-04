@@ -24,6 +24,10 @@ postgres = ["psycopg[binary]>=3.1"]
 [project.scripts]
 hasta = "hasta.cli:app"
 
+[project.urls]
+Homepage = "https://github.com/KooEric/de-arsenal"
+Repository = "https://github.com/KooEric/de-arsenal"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
