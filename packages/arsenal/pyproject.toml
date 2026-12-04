@@ -1,11 +1,12 @@
 [project]
 name = "de-arsenal"
 version = "0.9.3"
-description = "Arsenal — 원클릭 데이터 스택. 수집→검증→변환→쿼리를 명령 하나로 (pugio+gladius 우산 CLI)"
+description = "Resumable data pipelines on one machine: files, APIs and databases to Parquet, DuckDB transforms, and a review step before publishing."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+keywords = ["etl", "elt", "data-pipeline", "duckdb", "parquet", "data-diff", "data-quality", "agent-skills"]
 dependencies = [
     "arsenal-core>=0.9,<0.10",
     "pugio>=0.9,<0.10",
@@ -40,6 +41,8 @@ dispatch = ["de-pilum>=0.9,<0.10"]
 [project.urls]
 Homepage = "https://github.com/KooEric/de-arsenal"
 Repository = "https://github.com/KooEric/de-arsenal"
+Documentation = "https://github.com/KooEric/de-arsenal#readme"
+Changelog = "https://github.com/KooEric/de-arsenal/blob/main/CHANGELOG.md"
 
 [project.scripts]
 arsenal = "arsenal.cli:app"
