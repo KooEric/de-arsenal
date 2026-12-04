@@ -23,7 +23,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-databricks = ["databricks-sql-connector>=3"]
+databricks = ["databricks-sql-connector>=3", "pyarrow>=17"]
 snowflake = ["snowflake-connector-python>=3"]
 
 [project.urls]

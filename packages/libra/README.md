@@ -87,7 +87,33 @@ Credentials come from environment variables only and never appear in output or e
 - Value changes are counted over keys that occur exactly once on both sides. Duplicated
   keys are reported, not compared.
 - Columns whose type changed are listed but their values are not compared.
-- The report shows whether the engine has been run against a real warehouse. Snowflake has
-  not been yet, and the report says so.
+- The report shows whether the engine has been run against a real warehouse. DuckDB and
+  Databricks have (below); Snowflake has not yet, and its report says so.
 - Each comparison runs a handful of aggregate queries over both results. On large tables,
   use `--where` to limit what is scanned.
+
+## Tested on real data
+
+**Databricks Free Edition, serverless SQL warehouse, 2026-12-04.** The old query read
+`samples.tpch.orders` from 1998-07-01; the new one multiplied `o_totalprice` by 1.1 and
+LEFT JOINed `samples.tpch.lineitem` on the order key for line numbers 1 and 2:
+
+```text
+engine: databricks
+
+rows                      102,941 -> 191,045 (+88,104)
+o_orderkey duplicates     0 -> 88,104
+o_orderkey empty          0 -> 0
+keys only before          0
+keys only after           0
+rows with changed values  14,837 / 14,837
+keys not compared         88,104 (duplicated on a side)
+  o_totalprice            14,837 changed, total 15,561,679,365.10 -> 33,620,449,108.80
+column added              l_shipmode (string)
+```
+
+Every order with two or more line items appears twice after the JOIN (88,104 extra rows,
+one per such order), and every comparable order's price changed. The total more than
+doubles because it sums the duplicated rows: the fan-out inflates revenue, which is what
+the duplicate-key line warns about. (That run predates the `verified` flag flip, so its
+header still read "not yet verified".)

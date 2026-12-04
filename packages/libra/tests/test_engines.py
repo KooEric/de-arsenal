@@ -109,12 +109,14 @@ def test_connect_with_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
             return FakeConnection()
 
     monkeypatch.setattr(importlib, "import_module", returning(Module))
-    for name in ("SERVER_HOSTNAME", "HTTP_PATH", "TOKEN"):
+    for name in ("HTTP_PATH", "TOKEN"):
         monkeypatch.setenv(f"DATABRICKS_{name}", "x")
+    monkeypatch.setenv("DATABRICKS_SERVER_HOSTNAME", "https://x/")
     for name in ("ACCOUNT", "USER", "PASSWORD", "WAREHOUSE"):
         monkeypatch.setenv(f"SNOWFLAKE_{name}", "x")
     assert connect("databricks", None, 5).dialect == "databricks"
     assert seen["user_agent_entry"] == "de-libra"
+    assert seen["server_hostname"] == "x"
     snowflake = connect("snowflake", None, 5)
     assert snowflake.dialect == "snowflake"
     assert seen["warehouse"] == "x"

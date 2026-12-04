@@ -42,6 +42,11 @@ def _env(name: str) -> str:
     return value
 
 
+def _host(value: str) -> str:
+    """Accept a hostname pasted with its scheme or a trailing slash."""
+    return value.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
+
+
 def _optional(module: str, extra: str) -> Any:
     try:
         return importlib.import_module(module)
@@ -128,14 +133,14 @@ class DatabricksEngine(_DbApiEngine):
     """
 
     dialect = "databricks"
-    verified = False
+    verified = True  # run against a Databricks Free Edition serverless warehouse, 2026-12-04
 
     def __init__(self, timeout: int = DEFAULT_TIMEOUT_SECONDS, connection: Any = None) -> None:
         if connection is None:
             sql = _optional("databricks.sql", "databricks")
             try:
                 connection = sql.connect(
-                    server_hostname=_env("DATABRICKS_SERVER_HOSTNAME"),
+                    server_hostname=_host(_env("DATABRICKS_SERVER_HOSTNAME")),
                     http_path=_env("DATABRICKS_HTTP_PATH"),
                     access_token=_env("DATABRICKS_TOKEN"),
                     user_agent_entry=USER_AGENT,

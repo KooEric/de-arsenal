@@ -19,9 +19,9 @@ minor.
   duplicate keys, keys on only one side, changed values per column (over keys unique on both
   sides), numeric totals and ranges, and added, removed or retyped columns. Only aggregates come
   back; string values are never returned. The SQL is sent unchanged and refused unless it is one
-  query. Engines: DuckDB, Databricks (`de-libra[databricks]`) and Snowflake
-  (`de-libra[snowflake]`); Databricks and Snowflake are not yet verified against a real
-  warehouse and the report says so. `--git REF` compares a file with its committed version,
+  query. Engines: DuckDB, Databricks (`de-libra[databricks]`, run against a Databricks Free
+  Edition serverless warehouse) and Snowflake (`de-libra[snowflake]`, not yet run against a
+  real warehouse; the report says so). `--git REF` compares a file with its committed version,
   `--fail-on 'dup_keys>0'` sets exit 1, and `--format json|markdown` suits agents and pull
   requests.
 - `libra diff --arche DIR [--arche-base DIR]` reads an arche run (`columns.json`,
