@@ -374,6 +374,7 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 | [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | Agent skills: install, what each skill does, what was run |
 | [docs/reference/](docs/reference/) | Every YAML field, generated from the code |
 | [docs/08-limits.md](docs/08-limits.md) | Guarantees and non-guarantees |
+| [docs/exit-codes.md](docs/exit-codes.md) | Exit codes of every CLI: 0 ok, 1 the check found a problem, 2 the command could not run |
 | [docs/security-model.md](docs/security-model.md) | What can leave the machine on each path, how columns are classified, limits |
 | [docs/real-data.md](docs/real-data.md) | The eight real-data experiments, the bugs they found, how each sink was verified |
 | [docs/11-real-data-experiments.md](docs/11-real-data-experiments.md) · [experiments/](experiments/real-data/README.md) | Results on real APIs and data (GitHub, GitLab, airports CSV, NYC taxi), bugs found, limits confirmed |

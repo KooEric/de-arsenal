@@ -38,13 +38,13 @@ def test_run_prints_the_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert "loaded=2 skipped=1 rows=99 exported=1 reused_exports=1" in result.output
 
 
-def test_run_errors_exit_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_errors_exit_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(spec: object, reexport: bool = False) -> TransferReport:
         raise FatalError("redshift copy failed for unit all: denied")
 
     monkeypatch.setattr(cli, "run_transfer", fail)
     result = runner.invoke(cli.app, ["transfer", "run", str(write_spec(tmp_path))])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error: redshift copy failed" in result.output
 
 
@@ -69,12 +69,12 @@ def test_status_before_any_run(tmp_path: Path) -> None:
     assert result.exit_code == 0 and result.output.strip() == "no runs yet"
 
 
-def test_invalid_spec_exits_1(tmp_path: Path) -> None:
+def test_invalid_spec_exits_2(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("name: t\n", encoding="utf-8")
     for command in ("run", "status"):
         result = runner.invoke(cli.app, ["transfer", command, str(bad)])
-        assert result.exit_code == 1 and "invalid transfer spec" in result.output
+        assert result.exit_code == 2 and "invalid transfer spec" in result.output
 
 
 def test_run_passes_the_range_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -98,7 +98,7 @@ def test_run_passes_the_range_override(tmp_path: Path, monkeypatch: pytest.Monke
     assert str(split.start) == "2026-03-01" and str(split.end) == "2026-03-02"  # type: ignore[attr-defined]
 
 
-def test_range_override_without_split_exits_1(tmp_path: Path) -> None:
+def test_range_override_without_split_exits_2(tmp_path: Path) -> None:
     args = ["transfer", "run", str(write_spec(tmp_path)), "--start", "2026-03-01"]
     result = runner.invoke(cli.app, args)
-    assert result.exit_code == 1 and "split" in result.output
+    assert result.exit_code == 2 and "split" in result.output

@@ -47,7 +47,7 @@ def test_revision_and_failed_attempt_share_one_graph(
 
     source.write_text("id,day,extra\na,2026-02-01,bad\n")
     third = runner.invoke(arsenal, args)
-    assert third.exit_code == 1, third.output
+    assert third.exit_code == 2, third.output
     failed_graph = graph()
     assert failed_graph["nodes"] == ["input", "published"]
     assert len(failed_graph["edges"]) == 1
@@ -55,7 +55,7 @@ def test_revision_and_failed_attempt_share_one_graph(
     for field in ("version", "published_at", "rows", "period_start", "period_end", "files"):
         assert failed[field] == revised[field]
     assert failed["latest_attempt"]["status"] == "failed"
-    assert "자료형" in failed["latest_attempt"]["error"]
+    assert "different columns or types" in failed["latest_attempt"]["error"]
     chart = runner.invoke(aquila, ["lineage", "published", "--format", "mermaid"])
     assert chart.exit_code == 0
     for label in (

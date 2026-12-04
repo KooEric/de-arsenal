@@ -65,3 +65,16 @@ def test_burst_allows_initial_capacity() -> None:
     assert clock.slept == []
     tb.acquire()
     assert clock.slept == [pytest.approx(1.0, abs=0.01)]
+
+
+def test_waiting_for_a_token_does_not_refill_the_burst() -> None:
+    """After the burst is spent, every further call waits one interval.
+
+    The wait used to refill the whole burst, so with burst=3 two of every three
+    later calls went out with no wait: three requests per second at rps=1.
+    """
+    clock = FakeClock()
+    tb = TokenBucket(rps=1.0, clock=clock, burst=3)
+    for _ in range(6):
+        tb.acquire()
+    assert clock.slept == [pytest.approx(1.0, abs=0.01)] * 3

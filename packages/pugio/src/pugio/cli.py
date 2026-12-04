@@ -20,7 +20,14 @@ from pugio.runner import run_pipeline
 from pugio.transfer.runner import run_transfer, transfer_status
 from pugio.transfer.spec import load_transfer, with_range
 
-app = typer.Typer(help="Pugio — 수집·전송. 재실행은 곧 재개다.")
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
+app = typer.Typer(
+    help="Pugio — ingestion that resumes: a rerun continues where the last run stopped."
+)
 
 
 @app.callback()
@@ -36,7 +43,7 @@ def main(
     del version
 
 
-dlq_app = typer.Typer(help="dead-letter queue — 격리된 unit 조회·재시도")
+dlq_app = typer.Typer(help="Dead-letter queue: list and retry quarantined units.")
 app.add_typer(dlq_app, name="dlq")
 transfer_app = typer.Typer(
     help="query → S3 → Redshift COPY. The source engine exports; rows skip this machine."
@@ -46,13 +53,13 @@ app.add_typer(transfer_app, name="transfer")
 
 @app.command()
 def run(spec_path: Path) -> None:
-    """파이프라인 실행. 중단됐던 실행은 자동으로 이어서 한다."""
+    """Run a pipeline. An interrupted run continues where it stopped."""
     try:
         spec = load_pipeline(spec_path)
         report = run_pipeline(spec)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(
         f"done: fetched={report.fetched} written={report.written} "
         f"skipped={report.skipped} quarantined={report.quarantined}"
@@ -63,20 +70,22 @@ def run(spec_path: Path) -> None:
 @app.command()
 def status(
     spec_path: Path,
-    cost: bool = typer.Option(False, "--cost", help="누적 행·바이트·처리 시간·freshness 표시"),
+    cost: bool = typer.Option(
+        False, "--cost", help="Also show total rows, bytes, processing time and freshness."
+    ),
     max_age_seconds: float | None = typer.Option(
         None,
         "--max-age-seconds",
         min=0.001,
-        help="freshness 경보 임계값; stale이면 alert를 출력하고 exit 1",
+        help="Freshness limit in seconds; stale data prints an alert and exits 1.",
     ),
 ) -> None:
-    """unit 상태 요약. ``--cost``로 P0 단위 지표의 누적값도 표시한다."""
+    """Summarize unit states. --cost adds cumulative rows, bytes and time."""
     try:
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         counts = store.counts(spec.name)
@@ -113,7 +122,7 @@ def status(
         )
         if freshness.alert:
             typer.echo(f"alert: freshness {freshness.message}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command()
@@ -160,24 +169,21 @@ def ddl(
         )
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(statement)
 
 
 @dlq_app.command("list")
 def dlq_list(spec_path: Path) -> None:
-    """격리된 unit 목록 — 한 줄에 `{unit_id}  {unit_key}  {reason}`.
+    """List quarantined units, one per line: unit_id, unit_key, reason.
 
-    unit_id가 맨 앞의 복사-붙여넣기 가능한 식별자다: `dlq retry --unit`은
-    unit_id로 매칭하므로 (M2-E FIX 1), 사람이 읽기 좋은 unit_key만 보고
-    복사하면 store.requeue()가 0행을 갱신하고도 조용히 성공하는 것처럼 보였다.
-    unit_key + reason은 읽기용으로 같은 줄에 덧붙인다.
+    Pass the unit_id in the first column to `dlq retry --unit`.
     """
     try:
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         records = store.quarantined(spec.name)
@@ -208,29 +214,25 @@ def dlq_list(spec_path: Path) -> None:
 
 @dlq_app.command("retry")
 def dlq_retry(spec_path: Path, unit: str = typer.Option(..., "--unit")) -> None:
-    """격리된 unit을 pending으로 되돌리고 DLQ 파일을 지운다. 다음 run이 재수집한다.
+    """Return a quarantined unit to pending and delete its DLQ file; the next run refetches it.
 
-    `--unit`은 `dlq list`가 첫 컬럼으로 찍는 unit_id를 받는다 (M2-E FIX 1).
-
-    M2-E FIX 2 (P0 스코프 락): REST cursor/link 페이지네이션은 프론티어 커서가
-    앞으로만 전진해서, 격리된 과거 페이지의 unit_key(`cursor=<val>`)를 재실행이
-    다시는 생성할 수 없다 — requeue해도 다음 run이 그 unit을 절대 재등록하지
-    않으므로 영원히 고아가 된다. 이 경우엔 evidence(DLQ 파일)도 지우지 않고
-    거부한다. offset/page/file/database/python은 unit_key가 결정적으로
-    재생산되므로 그대로 재시도된다.
+    --unit takes the unit_id that `dlq list` prints first. Not supported for REST cursor
+    or link pagination, where a past page cannot be requested again.
     """
+    # A cursor/link frontier only moves forward, so a rerun never produces the quarantined
+    # page's unit again: requeueing it would orphan it. Refuse and keep the DLQ evidence.
     try:
         spec = load_pipeline(spec_path)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     if spec.source.type == "rest" and spec.source.pagination.mode in ("cursor", "link"):
         typer.echo(
             "error: dlq retry is not supported for cursor/link pagination in P0 "
             "(forward-only cursor cannot regenerate a past page)",
             err=True,
         )
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     store = StateStore(Path(spec.state_dir) / f"{spec.name}.db")
     try:
         updated = store.requeue(unit)
@@ -238,7 +240,7 @@ def dlq_retry(spec_path: Path, unit: str = typer.Option(..., "--unit")) -> None:
         store.close()
     if updated == 0:
         typer.echo(f"error: no quarantined unit with id {unit}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     remove_dlq(spec.state_dir, spec.name, unit)
     typer.echo(f"requeued {unit}")
 
@@ -266,7 +268,7 @@ def transfer_run(
         report = run_transfer(spec, reexport=reexport)
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     typer.echo(
         f"done: loaded={report.loaded} skipped={report.skipped} rows={report.rows} "
         f"exported={report.exported} reused_exports={report.reused_exports}"
@@ -282,7 +284,7 @@ def transfer_status_command(
         status = transfer_status(with_range(load_transfer(spec_path), start, end))
     except ArsenalError as e:
         typer.echo(f"error: {e}", err=True)
-        raise typer.Exit(1) from e
+        raise typer.Exit(EXIT_TOOL_ERROR) from e
     if not status.counts:
         typer.echo("no runs yet")
         return

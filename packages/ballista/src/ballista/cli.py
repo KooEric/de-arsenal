@@ -43,6 +43,11 @@ from ballista.storage import ObjectStoreBlobStore, fingerprint_uri
 from gladius.loader import load_transform
 from gladius.plan import preflight_portable
 
+# Exit codes shared by every DE Arsenal CLI: 0 ok, 1 the check found a problem, 2 the
+# command could not run (bad spec, missing file, unreachable source).
+EXIT_FAILURES = 1
+EXIT_TOOL_ERROR = 2
+
 app = typer.Typer(
     no_args_is_help=True,
     help="Ballista — capability-gated remote execution of portable Gladius plans.",
@@ -191,10 +196,10 @@ def plan_cmd(
         }
     except (ArsenalError, ValueError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     typer.echo(json.dumps(payload, sort_keys=True))
     if not report.ready:
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_FAILURES)
 
 
 @app.command("run")
@@ -228,7 +233,7 @@ def run_cmd(
         )
     except (ArsenalError, ValueError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     typer.echo(json.dumps(_record_mapping(record), sort_keys=True))
 
 
@@ -246,7 +251,7 @@ def status_cmd(
         state.close()
     if record is None:
         typer.echo(f"error: unknown Ballista run: {run_id}", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(EXIT_TOOL_ERROR)
     typer.echo(json.dumps(_record_mapping(record), sort_keys=True))
 
 
@@ -263,7 +268,7 @@ def reconcile_cmd(
         record = runner.reconcile(run_id)
     except (ArsenalError, ValueError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     typer.echo(json.dumps(_record_mapping(record), sort_keys=True))
 
 
@@ -280,7 +285,7 @@ def cancel_cmd(
         record = runner.cancel(run_id)
     except (ArsenalError, ValueError) as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(1) from exc
+        raise typer.Exit(EXIT_TOOL_ERROR) from exc
     typer.echo(json.dumps(_record_mapping(record), sort_keys=True))
 
 

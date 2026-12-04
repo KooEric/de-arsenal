@@ -358,6 +358,7 @@ Ballista는 Kubernetes 클러스터, 객체 스토리지, Iceberg 카탈로그�
 | [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | 에이전트 스킬: 설치, 스킬별 역할, 실행해 본 범위 |
 | [docs/reference/](docs/reference/) | 코드에서 생성한 YAML 필드 전체 |
 | [docs/08-limits.md](docs/08-limits.md) | 보장하는 것과 보장하지 않는 것 |
+| [docs/exit-codes.md](docs/exit-codes.md) | 모든 CLI의 종료 코드: 0 정상, 1 점검에서 문제 발견, 2 실행 불가 (영어) |
 | [docs/security-model.ko.md](docs/security-model.ko.md) | 경로별로 밖으로 나갈 수 있는 것, 컬럼 분류 방법, 한계 |
 | [docs/real-data.ko.md](docs/real-data.ko.md) | 실데이터 실험 8개, 거기서 찾은 버그, sink별 검증 수준 |
 | [docs/11-real-data-experiments.md](docs/11-real-data-experiments.md) · [experiments/](experiments/real-data/README.md) | 실제 API·데이터(GitHub, GitLab, 공항 CSV, NYC 택시) 실험 결과, 찾은 버그와 확인한 한계 |

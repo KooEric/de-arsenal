@@ -164,9 +164,9 @@ def test_cli_wide_table_switches_to_records(tmp_path: Path) -> None:
     assert max(len(line) for line in result.output.splitlines()) <= 120
 
 
-def test_cli_error_exits_1(tmp_path: Path) -> None:
+def test_cli_error_exits_2(tmp_path: Path) -> None:
     result = runner.invoke(app, ["peek", str(tmp_path / "nope" / "*.parquet")])
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert "error:" in result.output
 
 

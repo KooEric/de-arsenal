@@ -12,6 +12,46 @@ minor.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pipeline, transform and stream specs: `${VAR}` is now substituted after the YAML is parsed, so
+  the value is taken literally. Before, the value was pasted into the YAML text: a secret
+  containing ` #` was silently cut at that point (`abc #def` became `abc`), one containing `: `
+  or starting with `*` failed to parse, and an all-digit secret became a number and failed
+  validation. `${VAR}` inside a YAML comment no longer requires the variable to be set. A
+  variable can no longer supply a mapping key or a whole YAML structure; no shipped example
+  relied on that.
+- Hasta: a stream spec with invalid YAML or invalid UTF-8 now ends with a one-line error instead
+  of a traceback.
+- `arsenal_core.ratelimit.TokenBucket`: with `burst > 1`, waiting for one token refilled the
+  whole burst, so the long-run rate was `burst` times the configured `rps`. No shipped caller
+  sets `burst`.
+
+### Changed
+
+- **Exit codes are the same in every tool: 0 ok, 1 the check found a problem, 2 the command
+  could not run.** Censor and Vigil already worked this way. `arsenal`, `pugio`, `de-gladius`,
+  `de-hasta`, `de-onager`, `de-pilum`, `de-aquila`, `de-ballista` and `de-augur` exited 1 for
+  every failure; they now exit 2 for a bad spec, a missing file, an unreachable source, a wrong
+  option or a failed run, and keep 1 for the checks listed in
+  [docs/exit-codes.md](docs/exit-codes.md) (stale data, a failed pipeline in `arsenal status`,
+  an undelivered record in `pilum run`, and so on). A scheduler that fails a task on any
+  non-zero exit needs no change. A script that tests for exactly `1` to detect a failed run has
+  to test for non-zero.
+- `arsenal dataset` error messages and the `recovery` hint in `arsenal dataset status` are in
+  English and start with `error:` like every other command; they were Korean.
+- The package READMEs of `de-augur` and `de-vigil` are in English.
+- Python 3.13 is tested in CI and listed in the classifiers of every package. `de-hasta` and
+  `de-ballista` gain classifiers.
+- CLI help for `arsenal`, `arsenal dataset`, `pugio`, `gladius` and `augur` is in English
+  throughout; it was part Korean. Commands, options and output are unchanged.
+- PyPI descriptions of `pugio`, `de-gladius` and `de-augur` are in English. `de-scorpio` and
+  `de-scutum` describe what they contain (Scorpio has no lineage; Scutum also has a file lock).
+  `de-hasta` and `de-ballista` gain project URLs.
+- The package READMEs of `pugio`, `de-gladius`, `arsenal-core`, `de-onager`, `de-scutum`,
+  `de-scorpio` and `spatha` are in English and link to GitHub with absolute URLs, so the links
+  work on PyPI.
+
 ## [0.9.3] - 2026-12-04
 
 Augur's eval grader stops failing correct monthly answers that return `DATE` instead of

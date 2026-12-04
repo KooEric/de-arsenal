@@ -79,7 +79,7 @@ one. Nothing was written to D1.
 | Apply with `--expect`, then `aquila scan` and `lineage` | 3,365 rows; graph shows `input → published` with the row count and data period |
 | Export again with no change at the source | byte-identical file, preview reports `unchanged` and 0 changes |
 | Remove 2 rows and edit 2 rows in the local file | `removed` 2 and `updated` 2, naming the keys and the changed fields |
-| Apply with the token of an outdated preview | refused, exit 1; the publication kept its 3,365 rows |
+| Apply with the token of an outdated preview | refused, exit 2; the publication kept its 3,365 rows |
 | Same old → current comparison through a `.csv` snapshot | same counts: 793 / 0 / 2,559 |
 
 The real data had no hard deletes between the two states, so `removed` was
