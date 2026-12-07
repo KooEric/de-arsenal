@@ -206,6 +206,9 @@ push 때 같은 댓글을 고친다.
 
 엔진별 설정과 전체 실행 기록: [packages/libra/README.md](packages/libra/README.md).
 입력값, 웨어하우스 인증 정보, 포크 PR 처리는 같은 README에 있다.
+CI는 통과했지만 매출을 다섯 배로 부풀린 JOIN을 Action이 잡아낸 예시:
+[글](https://kooeric.github.io/ko/join-five-times-revenue/),
+[KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
 ## 에이전트에게 말로 시키기
 

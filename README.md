@@ -215,6 +215,9 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 
 Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
 Inputs, warehouse credentials and fork PRs are covered in the same README.
+A worked example, a JOIN that passed CI and made revenue five times bigger, with the comment the
+Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-revenue/) and
+[KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
 ## Describe it to an agent
 
