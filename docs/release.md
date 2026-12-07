@@ -1,3 +1,27 @@
+# v1.0.2 패치 릴리스 절차
+
+libra를 PR에서 바로 쓰는 GitHub Action(저장소 루트 `action.yml`, #96)이 처음 들어가고, libra의 Markdown·HTML
+리포트가 libra로 가는 링크로 끝난다. README 빠른 시작에 Claude Code 플러그인 설치를 올렸다(#95). 내역은
+[CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 명령·옵션·스펙 필드·종료 코드·저장 형식·상태 파일이 바뀌지 않는다. libra의 Markdown·HTML
+출력에 출처 줄 하나가 붙을 뿐이고, 텍스트·JSON 출력은 1.0.1과 같다. libra는 experimental이다. Action은
+패키지가 아니라 저장소에 들어 있다. 교차 핀 `>=1.0,<1.1` 유지, 신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.0.2", 산출물 32개.
+3. 태그 `v1.0.2` 게시: `gh release create v1.0.2 --target <머지 커밋 SHA> --title v1.0.2 --generate-notes`
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.0.2/json`이 모두 `200`.
+5. 수동 점검
+   - [ ] PyPI에서 설치한 `libra --version`이 `de-libra 1.0.2`이고, `--format markdown` 출력 마지막 줄이
+         `Measured by [libra](...)`이다.
+   - [ ] 다른 저장소의 PR에서 `uses: KooEric/de-arsenal@v1.0.2`가 댓글을 단다.
+6. GitHub Marketplace 등록 (저장소 소유자, 선택): 저장소의 `action.yml` 배너 → **Draft a release**가 아니라
+   기존 `v1.0.2` 릴리스 편집 → **Publish this Action to the GitHub Marketplace** 체크. 처음이면 Marketplace
+   Developer Agreement 수락과 2FA가 필요하다. 카테고리는 Code quality / Continuous integration.
+
+---
+
 # v1.0.1 패치 릴리스 절차
 
 CLI 안에서 다음 단계를 안내한다(#93): `arsenal guide`, 터미널에서만 나오는 `hint:` 줄, 값 자동완성, 레시피 오타
