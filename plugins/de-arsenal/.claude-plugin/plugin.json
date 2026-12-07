@@ -1,5 +1,6 @@
 {
   "name": "de-arsenal",
+  "displayName": "DE Arsenal",
   "description": "Build and run data pipelines on one machine by describing what you want: files, APIs and databases in, clean tables out. Uses the DE Arsenal CLI.",
   "icon": "./.claude-plugin/icon.png",
   "version": "1.0.3",
@@ -8,5 +9,18 @@
   },
   "homepage": "https://github.com/KooEric/de-arsenal",
   "repository": "https://github.com/KooEric/de-arsenal",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "supportUrl": "https://github.com/KooEric/de-arsenal/issues",
+  "documentationUrl": "https://github.com/KooEric/de-arsenal#documentation",
+  "keywords": [
+    "data-engineering",
+    "etl",
+    "data-pipeline",
+    "duckdb",
+    "parquet",
+    "csv",
+    "sql",
+    "data-quality"
+  ],
+  "privacyPolicyUrl": "https://github.com/KooEric/de-arsenal/tree/main/plugins/de-arsenal#where-data-goes"
 }
