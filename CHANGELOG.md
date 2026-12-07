@@ -13,6 +13,12 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Changed
+
+- The agent guides no longer show install commands. When a CLI is missing they ask the person
+  to install it from the README's install table, as the Claude plugin directory asks of plugins
+  from organizations that are not Verified. The cron example's DSN uses placeholder credentials.
+
 ## [1.0.3] - 2026-12-07
 
 A patch release that readies the Claude Code plugin for the Claude plugin directory. One command

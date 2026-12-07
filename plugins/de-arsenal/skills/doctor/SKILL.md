@@ -52,7 +52,7 @@ where the number changes. The cause is there.
 | `NA` or `-` still present as text | `null_values` applies to numeric and date columns only | `nullif(col, '-')` in a transform |
 | Warning that files disagree on a column's type | Type inferred per file | Pin with `column_types` |
 | Unit failed with a schema drift message | The source added, renamed or retyped a column | Decide with the person: accept (`warn` once, then back to `block`) or fix upstream |
-| `postgres sink requires the 'postgres' extra` | Driver not installed | `uv tool install "de-arsenal[postgres]"` |
+| `postgres sink requires the 'postgres' extra` | Driver not installed | Ask the person to reinstall with the `postgres` extra (README install table) |
 | Database source retries for a long time, then fails | A wrong password is retried like a network error | Check the DSN in the environment variable |
 | `dlq retry` refused | REST `cursor` or `link` pages cannot be re-requested | Keep the set-aside rows as the record; re-collect from scratch only if they are needed |
 | Scheduled run works by hand but not from cron | cron has no `PATH` or environment variables | Set them in the crontab; see `operate` |

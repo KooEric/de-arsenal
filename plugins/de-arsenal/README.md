@@ -57,7 +57,7 @@ no `## Done when` section, or a guide grows past 250 lines.
 - For Codex, type `$skill-installer https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` in Codex. That installs `skills/de-arsenal/`, the same skill committed to the repository (`build_skill.py` writes it and `--check` fails if it is stale). To scope it to one data project instead, extract the ZIP into that project's `.agents/skills/` directory.
 
 In a shell-enabled session, try “샘플 CSV로 프로젝트를 만들고 중복 제거 전후 건수를 보여 줘.”
-Install the CLI on the execution machine with `uv tool install de-arsenal`.
+Install the CLI on the execution machine as the [main README](https://github.com/KooEric/de-arsenal#install) shows.
 A recurring job needs a persistent project directory on that machine.
 
 ## What was checked

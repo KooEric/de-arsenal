@@ -37,8 +37,8 @@ For a specific task, read the relevant guide:
 Use a shell with DE Arsenal 1.0.0 or later and access to the inputs. Check the
 installed version with `arsenal --version` (first line: `de-arsenal <version>`;
 a build without that option exits 2, so fall back to
-`uv tool list | grep de-arsenal`), and install or
-upgrade with `uv tool install de-arsenal==1.0.3`. In a hosted chat,
+`uv tool list | grep de-arsenal`). If it is missing or older, ask the person to
+install or upgrade it from the [install table](https://github.com/KooEric/de-arsenal#install). In a hosted chat,
 use uploaded files available to that session. If execution is unavailable,
 deliver the project files and the exact local verification command, and identify
 which checks still need to run. For recurring jobs use the user's persistent
