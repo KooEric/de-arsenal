@@ -60,6 +60,24 @@ In a shell-enabled session, try “샘플 CSV로 프로젝트를 만들고 중�
 Install the CLI on the execution machine as the [main README](https://github.com/KooEric/de-arsenal#install) shows.
 A recurring job needs a persistent project directory on that machine.
 
+## Where data goes
+
+The plugin is Markdown only: it stores nothing and runs nothing on its own. The guides have Claude
+run the DE Arsenal CLI on the person's machine, against their own files, APIs and databases.
+Results are written where the person's specs say (local Parquet or DuckDB by default).
+
+Data leaves that machine only on paths the person sets up:
+
+- **Destinations in a spec**: a Postgres, Redshift, Iceberg or object-storage sink.
+- **Pilum (`dispatch` guide)**: changed records sent to an API or a Slack webhook named in the spec.
+- **Augur (`ask` guide)**: questions and schema sent to the LLM provider chosen with
+  `--provider`; `--provider local` keeps everything on the machine.
+- **Previews, errors and logs** shown to the agent.
+
+Columns classed as sensitive are masked or held back on the Augur, preview, log and Pilum paths
+unless a file the person wrote allows them. Details and limits:
+[docs/security-model.md](https://github.com/KooEric/de-arsenal/blob/main/docs/security-model.md).
+
 ## What was checked
 
 Every command and spec in these skills was run against DE Arsenal 0.6.5 and the 0.6.6 source tree on
