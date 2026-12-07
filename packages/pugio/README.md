@@ -25,6 +25,7 @@ sink:
 ```
 
 ```bash
+pugio profile data.csv        # encoding, delimiter, text columns; prints a source: block
 pugio run collect.yaml        # ingest; after kill -9, the same command continues
 pugio status collect.yaml     # unit states
 pugio dlq list collect.yaml   # units quarantined by a validation rule

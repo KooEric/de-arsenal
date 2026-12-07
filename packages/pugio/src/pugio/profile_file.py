@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Profile a delimited text file before writing a Pugio `source:` block.
 
-Standard library only, so it runs before anything is installed.
+Standard library only: `pugio profile` runs it, and the portable Agent Skill ships this
+file as scripts/profile_file.py so it also runs where nothing is installed.
 
-    python profile_file.py data.csv                 # report + suggested YAML
-    python profile_file.py data.tsv --normalize input/data.csv [--skip-rows 2]
+    pugio profile data.csv                          # report + suggested YAML
+    pugio profile data.tsv --normalize input/data.csv [--skip-rows 2]
+    python profile_file.py data.csv                 # the same, without the CLI
 
 The report answers the questions that decide the pipeline spec: which encoding,
 which delimiter, where the header is, which columns must stay text, which
@@ -25,6 +27,10 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
+
+# The report is plain JSON (`--json` prints it as is), so its values are left loose.
+Report = dict[str, Any]
 
 ENCODINGS = ["utf-8-sig", "cp949", "utf-16", "latin-1"]
 NULL_TOKENS = {
@@ -92,7 +98,7 @@ def find_header_row(rows: list[list[str]]) -> int:
     return 0
 
 
-def profile(path: Path, skip_rows: int | None) -> dict:
+def profile(path: Path, skip_rows: int | None) -> Report:
     size = path.stat().st_size
     with path.open("rb") as fh:
         raw = fh.read(SAMPLE_BYTES)
@@ -108,19 +114,19 @@ def profile(path: Path, skip_rows: int | None) -> dict:
     body = [r for r in rows[header_at + 1 :] if any(c.strip() for c in r)]
     ragged = sum(1 for r in body if len(r) != len(header))
 
-    columns = []
+    columns: list[Report] = []
     for i, name in enumerate(header):
         vals = [r[i].strip() for r in body if i < len(r)]
         nonempty = [v for v in vals if v != ""]
         tokens = Counter(v for v in nonempty if v in NULL_TOKENS)
         real = [v for v in nonempty if v not in NULL_TOKENS]
-        info: dict = {
+        info: Report = {
             "name": name,
             "empty": len(vals) - len(nonempty),
             "distinct": len(set(real)),
             "example": real[0] if real else None,
         }
-        notes = []
+        notes: list[str] = []
         if tokens:
             info["null_tokens"] = dict(tokens)
         if real and all(INT_RE.match(v) for v in real):
@@ -161,7 +167,7 @@ def profile(path: Path, skip_rows: int | None) -> dict:
     }
 
 
-def suggest_yaml(rep: dict, path_for_yaml: str) -> str:
+def suggest_yaml(rep: Report, path_for_yaml: str) -> str:
     out = ["source:", "  type: file", f"  path: {path_for_yaml}", "  format: csv"]
     codec = rep["codec"]
     if codec not in ("utf-8-sig", "utf-8"):
@@ -177,8 +183,8 @@ def suggest_yaml(rep: dict, path_for_yaml: str) -> str:
     return "\n".join(out)
 
 
-def blockers(rep: dict) -> list[str]:
-    found = []
+def blockers(rep: Report) -> list[str]:
+    found: list[str] = []
     if rep["delimiter_char"] != ",":
         found.append(f"delimiter is {rep['delimiter']}: Pugio reads comma only")
     if rep["header_row"] > 0:
@@ -190,7 +196,7 @@ def blockers(rep: dict) -> list[str]:
     return found
 
 
-def normalize(src: Path, dst: Path, rep: dict) -> int:
+def normalize(src: Path, dst: Path, rep: Report) -> int:
     dst.parent.mkdir(parents=True, exist_ok=True)
     written = 0
     with (
@@ -206,7 +212,7 @@ def normalize(src: Path, dst: Path, rep: dict) -> int:
             if width is None:
                 width = len(row)
                 seen: Counter[str] = Counter()
-                fixed = []
+                fixed: list[str] = []
                 for j, name in enumerate(row):
                     name = name.strip() or f"column_{j + 1}"
                     seen[name] += 1
@@ -217,9 +223,9 @@ def normalize(src: Path, dst: Path, rep: dict) -> int:
     return max(written - 1, 0)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog=prog, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("file", type=Path)
     ap.add_argument(
@@ -227,7 +233,7 @@ def main() -> int:
     )
     ap.add_argument("--normalize", type=Path, default=None, help="write a UTF-8 comma CSV here")
     ap.add_argument("--json", action="store_true", help="print the report as JSON only")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if not args.file.is_file():
         print(f"error: {args.file} is not a file", file=sys.stderr)
@@ -270,7 +276,8 @@ def main() -> int:
         for b in blocked:
             print(f"  - {b}")
         target = f"input/{args.file.stem}.csv"
-        print(f"\nrewrite it first:\n  python {sys.argv[0]} {args.file} --normalize {target}")
+        command = ap.prog if prog else f"python {sys.argv[0]}"
+        print(f"\nrewrite it first:\n  {command} {args.file} --normalize {target}")
         return 1
     print("\nsuggested source block:\n")
     print(suggest_yaml(rep, str(args.file)))

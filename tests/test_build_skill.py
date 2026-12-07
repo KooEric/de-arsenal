@@ -30,12 +30,15 @@ bs = _load_script()
 
 @pytest.fixture
 def fake_root(tmp_path: Path) -> Path:
-    """A copy of the plugin, the deploy examples and empty package directories."""
+    """A copy of the plugin, its manifest and helpers, the deploy examples and empty packages."""
     shutil.copytree(REPO / "plugins/de-arsenal", tmp_path / "plugins/de-arsenal")
     shutil.copytree(REPO / "examples/deploy", tmp_path / "examples/deploy")
     for pkg in (REPO / "packages").iterdir():
         if pkg.is_dir():
             (tmp_path / "packages" / pkg.name).mkdir(parents=True)
+    for rel in (bs.MANIFEST_REL, *(Path(source) for source, _ in bs.HELPERS)):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / rel, tmp_path / rel)
     return tmp_path
 
 
@@ -164,7 +167,7 @@ def test_check_reports_overlong_guide(fake_root: Path) -> None:
 
 
 def test_manifest_guide_without_directory_is_an_error(fake_root: Path) -> None:
-    manifest = fake_root / "plugins/de-arsenal/guides.toml"
+    manifest = fake_root / "scripts/guides.toml"
     manifest.write_text(
         manifest.read_text(encoding="utf-8")
         + '\n[[guide]]\nname = "ghost"\nstage = "operate"\npackages = []\n',

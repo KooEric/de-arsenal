@@ -47,7 +47,7 @@ To give any of those agents the guides, copy everything inside `dist/agents/`
 `cp -R dist/agents/. <project>/`. If the project already has an `AGENTS.md`,
 append ours to it instead of replacing it.
 
-The guides live in `skills/<guide>/SKILL.md`; `guides.toml` maps each one to its
+The guides live in `skills/<guide>/SKILL.md`; `scripts/guides.toml` maps each one to its
 pipeline stage and packages. `python3 scripts/build_skill.py --check` (run in CI)
 fails when a package has no guide, a guide is not in `guides.toml`, a guide has
 no `## Done when` section, or a guide grows past 250 lines.
