@@ -18,6 +18,10 @@ Before 1.0.0, the minor was the breaking axis.
 - The agent guides no longer show install commands. When a CLI is missing they ask the person
   to install it from the README's install table, as the Claude plugin directory asks of plugins
   from organizations that are not Verified. The cron example's DSN uses placeholder credentials.
+- The start guide profiles CSV files before `arsenal dataset preview`, and previews UTF-8 copies
+  written by `pugio profile --normalize` when a file is cp949 or not comma-delimited. Before, an
+  agent given Korean Excel exports reached `arsenal dataset`, which reads only UTF-8, and fell back
+  to converting the files itself. It also says `--key` refuses a column that repeats across files.
 
 ## [1.0.3] - 2026-12-07
 
