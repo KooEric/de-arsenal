@@ -40,6 +40,18 @@ result has three rows, and the zip codes keep their leading zeros:
 CI runs the same `init` and `run` on every change (`tests/e2e/test_recipes.py`). To use your
 own data, replace `input/sample.csv`.
 
+Or, in Claude Code, install the skills and describe the job in plain words:
+
+```text
+/plugin marketplace add KooEric/de-arsenal
+/plugin install de-arsenal@de-arsenal
+```
+
+> Combine the Excel files in this folder into one table and remove the duplicates.
+
+The agent writes the specs, runs them and reports in row counts. Other agents:
+[Describe it to an agent](#describe-it-to-an-agent).
+
 ## What it does
 
 - **Kill it any time.** Each page, file or batch is recorded when its write finishes. Stop a

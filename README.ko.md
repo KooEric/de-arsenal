@@ -39,6 +39,18 @@ arsenal query "SELECT * FROM './data/clean/*.parquet' LIMIT 10"
 CI가 변경마다 같은 `init`과 `run`을 실행한다(`tests/e2e/test_recipes.py`). 자기 데이터로 하려면
 `input/sample.csv`를 바꾼다.
 
+Claude Code에서는 스킬을 설치하고 하고 싶은 일을 말로 하면 된다.
+
+```text
+/plugin marketplace add KooEric/de-arsenal
+/plugin install de-arsenal@de-arsenal
+```
+
+> 이 폴더의 엑셀 파일들을 하나로 합치고 중복을 빼 줘.
+
+에이전트가 스펙을 쓰고 실행한 뒤 행 수로 보고한다. 다른 에이전트는
+[에이전트에게 말로 시키기](#에이전트에게-말로-시키기)를 본다.
+
 ## 무엇을 해 주나
 
 - **언제 죽여도 된다.** 페이지·파일·batch 하나의 쓰기가 끝날 때마다 기록한다. Ctrl-C나
