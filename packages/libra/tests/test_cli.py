@@ -110,3 +110,27 @@ def test_where_and_removed_columns(tmp_path: Path) -> None:
 
 def test_version() -> None:
     assert "de-libra" in runner.invoke(app, ["--version"]).output
+
+
+def test_markdown_report_ends_with_a_link_back_to_libra(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app, [*files(tmp_path, FAN_OUT), "--key", "order_id", "--format", "markdown"]
+    )
+    assert result.exit_code == 0, result.output
+    last = result.output.strip().splitlines()[-1]
+    assert "[libra](https://github.com/KooEric/de-arsenal/tree/main/packages/libra)" in last
+    assert "only aggregates left the warehouse" in last
+
+
+def test_text_report_has_no_link_footer(tmp_path: Path) -> None:
+    result = runner.invoke(app, [*files(tmp_path, FAN_OUT), "--key", "order_id"])
+    assert result.exit_code == 0, result.output
+    assert "github.com" not in result.output
+
+
+def test_html_footer_links_back_to_libra(tmp_path: Path) -> None:
+    page = tmp_path / "report.html"
+    result = runner.invoke(app, [*files(tmp_path, FAN_OUT), "--html", str(page)])
+    assert result.exit_code == 0, result.output
+    footer = page.read_text(encoding="utf-8").split("<footer>")[1].split("</footer>")[0]
+    assert 'href="https://github.com/KooEric/de-arsenal/tree/main/packages/libra"' in footer

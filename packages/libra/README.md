@@ -108,6 +108,56 @@ The report data is embedded as JSON (`<script id="libra-report">`). Numbers are 
 that data only; `--notes notes.txt` adds an explanation in a separate box labelled as
 written by a person or an assistant, not measured.
 
+## In a pull request (GitHub Action)
+
+The repository root is a GitHub Action. It runs `libra diff` on a changed SQL file, writes the
+report to the job summary, and comments it on the PR. Later pushes edit that comment instead of
+adding new ones, one comment per SQL file.
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  libra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the base branch's version of the SQL file
+      - uses: KooEric/de-arsenal@v1.0.2
+        with:
+          sql: models/orders.sql # compared with origin/<base branch>
+          key: o_orderkey
+          engine: databricks
+          fail-on: dup_keys>0
+        env:
+          DATABRICKS_SERVER_HOSTNAME: ${{ secrets.DATABRICKS_SERVER_HOSTNAME }}
+          DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+```
+
+| Input | Default | |
+|---|---|---|
+| `sql` | | SQL file to compare with its version at `git-ref` |
+| `git-ref` | `origin/<base branch>` | Ref to compare `sql` against |
+| `before`, `after` | | Two files, instead of `sql` |
+| `key` | | Key column; comma-separate a composite key |
+| `engine` | `duckdb` | `duckdb`, `databricks` or `snowflake` |
+| `database`, `where`, `contract`, `fail-on` | | As the CLI options of the same name |
+| `comment` | `true` | Comment on the PR; the job summary is always written |
+| `version` | `>=1.0.1,<2` | de-libra version specifier |
+| `package` | `de-libra` | Package to run; a path such as `./packages/libra` runs a checkout |
+| `github-token` | `github.token` | Token for the comment; needs `pull-requests: write` |
+
+The step fails when a `fail-on` condition holds (exit code 1) or libra cannot run (2); the
+`exit-code` and `report` outputs give the same to later steps. For dbt models, compile
+both versions and pass them as `before` and `after`. A SQL file the PR adds has
+nothing to compare against and is reported as new, not as a failure. On PRs from forks the
+token cannot write comments: the report stays in the job summary and the step still passes or
+fails on libra's result. A comment is kept per SQL file, so two steps on the same file share one. Credentials stay in the step's `env`, as for the CLI below.
+
 ## Connections
 
 Credentials come from environment variables only and never appear in output or errors.

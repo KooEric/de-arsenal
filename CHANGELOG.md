@@ -13,6 +13,17 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- A GitHub Action at the repository root (`action.yml`) runs `libra diff` on a PR's changed SQL
+  file, writes the report to the job summary and comments it on the PR, editing the same comment
+  on later pushes. `fail-on` fails the step. CI runs it against this checkout's libra.
+
+### Changed
+
+- libra: Markdown reports end with a line linking to libra and saying only aggregates left the
+  warehouse; the HTML report's footer links to libra. Text and JSON output are unchanged.
+
 ## [1.0.1] - 2026-12-04
 
 A patch release that helps people while they use the CLI. No command, option, spec field, exit
