@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Profile a delimited text file before writing a Pugio `source:` block.
 
-Standard library only, so it runs before anything is installed.
+Standard library only: `pugio profile` runs it, and the portable Agent Skill ships this
+file as scripts/profile_file.py so it also runs where nothing is installed.
 
-    python profile_file.py data.csv                 # report + suggested YAML
-    python profile_file.py data.tsv --normalize input/data.csv [--skip-rows 2]
+    pugio profile data.csv                          # report + suggested YAML
+    pugio profile data.tsv --normalize input/data.csv [--skip-rows 2]
+    python profile_file.py data.csv                 # the same, without the CLI
 
 The report answers the questions that decide the pipeline spec: which encoding,
 which delimiter, where the header is, which columns must stay text, which
@@ -217,9 +219,9 @@ def normalize(src: Path, dst: Path, rep: dict) -> int:
     return max(written - 1, 0)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog=prog, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("file", type=Path)
     ap.add_argument(
@@ -227,7 +229,7 @@ def main() -> int:
     )
     ap.add_argument("--normalize", type=Path, default=None, help="write a UTF-8 comma CSV here")
     ap.add_argument("--json", action="store_true", help="print the report as JSON only")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if not args.file.is_file():
         print(f"error: {args.file} is not a file", file=sys.stderr)
@@ -270,7 +272,8 @@ def main() -> int:
         for b in blocked:
             print(f"  - {b}")
         target = f"input/{args.file.stem}.csv"
-        print(f"\nrewrite it first:\n  python {sys.argv[0]} {args.file} --normalize {target}")
+        command = ap.prog if prog else f"python {sys.argv[0]}"
+        print(f"\nrewrite it first:\n  {command} {args.file} --normalize {target}")
         return 1
     print("\nsuggested source block:\n")
     print(suggest_yaml(rep, str(args.file)))

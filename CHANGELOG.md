@@ -13,6 +13,21 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `pugio profile FILE` reports a delimited file's encoding, delimiter, header line, columns that
+  must stay text, null-like tokens and key candidates, prints a `source:` block, and exits 1 when
+  Pugio cannot read the file as it is (`--normalize` writes a UTF-8 comma copy). It is the
+  profiler the ingest guide used to run as a bundled script; the portable skill still ships that
+  script for hosts without the CLI.
+- The Claude Code plugin has an icon.
+
+### Changed
+
+- The Claude Code plugin folder now holds only Markdown, JSON and the icon, as the Claude plugin
+  directory requires: the guide manifest moved to `scripts/guides.toml`, and the ingest guide
+  runs `pugio profile` instead of a script inside the plugin.
+
 ## [1.0.2] - 2026-12-07
 
 A patch release that brings libra into pull requests. No command, option, spec field, exit code,

@@ -23,14 +23,13 @@ files that keeps changing, use `arsenal dataset` (start guide).
 
 ### 1. Profile
 
-For delimited text, resolve `PROFILE_FILE` to the bundled script's absolute
-path. In the Claude Code plugin use
-`${CLAUDE_PLUGIN_ROOT}/skills/ingest/scripts/profile_file.py`. In the portable
-skill use `scripts/profile_file.py` beside the root SKILL.md. For Excel and
+For delimited text, profile the file with the CLI. Where it is not installed
+(a hosted chat with the portable skill), run `python scripts/profile_file.py`
+beside the root SKILL.md instead; it takes the same arguments. For Excel and
 JSONL inspect a sheet or JSON records directly.
 
 ```bash
-python "$PROFILE_FILE" path/to/file.csv
+pugio profile path/to/file.csv
 ```
 
 It reports encoding, delimiter, header line, columns that must stay text,
@@ -71,7 +70,7 @@ sink:
 alone. Keep originals outside the folder the glob reads:
 
 ```bash
-python "$PROFILE_FILE" original/sales.tsv \
+pugio profile original/sales.tsv \
   --normalize input/sales.csv
 ```
 

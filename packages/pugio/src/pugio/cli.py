@@ -16,6 +16,7 @@ from arsenal_core.version import version_callback
 from pugio import __version__
 from pugio.ddl import trino_hive_external_table
 from pugio.dlq import dlq_dir, read_reason, remove_dlq, split_rejected_rows
+from pugio.profile_file import main as profile_main
 from pugio.runner import run_pipeline
 from pugio.transfer.runner import run_transfer, transfer_status
 from pugio.transfer.spec import load_transfer, with_range
@@ -123,6 +124,37 @@ def status(
         if freshness.alert:
             typer.echo(f"alert: freshness {freshness.message}", err=True)
             raise typer.Exit(EXIT_FAILURES)
+
+
+SkipRowsOption = typer.Option(None, "--skip-rows", help="Lines above the header (default: detect).")
+NormalizeOption = typer.Option(
+    None, "--normalize", help="Write a UTF-8, comma-delimited copy here."
+)
+JsonOption = typer.Option(False, "--json", help="Print the report as JSON only.")
+
+
+@app.command()
+def profile(
+    file: Path,
+    skip_rows: int | None = SkipRowsOption,
+    normalize: Path | None = NormalizeOption,
+    as_json: bool = JsonOption,
+) -> None:
+    """Profile a delimited text file and print a `source:` block to start the spec.
+
+    Reports encoding, delimiter, header line, columns that must stay text, null-like
+    tokens and key candidates. Exits 1 when Pugio cannot read the file as it is.
+    """
+    argv = [str(file)]
+    if skip_rows is not None:
+        argv += ["--skip-rows", str(skip_rows)]
+    if normalize is not None:
+        argv += ["--normalize", str(normalize)]
+    if as_json:
+        argv.append("--json")
+    code = profile_main(argv, prog="pugio profile")
+    if code:
+        raise typer.Exit(code)
 
 
 @app.command()

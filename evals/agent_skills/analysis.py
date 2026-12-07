@@ -19,7 +19,7 @@ from pathlib import Path
 from evals.agent_skills.drivers import AgentRun
 from evals.agent_skills.scenario import REPO
 
-GUIDES_TOML = REPO / "plugins/de-arsenal/guides.toml"
+GUIDES_TOML = REPO / "scripts/guides.toml"
 _SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 _USAGE_ERROR = re.compile(
     r"No such (command|option)|Got unexpected extra argument|Missing (argument|option)"
