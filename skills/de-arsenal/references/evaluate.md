@@ -6,7 +6,7 @@ only output is under `.arsenal/censor/`. That makes it safe to run at any time,
 including on someone else's project.
 
 Censor is a separate package. If `arsenal eval` prints an install hint, install
-it on the same machine: ask the person to add Censor from the [install table](https://github.com/KooEric/de-arsenal#install).
+it on the same machine: ask the person to add Censor (the README's install table has the line).
 
 ## 1. Grade the project
 

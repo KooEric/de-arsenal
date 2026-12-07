@@ -123,7 +123,7 @@ augur report                                 # runs side by side, by provider an
 ```
 
 `<model-id>` is the id the local server lists (rapid-mlx, Ollama, LM Studio);
-the server address is `AUGUR_LOCAL_BASE_URL` (default `http://localhost:8000/v1`).
+the server address is `AUGUR_LOCAL_BASE_URL` (default: port 8000 on this machine, path `/v1`).
 With `--provider local` nothing leaves the machine and no key is needed. For
 `anthropic` or `openai`, the key comes from `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`
 or `augur auth set`; never pass it as an argument.
