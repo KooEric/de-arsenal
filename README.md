@@ -47,6 +47,18 @@ To use your own data, replace `input/sample.csv`, or point `collect.yaml` at you
 edit `transform.yaml` to say what the clean table should hold. `arsenal check` validates both
 without running anything, and `arsenal run` again only processes what is new.
 
+Or, in Claude Code, install the skills and describe the job in plain words:
+
+```text
+/plugin marketplace add KooEric/de-arsenal
+/plugin install de-arsenal@de-arsenal
+```
+
+> Combine the Excel files in this folder into one table and remove the duplicates.
+
+The agent writes the specs, runs them and reports in row counts. Other agents:
+[Describe it to an agent](#describe-it-to-an-agent).
+
 ## What it does
 
 - **Kill it any time.** Each page, file or batch is recorded when its write finishes. Stop a
