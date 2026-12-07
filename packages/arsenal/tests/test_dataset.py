@@ -310,3 +310,32 @@ def test_postgres_dsn_env_must_be_set_before_apply(
     assert "ARSENAL_UNSET_PG" in result["output"]
     status = json.loads(CliRunner().invoke(app, ["status"]).output)["dataset"]
     assert status["state"] == "failed"
+
+
+def test_duplicate_key_guidance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "staff.csv"
+    args = ["dataset", "preview", "--files", "*.csv", "--key", "id"]
+    runner = CliRunner()
+    path.write_text("id,team\na,red\na,red\na,red\nb,green\nb,green\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "2 repeated keys" in result.output
+    assert "--distinct" in result.output
+    assert runner.invoke(app, [*args, "--distinct"]).exit_code == 0
+
+    with path.open("a") as stream:
+        stream.write("b,blue\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "2 repeated keys" in result.output
+    assert "green" in result.output and "blue" in result.output
+    assert "--distinct" not in result.output
+
+    with path.open("a") as stream:
+        stream.write(",white\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "key id is empty" in result.output
+    assert "non-empty keys that repeat: 2" in result.output
+    assert "--distinct" not in result.output
