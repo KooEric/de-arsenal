@@ -188,7 +188,22 @@ JOIN 때문에 품목이 여러 개인 주문이 전부 중복됐고, 매출 합
 - **오프라인 리포트.** `--html report.html`이 파일 하나를 만든다(라이트·다크). 숫자는 모두 내장된
   JSON에서 나오고, 사람이나 에이전트가 덧붙인 메모(`--notes`)는 "측정값 아님" 상자에 들어간다.
 
+**PR에서 쓰기.** 이 저장소는 GitHub Action이기도 하다. SQL 파일을 바꾼 PR마다 이 리포트를 댓글로 달고, 이후
+push 때 같은 댓글을 고친다.
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: KooEric/de-arsenal@v1.0.2
+  with:
+    sql: models/orders.sql
+    key: o_orderkey
+    fail-on: dup_keys>0
+```
+
 엔진별 설정과 전체 실행 기록: [packages/libra/README.md](packages/libra/README.md).
+입력값, 웨어하우스 인증 정보, 포크 PR 처리는 같은 README에 있다.
 
 ## 에이전트에게 말로 시키기
 
