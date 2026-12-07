@@ -1,6 +1,6 @@
 [project]
 name = "de-augur"
-version = "1.0.1"
+version = "1.0.2"
 description = "Augur — questions in plain words to SQL, grounded in a schema catalog, with an eval harness that classifies failures"
 readme = "README.md"
 requires-python = ">=3.11"

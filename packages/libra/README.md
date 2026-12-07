@@ -147,7 +147,7 @@ jobs:
 | `engine` | `duckdb` | `duckdb`, `databricks` or `snowflake` |
 | `database`, `where`, `contract`, `fail-on` | | As the CLI options of the same name |
 | `comment` | `true` | Comment on the PR; the job summary is always written |
-| `version` | `>=1.0.1,<2` | de-libra version specifier |
+| `version` | `>=1.0.2,<2` | de-libra version specifier |
 | `package` | `de-libra` | Package to run; a path such as `./packages/libra` runs a checkout |
 | `github-token` | `github.token` | Token for the comment; needs `pull-requests: write` |
 
