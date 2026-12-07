@@ -21,5 +21,6 @@
     "csv",
     "sql",
     "data-quality"
-  ]
+  ],
+  "privacyPolicyUrl": "https://github.com/KooEric/de-arsenal/tree/main/plugins/de-arsenal#where-data-goes"
 }
