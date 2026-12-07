@@ -33,7 +33,7 @@ Then say what you want:
 
 ## Install the portable skill
 
-From the repository root run `python3 scripts/build_skill.py`. It builds every
+From the repository root run `scripts/build_skill.py` with Python 3.11+. It builds every
 agent surface from the same guides; none of them is edited by hand.
 
 | Output | For |
@@ -48,7 +48,7 @@ To give any of those agents the guides, copy everything inside `dist/agents/`
 append ours to it instead of replacing it.
 
 The guides live in `skills/<guide>/SKILL.md`; `scripts/guides.toml` maps each one to its
-pipeline stage and packages. `python3 scripts/build_skill.py --check` (run in CI)
+pipeline stage and packages. `scripts/build_skill.py --check` (run in CI)
 fails when a package has no guide, a guide is not in `guides.toml`, a guide has
 no `## Done when` section, or a guide grows past 250 lines.
 
@@ -75,7 +75,7 @@ The guides added in 0.8.1 were run against the 0.8.0 source tree on macOS:
 recipe), `detect` (Vigil test, run twice and coverage on the `cloudtrail-detect`
 recipe), `dispatch` and `stream` (Pilum and Hasta against the fake APIs in
 `examples/pilum` and `examples/hasta`), and the Aquila catalog commands in `operate`.
-`augur ask` and `augur eval` need a model server and were not run; the Ballista
+Augur's questions and evaluations need a model server and were not run; the Ballista
 section needs a cluster and was written from its README. The generated `AGENTS.md`
 and Cursor rules have not yet been tried in Cursor or Codex.
 
