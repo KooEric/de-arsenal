@@ -1,6 +1,6 @@
 # DE Arsenal (`de-arsenal`)
 
-**Data pipelines you can stop, rerun, and review before they publish.**
+**Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**
 
 DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and
 shows what a new batch would change before it replaces anything. A run killed halfway picks
