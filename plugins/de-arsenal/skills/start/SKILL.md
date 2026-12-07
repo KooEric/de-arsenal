@@ -17,9 +17,19 @@ check whether the installed CLI includes the dataset workflow. It is available
 from DE Arsenal 0.6.7. Use a separate working directory for each job.
 Existing API and database projects can review their collected Parquet files here.
 
+0. Profile each CSV or other delimited file first: `pugio profile <file>`. The
+   dataset workflow reads only UTF-8, comma-delimited files with the header on
+   line 1. When the profile names another encoding (cp949 is usual for Korean
+   Excel exports), another delimiter or title lines, write a copy of each file
+   into the job's `input/` folder and preview the copies; the originals stay
+   where they are:
+   `pugio profile 엑셀/직원_10월.csv --normalize input/직원_10월.csv`.
+   Columns the profile marks "keep as string" (사번, zip codes) stay text.
 1. Run `arsenal dataset preview --files 'input/*.csv'`. Keep repeated observations
    by default. Add `--distinct` for agreed exact-row deduplication, `--key`
-   for a known unique identifier, `--measure` for a meaningful numeric total,
+   for a known unique identifier (it refuses a column that repeats; when the
+   same 사번 appears in several monthly files as identical rows, that is
+   `--distinct`), `--measure` for a meaningful numeric total,
    and `--time-column` for the date range. Set `--max-age-hours` only when the
    user expects input contents to change on that cadence.
 2. Explain the source/result counts, optional totals, and the actual excluded
