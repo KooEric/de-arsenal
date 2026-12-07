@@ -197,7 +197,22 @@ doubled. Tests that only check the query runs would pass.
 - **Offline report.** `--html report.html` writes one file, light or dark. Every number comes
   from embedded JSON; notes you or an agent add (`--notes`) sit in a box marked "not measured".
 
+**In pull requests.** The repository is also a GitHub Action that comments this report on
+every PR that changes a SQL file, and updates the comment on later pushes:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: KooEric/de-arsenal@v1.0.2
+  with:
+    sql: models/orders.sql
+    key: o_orderkey
+    fail-on: dup_keys>0
+```
+
 Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
+Inputs, warehouse credentials and fork PRs are covered in the same README.
 
 ## Describe it to an agent
 

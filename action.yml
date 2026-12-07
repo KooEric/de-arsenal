@@ -1,5 +1,5 @@
 name: libra SQL diff
-description: Run the old and new SQL inside your warehouse and comment on the PR with how the result data changed. Only aggregates leave the warehouse.
+description: Comment on each PR with how a SQL change moves the result data, measured inside your warehouse in aggregate.
 author: KooEric
 branding:
   icon: git-pull-request
