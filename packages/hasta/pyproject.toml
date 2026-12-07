@@ -1,6 +1,6 @@
 [project]
 name = "de-hasta"
-version = "1.0.2"
+version = "1.0.3"
 description = "Hasta — leased REST and Postgres outbox microbatch streaming"
 readme = "README.md"
 requires-python = ">=3.11"

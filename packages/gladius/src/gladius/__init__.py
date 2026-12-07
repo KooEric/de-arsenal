@@ -20,7 +20,7 @@ from gladius.plan import (
 try:
     __version__ = version("de-gladius")
 except PackageNotFoundError:
-    __version__ = "1.0.2"
+    __version__ = "1.0.3"
 
 
 __all__ = [

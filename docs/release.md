@@ -1,3 +1,24 @@
+# v1.0.3 패치 릴리스 절차
+
+Claude 플러그인 디렉터리 제출 준비(#99). 비인증 조직은 Markdown·JSON·이미지만 올릴 수 있어서 `guides.toml`을
+`scripts/`로 옮기고, ingest 가이드가 쓰던 프로파일러 스크립트를 `pugio profile` 명령으로 바꿨다. 플러그인 아이콘
+추가. 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 새 명령(`pugio profile`)만 더해지고 기존 명령·옵션·스펙 필드·종료 코드·저장 형식·상태 파일은
+그대로다. 교차 핀 `>=1.0,<1.1` 유지, 신규 PyPI 프로젝트 없음. Action의 libra 기본 버전(`>=1.0.2,<2`)은 libra가
+바뀌지 않아 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.0.3", 산출물 32개.
+3. 태그 `v1.0.3` 게시: `gh release create v1.0.3 --target <머지 커밋 SHA> --title v1.0.3 --generate-notes`
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.0.3/json`이 모두 `200`.
+5. 수동 점검
+   - [ ] PyPI에서 설치한 `pugio profile <cp949 세미콜론 CSV>`가 인코딩·구분자를 말하고 종료 코드 1이다.
+   - [ ] Claude 플러그인 디렉터리(claude.ai/directory/manage)에서 태그 `v1.0.3`으로 검증하면 차단 항목이 없다.
+         제출은 저장소 소유자가 한다.
+
+---
+
 # v1.0.2 패치 릴리스 절차
 
 libra를 PR에서 바로 쓰는 GitHub Action(저장소 루트 `action.yml`, #96)이 처음 들어가고, libra의 Markdown·HTML

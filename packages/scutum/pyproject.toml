@@ -1,6 +1,6 @@
 [project]
 name = "de-scutum"
-version = "1.0.2"
+version = "1.0.3"
 description = "Scutum — Arrow data contracts and a cross-process file lock"
 readme = "README.md"
 requires-python = ">=3.11"

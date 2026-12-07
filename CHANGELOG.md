@@ -13,6 +13,11 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-07
+
+A patch release that readies the Claude Code plugin for the Claude plugin directory. One command
+is added (`pugio profile`); nothing changes meaning; internal pins stay `>=1.0,<1.1`.
+
 ### Added
 
 - `pugio profile FILE` reports a delimited file's encoding, delimiter, header line, columns that
