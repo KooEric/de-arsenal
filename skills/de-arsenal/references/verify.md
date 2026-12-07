@@ -4,8 +4,8 @@ Libra runs the SQL before and after a change inside the warehouse and returns on
 aggregates: row counts, empty and duplicate keys, keys on one side only, how many values
 changed per column, numeric totals, and schema changes. No row leaves the warehouse.
 
-Libra is a separate package: `uv tool install de-libra==1.0.3` (add `--with
-'de-libra[databricks]'` or `[snowflake]` for those engines; DuckDB needs no extra).
+Libra is a separate package. If `libra` is not on PATH, ask the person to install it
+from the [install table](https://github.com/KooEric/de-arsenal#install); Databricks and Snowflake need the matching extra, DuckDB none.
 
 ## 1. Run it after every SQL edit
 

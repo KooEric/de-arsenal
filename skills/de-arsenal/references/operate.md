@@ -48,7 +48,7 @@ stopped, so a schedule that fires again after a crash is the retry.
 
 ```cron
 PATH=/home/me/.local/bin:/usr/bin:/bin
-PG_DSN=postgresql://user:password@db.internal:5432/app
+PG_DSN=postgresql://YOUR_USER:YOUR_PASSWORD@db.internal:5432/app
 
 23 3 * * *  cd /srv/pipelines/orders && flock -n .arsenal.lock arsenal run >> run.log 2>&1 || curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"orders pipeline failed"}' "$SLACK_WEBHOOK_URL"
 ```

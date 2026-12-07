@@ -5,7 +5,8 @@ records new alerts. Every rule carries cases it must catch and cases it must
 not, and a rule without them fails `vigil test`. Vigil is experimental and reads
 one log source today: AWS CloudTrail management events.
 
-Vigil is a separate package: `uv tool install de-arsenal==1.0.3 --with de-vigil`.
+Vigil is a separate package. If `vigil` is not on PATH, ask the person to install it
+(the [install table](https://github.com/KooEric/de-arsenal#install) has the line).
 
 ## 1. Get events
 

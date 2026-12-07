@@ -6,7 +6,7 @@ only output is under `.arsenal/censor/`. That makes it safe to run at any time,
 including on someone else's project.
 
 Censor is a separate package. If `arsenal eval` prints an install hint, install
-it on the same machine: `uv tool install de-arsenal==1.0.3 --with de-censor`.
+it on the same machine: ask the person to add Censor from the [install table](https://github.com/KooEric/de-arsenal#install).
 
 ## 1. Grade the project
 
