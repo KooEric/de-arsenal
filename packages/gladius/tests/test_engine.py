@@ -1,6 +1,7 @@
 """DuckDB 실행 엔진 — 실물 in→out 검증, 원자적 출력 (M3 Task 3.4)."""
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,8 @@ import pytest
 from arsenal_core.errors import FatalError
 from gladius.engine import run_transform
 from gladius.spec import TransformSpec
+
+LOCK_RELEASE_GRACE_SECONDS = 10
 
 
 def make_spec(input: Path, output: Path, steps: list[dict[str, Any]]) -> TransformSpec:
@@ -153,5 +156,14 @@ def test_the_lock_dies_with_its_process(tmp_path: Path) -> None:
     finally:
         proc.kill()  # SIGKILL on POSIX, TerminateProcess on Windows: no cleanup runs
         proc.wait()
-    with output_lock(tmp_path / "out", "t"):
-        pass
+    # POSIX frees the lock with the process. Windows frees a killed process's byte-range
+    # locks shortly after it exits, so allow it a few seconds before calling the lock stuck.
+    deadline = time.monotonic() + LOCK_RELEASE_GRACE_SECONDS
+    while True:
+        try:
+            with output_lock(tmp_path / "out", "t"):
+                break
+        except FatalError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
