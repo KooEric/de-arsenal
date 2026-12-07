@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("de-onager")
 except PackageNotFoundError:
-    __version__ = "1.0.2"
+    __version__ = "1.0.3"
 
 from onager.backfill import (
     BackfillWorkspace,
