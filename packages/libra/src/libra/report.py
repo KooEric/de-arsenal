@@ -26,6 +26,9 @@ OPERATORS: dict[str, Callable[[float, float], bool]] = {
     "!=": operator.ne,
 }
 UNVERIFIED = "not yet verified against a real warehouse"
+HOME = "https://github.com/KooEric/de-arsenal/tree/main/packages/libra"
+# Last line of a Markdown report, which usually ends up as a PR comment read by the whole team.
+MARKDOWN_FOOTER = f"<sub>Measured by [libra]({HOME}); only aggregates left the warehouse.</sub>"
 
 
 @dataclass(frozen=True)
@@ -180,4 +183,5 @@ def to_markdown(report: Report, failures: list[str]) -> str:
         out += ["", f"_Links marked likely are {report.likely_causes['note']}._"]
     if failures:
         out += ["", *[f"**Failed:** `{f}`" for f in failures]]
+    out += ["", MARKDOWN_FOOTER]
     return "\n".join(out)
