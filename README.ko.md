@@ -13,6 +13,8 @@
 [![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+![API 80페이지를 받다가 kill -9로 죽인 뒤 같은 명령을 다시 실행: 30페이지는 건너뛰고 50페이지를 받아 80,000행, 중복 ID 없음](docs/assets/kill-rerun.gif)
+
 ## 1분 만에 써 보기
 
 ```bash
@@ -208,6 +210,8 @@ push 때 같은 댓글을 고친다.
 ## 에이전트에게 말로 시키기
 
 > 이 폴더의 엑셀 파일들을 하나로 합치고 중복을 빼 줘.
+
+![de-arsenal 플러그인을 붙인 Claude Code에 cp949 직원 CSV 세 개를 합치고 사번 중복을 빼 달라고 한 화면: 파일을 프로파일하고 UTF-8 사본을 만든 뒤 480행에서 400건, 사번 앞자리 0 유지를 보고하고, 물어본 뒤 결과를 저장](docs/assets/agent-excel-merge.gif)
 
 에이전트 스킬이 데이터를 살펴보고, 스펙을 쓰고, 실행한 뒤 행 수로 보고한다. 스펙은 평범한
 YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무것도 실행하지 않고 모든 스펙을

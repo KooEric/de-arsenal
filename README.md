@@ -14,6 +14,8 @@ is no server to run.
 [![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
+![pugio run killed with kill -9 halfway through 80 API pages, then the same command: 30 pages skipped, 50 written, 80,000 rows and 80,000 distinct ids](docs/assets/kill-rerun.gif)
+
 ## Try it in a minute
 
 ```bash
@@ -217,6 +219,8 @@ Inputs, warehouse credentials and fork PRs are covered in the same README.
 ## Describe it to an agent
 
 > Combine the Excel files in this folder into one table and remove the duplicates.
+
+![Claude Code with the de-arsenal plugin, asked in Korean to merge three cp949 employee CSVs and drop duplicate employee ids: it profiles the files, writes UTF-8 copies, previews 480 rows to 400 with leading zeros kept, and saves the result after asking](docs/assets/agent-excel-merge.gif)
 
 The agent skills inspect the data, write the specs, run them and report in row counts.
 The specs stay ordinary YAML: you can edit them by hand, and `arsenal check` validates
