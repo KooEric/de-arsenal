@@ -177,7 +177,14 @@ def to_text(report: Report, failures: list[str]) -> str:
 
 
 def to_markdown(report: Report, failures: list[str]) -> str:
-    out = ["### libra diff", "", *[f"- {h}" for h in _header(report)], "", "| | |", "|---|---|"]
+    out = [
+        "### libra diff",
+        "",
+        *[f"- {h}" for h in _header(report)],
+        "",
+        "| Measure | Change |",
+        "|---|---|",
+    ]
     out += [f"| {label.strip()} | {value} |" for label, value in lines(report)]
     if report.likely_causes is not None:
         out += ["", f"_Links marked likely are {report.likely_causes['note']}._"]
