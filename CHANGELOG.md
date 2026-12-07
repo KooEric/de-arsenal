@@ -13,11 +13,17 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
+A patch release that brings libra into pull requests. No command, option, spec field, exit code,
+storage format or state file changes meaning; internal pins stay `>=1.0,<1.1`.
+
 ### Added
 
 - A GitHub Action at the repository root (`action.yml`) runs `libra diff` on a PR's changed SQL
   file, writes the report to the job summary and comments it on the PR, editing the same comment
   on later pushes. `fail-on` fails the step. CI runs it against this checkout's libra.
+- README quickstart shows the Claude Code plugin install next to the CLI install.
 
 ### Changed
 

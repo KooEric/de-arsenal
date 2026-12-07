@@ -48,7 +48,7 @@ inputs:
   version:
     description: Version specifier added to a package name (not to a path).
     required: false
-    default: ">=1.0.1,<2"
+    default: ">=1.0.2,<2"
   github-token:
     description: Token used to post the comment. Needs pull-requests write.
     required: false
