@@ -52,3 +52,45 @@ jobs:
           uv run --with pyspark==3.5.3 pytest
           packages/ballista/tests/test_portable_equivalence.py
           --no-cov -p no:cacheprovider -rs
+
+  libra-action:
+    # Runs action.yml against this checkout's libra: a fan-out must be reported and,
+    # with --fail-on, fail the step. Comments are off so CI never writes to a PR.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plain
+        uses: ./
+        with:
+          before: scripts/libra-action/fixtures/old.sql
+          after: scripts/libra-action/fixtures/new.sql
+          key: id
+          package: ./packages/libra
+          comment: "false"
+      - id: gated
+        continue-on-error: true
+        uses: ./
+        with:
+          before: scripts/libra-action/fixtures/old.sql
+          after: scripts/libra-action/fixtures/new.sql
+          key: id
+          fail-on: dup_keys>0
+          package: ./packages/libra
+          comment: "false"
+      - shell: bash
+        env:
+          REPORT: ${{ steps.plain.outputs.report }}
+          PLAIN: ${{ steps.plain.outputs.exit-code }}
+          GATED: ${{ steps.gated.outputs.exit-code }}
+          GATED_OUTCOME: ${{ steps.gated.outcome }}
+        run: |
+          set -euo pipefail
+          grep -F '| id duplicates | 0 -> 5 |' "$REPORT"
+          grep -F 'Measured by [libra](' "$REPORT"
+          test "$PLAIN" = 0
+          test "$GATED" = 1
+          test "$GATED_OUTCOME" = failure

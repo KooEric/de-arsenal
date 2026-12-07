@@ -1,0 +1,105 @@
+name: libra SQL diff
+description: Run the old and new SQL inside your warehouse and comment on the PR with how the result data changed. Only aggregates leave the warehouse.
+author: KooEric
+branding:
+  icon: git-pull-request
+  color: blue
+
+inputs:
+  sql:
+    description: SQL file changed in the PR. Compared with its version on the PR's base branch (or `git-ref`). Use this, or `before` and `after`.
+    required: false
+  git-ref:
+    description: Git ref to compare `sql` against. Defaults to origin/<base branch>, so check out with fetch-depth 0.
+    required: false
+  before:
+    description: Old SQL file, used with `after` instead of `sql`.
+    required: false
+  after:
+    description: New SQL file, used with `before` instead of `sql`.
+    required: false
+  key:
+    description: Column that identifies a row. Comma-separate a composite key.
+    required: false
+  engine:
+    description: duckdb, databricks or snowflake. Warehouse credentials come from the step's env, as for the CLI.
+    required: false
+    default: duckdb
+  database:
+    description: DuckDB database file, opened read-only.
+    required: false
+  where:
+    description: Condition applied to both results, to limit cost.
+    required: false
+  contract:
+    description: Contract YAML to grade both results against.
+    required: false
+  fail-on:
+    description: Fail the step when this holds, e.g. `dup_keys>0,rows_delta!=0`.
+    required: false
+  comment:
+    description: Post the report as a PR comment, updated in place on later pushes.
+    required: false
+    default: "true"
+  package:
+    description: Package to run. A path such as ./packages/libra runs a checkout, for testing.
+    required: false
+    default: de-libra
+  version:
+    description: Version specifier added to a package name (not to a path).
+    required: false
+    default: ">=1.0.1,<2"
+  github-token:
+    description: Token used to post the comment. Needs pull-requests write.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.diff.outputs.report }}
+  exit-code:
+    description: 0 no --fail-on condition held, 1 one did, 2 libra could not run.
+    value: ${{ steps.diff.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3 (no moving major tag)
+
+    - id: diff
+      shell: bash
+      env:
+        LIBRA_SQL: ${{ inputs.sql }}
+        LIBRA_GIT_REF: ${{ inputs.git-ref }}
+        LIBRA_BEFORE: ${{ inputs.before }}
+        LIBRA_AFTER: ${{ inputs.after }}
+        LIBRA_KEY: ${{ inputs.key }}
+        LIBRA_ENGINE: ${{ inputs.engine }}
+        LIBRA_DATABASE: ${{ inputs.database }}
+        LIBRA_WHERE: ${{ inputs.where }}
+        LIBRA_CONTRACT: ${{ inputs.contract }}
+        LIBRA_FAIL_ON: ${{ inputs.fail-on }}
+        LIBRA_PACKAGE: ${{ inputs.package }}
+        LIBRA_VERSION: ${{ inputs.version }}
+        BASE_REF: ${{ github.base_ref }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/libra-action/diff.sh"
+
+    - if: inputs.comment == 'true' && github.event.pull_request.number != '' && steps.diff.outputs.report != ''
+      # A token that cannot write (a fork's PR) must not hide libra's own result.
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.diff.outputs.report }}
+        MARKER: ${{ steps.diff.outputs.marker }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/libra-action/comment.sh"
+
+    - if: always() && steps.diff.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.diff.outputs.exit-code }}
+      run: |
+        if [ "$CODE" = "1" ]; then echo "::error::libra: a --fail-on condition held"; else echo "::error::libra could not run; see the diff step's log"; fi
+        exit "$CODE"
