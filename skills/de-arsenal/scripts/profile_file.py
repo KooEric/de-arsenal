@@ -27,6 +27,10 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
+
+# The report is plain JSON (`--json` prints it as is), so its values are left loose.
+Report = dict[str, Any]
 
 ENCODINGS = ["utf-8-sig", "cp949", "utf-16", "latin-1"]
 NULL_TOKENS = {
@@ -94,7 +98,7 @@ def find_header_row(rows: list[list[str]]) -> int:
     return 0
 
 
-def profile(path: Path, skip_rows: int | None) -> dict:
+def profile(path: Path, skip_rows: int | None) -> Report:
     size = path.stat().st_size
     with path.open("rb") as fh:
         raw = fh.read(SAMPLE_BYTES)
@@ -110,19 +114,19 @@ def profile(path: Path, skip_rows: int | None) -> dict:
     body = [r for r in rows[header_at + 1 :] if any(c.strip() for c in r)]
     ragged = sum(1 for r in body if len(r) != len(header))
 
-    columns = []
+    columns: list[Report] = []
     for i, name in enumerate(header):
         vals = [r[i].strip() for r in body if i < len(r)]
         nonempty = [v for v in vals if v != ""]
         tokens = Counter(v for v in nonempty if v in NULL_TOKENS)
         real = [v for v in nonempty if v not in NULL_TOKENS]
-        info: dict = {
+        info: Report = {
             "name": name,
             "empty": len(vals) - len(nonempty),
             "distinct": len(set(real)),
             "example": real[0] if real else None,
         }
-        notes = []
+        notes: list[str] = []
         if tokens:
             info["null_tokens"] = dict(tokens)
         if real and all(INT_RE.match(v) for v in real):
@@ -163,7 +167,7 @@ def profile(path: Path, skip_rows: int | None) -> dict:
     }
 
 
-def suggest_yaml(rep: dict, path_for_yaml: str) -> str:
+def suggest_yaml(rep: Report, path_for_yaml: str) -> str:
     out = ["source:", "  type: file", f"  path: {path_for_yaml}", "  format: csv"]
     codec = rep["codec"]
     if codec not in ("utf-8-sig", "utf-8"):
@@ -179,8 +183,8 @@ def suggest_yaml(rep: dict, path_for_yaml: str) -> str:
     return "\n".join(out)
 
 
-def blockers(rep: dict) -> list[str]:
-    found = []
+def blockers(rep: Report) -> list[str]:
+    found: list[str] = []
     if rep["delimiter_char"] != ",":
         found.append(f"delimiter is {rep['delimiter']}: Pugio reads comma only")
     if rep["header_row"] > 0:
@@ -192,7 +196,7 @@ def blockers(rep: dict) -> list[str]:
     return found
 
 
-def normalize(src: Path, dst: Path, rep: dict) -> int:
+def normalize(src: Path, dst: Path, rep: Report) -> int:
     dst.parent.mkdir(parents=True, exist_ok=True)
     written = 0
     with (
@@ -208,7 +212,7 @@ def normalize(src: Path, dst: Path, rep: dict) -> int:
             if width is None:
                 width = len(row)
                 seen: Counter[str] = Counter()
-                fixed = []
+                fixed: list[str] = []
                 for j, name in enumerate(row):
                     name = name.strip() or f"column_{j + 1}"
                     seen[name] += 1
