@@ -13,6 +13,13 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Changed
+
+- `augur eval` prints `route=gateway:<name>` or `route=direct`, and `augur ask` prints the
+  route on stderr, so a gateway that was meant to be on (for example an unexported
+  `AUGUR_AI_GATEWAY`) shows at once. `augur scorecard` keeps enough decimal places that a very
+  cheap run no longer reads `$0.0000`.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added

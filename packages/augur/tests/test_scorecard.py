@@ -16,7 +16,7 @@ from augur.catalog import Catalog
 from augur.evaluate import load_cases, run_eval
 from augur.gateway import Gateway
 from augur.llm import Completion
-from augur.scorecard import build, fetch_gateway_logs, load_run, read_fons_audit, render
+from augur.scorecard import build, fetch_gateway_logs, load_run, read_fons_audit, render, usd
 
 CASES = Path(__file__).resolve().parents[1] / "eval" / "cases.yaml"
 runner = CliRunner()
@@ -233,3 +233,10 @@ def test_scorecard_rejects_a_file_that_is_not_a_libra_report(run_dir: Path, tmp_
     junk.write_text("{}", encoding="utf-8")
     result = runner.invoke(cli.app, ["scorecard", "--out", str(run_dir), "--libra", str(junk)])
     assert result.exit_code == cli.EXIT_TOOL_ERROR
+
+
+def test_usd_keeps_cheap_runs_readable() -> None:
+    assert usd(0.0761) == "$0.0761"
+    assert usd(0.00124) == "$0.00124"
+    assert usd(0.0000295) == "$0.0000295"
+    assert usd(0) == "$0.0000"

@@ -13,6 +13,7 @@ API로 읽을 때는 AI Gateway Read 권한이 있는 CLOUDFLARE_API_TOKEN이 �
 """
 
 import json
+import math
 import os
 import statistics
 import typing as t
@@ -335,6 +336,14 @@ def build(
     )
 
 
+def usd(value: float) -> str:
+    """$0.0761, and enough places that a very cheap run does not read $0.0000."""
+    if value <= 0:
+        return "$0.0000"
+    places = max(4, 2 - math.floor(math.log10(value)))
+    return f"${value:.{places}f}"
+
+
 def render(card: Scorecard) -> str:
     a, s, c, r = card.accuracy, card.safety, card.cost, card.reliability
     lines = [
@@ -357,8 +366,9 @@ def render(card: Scorecard) -> str:
         lines += [f"    {k:>3}x {reason}" for reason, k in s.fons_refusal_reasons.items()]
     cost_line = f"Cost         tokens in {c.input_tokens:,} / out {c.output_tokens:,}"
     if c.usd is not None:
-        per_correct = f"${c.usd_per_correct:.4f}" if c.usd_per_correct is not None else "n/a"
-        cost_line += f", ${c.usd:.4f} total, ${c.usd_per_case:.4f}/case, {per_correct}/correct"
+        per_case = usd(c.usd_per_case) if c.usd_per_case is not None else "n/a"
+        per_correct = usd(c.usd_per_correct) if c.usd_per_correct is not None else "n/a"
+        cost_line += f", {usd(c.usd)} total, {per_case}/case, {per_correct}/correct"
     else:
         cost_line += " (no gateway logs: cost unknown)"
     lines.append(cost_line)

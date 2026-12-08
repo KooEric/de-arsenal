@@ -166,3 +166,11 @@ def test_cli_passes_gateway_and_skips_key_prompt(monkeypatch: pytest.MonkeyPatch
     prov = cli._provider("anthropic", None, "acc123/evals")  # pyright: ignore[reportPrivateUsage]
     assert isinstance(prov, AnthropicProvider)
     assert prov.gateway == Gateway("acc123", "evals") and prov.api_key == ""
+
+
+def test_cli_route_names_the_gateway_or_direct() -> None:
+    import augur.cli as cli
+
+    gw = AnthropicProvider(gateway=Gateway("acc123", "augur-eval"))
+    assert cli._route(gw) == "gateway:augur-eval"  # pyright: ignore[reportPrivateUsage]
+    assert cli._route(AnthropicProvider()) == "direct"  # pyright: ignore[reportPrivateUsage]

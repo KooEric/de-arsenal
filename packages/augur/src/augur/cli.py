@@ -81,6 +81,13 @@ GATEWAY_HELP = (
 )
 
 
+def _route(prov: Provider) -> str:
+    """Where the calls go: the AI Gateway's name, or direct. Printed so a gateway that was
+    meant to be on but is not (an unexported variable) shows at once."""
+    gw = t.cast(Gateway | None, getattr(prov, "gateway", None))
+    return f"gateway:{gw.gateway_id}" if gw is not None else "direct"
+
+
 def _provider(name: str, model: str | None, gateway: str | None = None) -> Provider:
     """local은 키가 없으니 키 해결(환경변수→파일→프롬프트)을 건너뛴다.
 
@@ -189,6 +196,7 @@ def ask_cmd(
     except ArsenalError as e:
         _fail(e)
     if show_sql:
+        typer.echo(f"-- route: {_route(prov)}", err=True)
         typer.echo(f"-- retrieved: {trace.retrieved_tables}\n{trace.sql}\n", err=True)
     if trace.error:
         typer.echo(f"error: {trace.error}", err=True)
@@ -218,7 +226,7 @@ def eval_cmd(
         _fail(e)
     summary = summarize(results)
     total = len(results)
-    typer.echo(f"run_id={rid} provider={prov.name} top_k={top_k} n={total}")
+    typer.echo(f"run_id={rid} provider={prov.name} route={_route(prov)} top_k={top_k} n={total}")
     for mode, n in summary.items():
         typer.echo(f"  {mode:<20} {n:>4}  {n / total:6.1%}")
     typer.echo(f"→ {out / (rid + '.parquet')}")
