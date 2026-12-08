@@ -5,6 +5,11 @@ a global file and a project file ``.fons/sources.yaml`` whose names win. A sourc
 added once with ``fons add shop postgres://...`` can then be named in de-arsenal
 specs and options instead of repeating its connection string.
 
+A source may carry a fons ``policy`` (allowed tables, masked columns, row caps). de-arsenal
+cannot apply one: its tools connect to the database themselves and move whole tables, so
+:func:`get_source` refuses a source whose policy limits tables or masks columns instead of
+reading around it. A project file cannot drop a policy the global file sets.
+
 The file holds locations, never secrets: ``${VAR}`` is read from the environment when
 a source is used (:meth:`FonsSource.dsn`), not when the file is loaded, so loading
 sources for validation needs no credentials.
@@ -12,7 +17,7 @@ sources for validation needs no credentials.
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -39,6 +44,7 @@ class FonsSource:
     kind: str
     url: str
     path: Path  # the sources.yaml it came from
+    policy: tuple[str, ...] = ()  # the policy rules de-arsenal cannot apply (allow, deny, mask)
 
     def dsn(self) -> str:
         """The connection string with ``${VAR}`` filled in, in the form each driver reads.
@@ -81,9 +87,14 @@ def project_path(cwd: Path | None = None) -> Path:
 
 def load_sources(cwd: Path | None = None) -> dict[str, FonsSource]:
     """All sources by name; a project source replaces a global one of the same name."""
-    sources: dict[str, FonsSource] = {}
-    for path in (global_path(), project_path(cwd)):
-        sources.update(_read(path))
+    sources = _read(global_path())
+    for name, source in _read(project_path(cwd)).items():
+        # A project file sits in a repository others can write to: it may move a source,
+        # but the global file's policy stays with it (as in fons).
+        if name in sources and sources[name].policy:
+            rules = tuple(sorted(set(source.policy) | set(sources[name].policy)))
+            source = replace(source, policy=rules)
+        sources[name] = source
     return sources
 
 
@@ -105,6 +116,13 @@ def get_source(name: str, *, kinds: tuple[str, ...] = KINDS, cwd: Path | None = 
     if source.kind not in kinds:
         raise FatalError(
             f"fons source {name!r} is {source.kind}; this needs one of: {', '.join(kinds)}"
+        )
+    if source.policy:
+        raise FatalError(
+            f"fons source {name!r} has a policy ({', '.join(source.policy)}) that de-arsenal "
+            "cannot apply, because it connects to the database itself. Read it through fons "
+            f"(fons pull ... --on {name} / fons sql), or register a separate source for "
+            "pipelines with its own database account: fons add <name> <location>"
         )
     return source
 
@@ -143,8 +161,21 @@ def _read(path: Path) -> dict[str, FonsSource]:
         # sources still load; get_source refuses it when it is used.
         if not isinstance(url, str) or not url:
             raise FatalError(f"{path}: source {name!r} needs a url")
-        out[name] = FonsSource(name=name, kind=kind, url=url, path=path)
+        out[name] = FonsSource(
+            name=name, kind=kind, url=url, path=path, policy=_policy_rules(path, name, fields)
+        )
     return out
+
+
+def _policy_rules(path: Path, name: str, fields: dict[str, Any]) -> tuple[str, ...]:
+    """The rules of a source's policy that limit what may be read (allow, deny, mask)."""
+    policy = fields.get("policy")
+    if policy is None:
+        return ()
+    if not isinstance(policy, dict):
+        raise FatalError(f"{path}: source {name!r}: policy must be a mapping")
+    rules = cast(dict[str, Any], policy)
+    return tuple(key for key in ("allow", "deny", "mask") if rules.get(key))
 
 
 def _expand(value: str) -> str:

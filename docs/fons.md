@@ -77,4 +77,9 @@ DuckDB pulls the rows it needs; this is not "inside the warehouse" in the sense 
   not when a spec is checked, so `arsenal check` and `dataset preview` need no credentials.
   An unset variable stops the run and names the variable.
 - Connection errors from `libra --source` never print the connection string.
+- A source with a fons `policy` that limits tables or masks columns (`allow`, `deny`, `mask`)
+  is refused: de-arsenal connects to the database itself and moves whole tables, so it
+  cannot keep those rules. Read such a source through fons (`fons pull`, `fons sql`), or
+  register a separate source for pipelines with its own database account. `max_rows` and
+  `max_scan_rows` alone do not refuse. A project file cannot drop the global file's policy.
 - de-arsenal reads `sources.yaml`; it never writes it. fons is not required at run time.
