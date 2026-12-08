@@ -28,6 +28,12 @@ Before 1.0.0, the minor was the breaking axis.
   eval results, the AI Gateway logs (`CLOUDFLARE_API_TOKEN` or `--gateway-logs`) and the fons
   audit record (`--fons-audit`). `--min-accuracy` exits 1 below a rate.
 
+### Fixed
+
+- A fons source whose `policy` limits tables or masks columns is refused instead of read
+  around the policy, and a project `.fons/sources.yaml` no longer drops the global file's
+  policy for the same source.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

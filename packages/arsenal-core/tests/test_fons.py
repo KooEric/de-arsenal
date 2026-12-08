@@ -182,3 +182,32 @@ def test_remote_url_needs_user(homes: tuple[Path, Path]) -> None:
     )
     with pytest.raises(FatalError, match="user"):
         get_source("t", cwd=project).connect_args()
+
+
+def test_source_with_policy_is_refused(homes: tuple[Path, Path]) -> None:
+    home, project = homes
+    write(
+        home / "sources.yaml",
+        "version: 1\nsources:\n"
+        "  shop: {kind: postgres, url: 'postgres://db/s', policy: {mask: [email], max_rows: 1}}\n"
+        "  capped: {kind: postgres, url: 'postgres://db/shop', policy: {max_rows: 10}}\n",
+    )
+    with pytest.raises(FatalError, match="policy \\(mask\\)"):
+        get_source("shop", cwd=project)
+    assert get_source("capped", cwd=project).policy == ()  # row caps limit answers, not reads
+
+
+def test_project_file_keeps_global_policy(homes: tuple[Path, Path]) -> None:
+    home, project = homes
+    write(
+        home / "sources.yaml",
+        "version: 1\nsources:\n"
+        "  shop: {kind: postgres, url: 'postgres://db/shop', policy: {deny: [hr.*]}}\n",
+    )
+    write(
+        project / ".fons" / "sources.yaml",
+        "version: 1\nsources:\n  shop: {kind: postgres, url: 'postgres://other/shop'}\n",
+    )
+    assert load_sources(project)["shop"].policy == ("deny",)
+    with pytest.raises(FatalError, match="policy"):
+        get_source("shop", cwd=project)
