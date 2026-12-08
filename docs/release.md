@@ -1,3 +1,28 @@
+# v1.2.0 마이너 릴리스 절차
+
+Augur가 Cloudflare AI Gateway를 거칠 수 있고(#122, 켜야만 동작), `augur scorecard`가 eval 한 번을 정확도·안전·
+비용·신뢰성으로, `--libra`를 주면 Libra 검증까지 다섯 축으로 묶는다(#123). 정책(allow/deny/mask)이 걸린 fons
+소스는 정책을 우회해 읽지 않고 거부한다(#121). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 명령(`augur scorecard`)·옵션(`--gateway`)·eval Parquet 컬럼(`gateway_log_ids`,
+`answerable`)이 더해지고 기존 것은 그대로다. arsenal-core의 `arsenal_core.fons`가 바뀌어 다른 패키지가 그것에
+기대므로 교차 핀을 `>=1.2,<1.3`으로 옮긴다. 신규 PyPI 프로젝트 없음. libra는 바뀌지 않아 Action의 libra 기본
+버전(`>=1.1.0,<2`)은 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.2.0", 산출물 32개.
+3. 태그 `v1.2.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.2.0` 새로 만들기, target `main`
+   → Generate release notes → Publish (`gh release create v1.2.0 --target <머지 커밋 SHA> --title v1.2.0
+   --generate-notes`와 같다)
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.2.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.2.0으로)
+   - [ ] `augur scorecard --help`에 `--libra`, `--fons-audit`, `--gateway-logs`가 있다.
+   - [ ] `AUGUR_AI_GATEWAY` 없이 `augur ask`가 전처럼 공급자에 직접 호출한다.
+   - [ ] (Cloudflare 계정이 준비되면) `AUGUR_AI_GATEWAY`·`CF_AIG_TOKEN`을 켜고 `augur eval` 후
+         `augur scorecard`가 `sources=eval+gateway`와 비용을 보여준다.
+
+---
+
 # v1.1.0 마이너 릴리스 절차
 
 [fons](https://github.com/KooEric/fons)에 등록한 소스를 이름으로 쓴다(#118, #119): pugio `from:`, `libra diff
