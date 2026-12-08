@@ -1,3 +1,25 @@
+# v1.1.0 마이너 릴리스 절차
+
+[fons](https://github.com/KooEric/fons)에 등록한 소스를 이름으로 쓴다(#118, #119): pugio `from:`, `libra diff
+--source`, `arsenal dataset --postgres-source`, Redshift sink·`pugio transfer`의 `from:`. libra는 Redshift·
+Trino·Presto 안에서 비교하고 새 extras `de-libra[redshift]`, `[trino]`, `[presto]`가 생긴다. 내역은
+[CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 옵션·스펙 필드·extras가 더해지고 기존 것은 그대로다. arsenal-core에 새 모듈
+(`arsenal_core.fons`)이 생겨 다른 패키지가 그것을 쓰므로 교차 핀을 `>=1.1,<1.2`로 옮긴다. 신규 PyPI 프로젝트 없음.
+Action의 libra 기본 버전은 `>=1.1.0,<2`.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.1.0", 산출물 32개.
+3. 태그 `v1.1.0` 게시: `gh release create v1.1.0 --target <머지 커밋 SHA> --title v1.1.0 --generate-notes`
+   (웹이면 Releases → Draft a new release → 태그 `v1.1.0` 새로 만들기, target `main` → Publish)
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.1.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.1.0으로)
+   - [ ] `libra diff --help`에 `--source`가 있다.
+   - [ ] fons SQLite 소스로 `pugio run`의 `source: {type: database, from: <name>}`이 동작한다.
+
+---
+
 # v1.0.3 패치 릴리스 절차
 
 Claude 플러그인 디렉터리 제출 준비(#99). 비인증 조직은 Markdown·JSON·이미지만 올릴 수 있어서 `guides.toml`을

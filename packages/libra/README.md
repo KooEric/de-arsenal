@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the base branch's version of the SQL file
-      - uses: KooEric/de-arsenal@v1.0.3
+      - uses: KooEric/de-arsenal@v1.1.0
         with:
           sql: models/orders.sql # compared with origin/<base branch>
           key: o_orderkey
@@ -147,7 +147,7 @@ jobs:
 | `engine` | `duckdb` | `duckdb`, `databricks` or `snowflake` |
 | `database`, `where`, `contract`, `fail-on` | | As the CLI options of the same name |
 | `comment` | `true` | Comment on the PR; the job summary is always written |
-| `version` | `>=1.0.2,<2` | de-libra version specifier |
+| `version` | `>=1.1.0,<2` | de-libra version specifier |
 | `package` | `de-libra` | Package to run; a path such as `./packages/libra` runs a checkout |
 | `github-token` | `github.token` | Token for the comment; needs `pull-requests: write` |
 
