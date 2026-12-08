@@ -1,6 +1,6 @@
 ---
 name: start
-description: Turn a request about data into a working pipeline whose YAML specs both the person and the agent can edit. Use whenever someone describes data they have (CSV or Excel files, an API, a database) and what they want from it (collected, cleaned, combined, loaded somewhere, kept up to date) in ordinary words, with or without an existing DE Arsenal project. Also "where do I begin", "데이터 파이프라인 만들어줘", "이 파일들 정리해서 DB에 넣어줘", "매일 자동으로 받아오게 해줘", "이 폴더 엑셀들 하나로 합쳐줘", and when the person has edited a spec by hand ("YAML 고쳤는데 봐줘", "이 설정 바꿔도 돼?").
+description: Turn a request about data into a working pipeline whose YAML specs both the person and the agent can edit. Use whenever someone describes data they have (CSV or Excel files, an API, a database) and what they want from it (collected, cleaned, combined, loaded somewhere, kept up to date) in ordinary words, with or without an existing DE Arsenal project. Also "merge the Excel files in this folder and drop duplicates", "combine these CSVs into one table", "clean up this file and load it into a database", "pull this API every morning", "where do I begin", "데이터 파이프라인 만들어줘", "이 파일들 정리해서 DB에 넣어줘", "매일 자동으로 받아오게 해줘", "이 폴더 엑셀들 하나로 합쳐줘", and when the person has edited a spec by hand ("YAML 고쳤는데 봐줘", "이 설정 바꿔도 돼?").
 ---
 
 # Start: from words to a working pipeline
