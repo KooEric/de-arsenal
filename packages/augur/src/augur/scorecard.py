@@ -5,6 +5,7 @@
   eval 결과   data/augur/eval/<run_id>.parquet   정확도(실행 결과 대조), 답 불가 거절, 지연, 토큰
   게이트웨이  Cloudflare AI Gateway 로그          비용, 요청 성공률, 상태 코드, 게이트웨이 지연
   fons 감사   ~/.local/state/fons/audit.jsonl     에이전트의 데이터 접근: 실행·거부·실패
+  libra 검증  `libra diff --format json` 결과      데이터 변경 검증: 실패 조건, 행 수·키·스키마 변화
 
 게이트웨이 로그는 `augur eval`이 요청마다 붙인 메타데이터(run_id, case_id)로 찾는다.
 API로 읽을 때는 AI Gateway Read 권한이 있는 CLOUDFLARE_API_TOKEN이 필요하다.
@@ -78,6 +79,19 @@ class Reliability:
 
 
 @dataclass(frozen=True)
+class Verification:
+    """libra diff 보고서들 — 바뀐 SQL이 실제 데이터를 어떻게 바꿨는지."""
+
+    reports: int
+    failed_reports: int  # --fail-on 조건 중 하나라도 걸린 보고서
+    failed_conditions: list[str]
+    unverified_reports: int  # 실제 웨어하우스에서 아직 검증되지 않은 엔진
+    rows_delta: int
+    dup_keys: int
+    schema_changes: int  # 추가·삭제·타입 변경된 컬럼 수
+
+
+@dataclass(frozen=True)
 class Scorecard:
     run_id: str
     provider: str
@@ -87,6 +101,7 @@ class Scorecard:
     cost: Cost
     reliability: Reliability
     sources: list[str]
+    verification: Verification | None = None
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False, indent=2)
@@ -175,6 +190,39 @@ def logs_for_run(logs: list[dict[str, t.Any]], run_id: str) -> list[dict[str, t.
     return [lg for lg in logs if parse_metadata(lg.get("metadata")).get("run_id") == run_id]
 
 
+def read_libra_reports(paths: list[Path]) -> list[dict[str, t.Any]]:
+    """`libra diff --format json`이 쓴 보고서들."""
+    out: list[dict[str, t.Any]] = []
+    for path in paths:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise FatalError(f"cannot read libra report {path}: {e}") from e
+        if not isinstance(data, dict) or "metrics" not in data:
+            raise FatalError(f"{path} is not a libra report (run `libra diff --format json`)")
+        out.append(t.cast(dict[str, t.Any], data))
+    return out
+
+
+def verification(reports: list[dict[str, t.Any]]) -> Verification:
+    def metric(r: dict[str, t.Any], name: str) -> int:
+        return int(t.cast(dict[str, t.Any], r.get("metrics") or {}).get(name, 0) or 0)
+
+    failed = [str(c) for r in reports for c in t.cast(list[t.Any], r.get("failed") or [])]
+    return Verification(
+        reports=len(reports),
+        failed_reports=sum(1 for r in reports if r.get("failed")),
+        failed_conditions=failed,
+        unverified_reports=sum(1 for r in reports if not r.get("verified", True)),
+        rows_delta=sum(metric(r, "rows_delta") for r in reports),
+        dup_keys=sum(metric(r, "dup_keys") for r in reports),
+        schema_changes=sum(
+            metric(r, "columns_added") + metric(r, "columns_removed") + metric(r, "columns_retyped")
+            for r in reports
+        ),
+    )
+
+
 def _parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
@@ -206,6 +254,7 @@ def build(
     *,
     gateway_logs: list[dict[str, t.Any]] | None = None,
     fons_entries: list[dict[str, t.Any]] | None = None,
+    libra_reports: list[dict[str, t.Any]] | None = None,
     sources: list[str] | None = None,
 ) -> Scorecard:
     n = len(rows)
@@ -282,6 +331,7 @@ def build(
         cost=cost,
         reliability=reliability,
         sources=sources or ["eval"],
+        verification=verification(libra_reports) if libra_reports is not None else None,
     )
 
 
@@ -324,4 +374,14 @@ def render(card: Scorecard) -> str:
             f"cached {r.gateway_cached}, p95 {r.gateway_p95_ms} ms, "
             f"cases with a failed call {r.retried_cases}"
         )
+    v = card.verification
+    if v is not None:
+        lines.append(
+            f"Verification {v.reports - v.failed_reports}/{v.reports} libra diffs pass, "
+            f"rows delta {v.rows_delta:+,}, duplicate keys {v.dup_keys}, "
+            f"schema changes {v.schema_changes}"
+        )
+        lines += [f"  failed     {c}" for c in v.failed_conditions]
+        if v.unverified_reports:
+            lines.append(f"  note       {v.unverified_reports} on an engine not yet verified")
     return "\n".join(lines)

@@ -15,6 +15,9 @@ Before 1.0.0, the minor was the breaking axis.
 
 ### Added
 
+- `augur scorecard --libra <report.json>` (repeatable) adds a Verification axis from
+  `libra diff --format json` reports: how many passed their `--fail-on` conditions, the
+  failed conditions, row delta, duplicate keys and schema changes.
 - Augur can send its `anthropic` and `openai` calls through Cloudflare AI Gateway
   (`AUGUR_AI_GATEWAY` or `--gateway` on `augur ask` and `augur eval`, token in `CF_AIG_TOKEN`).
   Off by default: without it the calls go to the provider directly, as before. Each call is

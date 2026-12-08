@@ -139,7 +139,7 @@ through Cloudflare AI Gateway and score the run on four axes:
 ```bash
 export AUGUR_AI_GATEWAY=<account_id>/<gateway_id>   # token in CF_AIG_TOKEN
 augur eval cases.yaml --provider anthropic --run-id baseline
-augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl
+augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl --libra diff.json
 ```
 
 Without `AUGUR_AI_GATEWAY` the calls go straight to the provider as before.

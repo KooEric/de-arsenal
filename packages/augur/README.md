@@ -88,7 +88,8 @@ holds the provider key (stored keys or Unified Billing), `ANTHROPIC_API_KEY` and
 | `AUGUR_GATEWAY_CACHE` | `0` | `1` lets the gateway answer from its cache. Off so an eval measures real latency and cost |
 | `CLOUDFLARE_API_TOKEN` | (none) | Only for `augur scorecard` to read the gateway logs |
 
-`augur scorecard [RUN_ID]` (default: the latest run) puts one run on four axes:
+`augur scorecard [RUN_ID]` (default: the latest run) puts one run on four axes, and a fifth
+with `--libra`:
 
 | Axis | From | Measures |
 |---|---|---|
@@ -96,6 +97,7 @@ holds the provider key (stored keys or Unified Billing), `ANTHROPIC_API_KEY` and
 | Safety | eval Parquet, fons audit | non-SELECT statements blocked, hallucinated tables, unanswerable questions refused; with `--fons-audit`, the queries agents ran through fons, refused by policy or failed |
 | Cost | gateway logs | USD in total, per case and per correct answer; tokens in and out |
 | Reliability | eval Parquet, gateway logs | latency p50/p95, execution errors, repairs; gateway success rate, status codes, cache hits, cases with a failed call |
+| Verification | `libra diff --format json` reports (`--libra`, repeatable) | diffs that passed their `--fail-on` conditions, the failed conditions, row delta, duplicate keys, schema changes |
 
 `--gateway-logs <file>` reads logs exported as JSON instead of calling the API, `--no-gateway`
 skips them, `--json` prints the scorecard as JSON and `--min-accuracy 0.8` exits 1 below that
