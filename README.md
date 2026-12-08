@@ -206,7 +206,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.0.3
+- uses: KooEric/de-arsenal@v1.1.0
   with:
     sql: models/orders.sql
     key: o_orderkey
