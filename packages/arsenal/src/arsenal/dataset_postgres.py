@@ -17,31 +17,51 @@ import duckdb
 import pyarrow as pa
 
 from arsenal_core.errors import FatalError
+from arsenal_core.fons import get_source
 
 TEMP_TABLE = "arsenal_publish"
-TARGET_HELP = "Give --postgres-table schema.table together with --postgres-dsn-env ENV_VAR_NAME"
+TARGET_HELP = (
+    "Give --postgres-table schema.table together with --postgres-dsn-env ENV_VAR_NAME "
+    "or --postgres-source FONS_SOURCE"
+)
 
 
 @dataclass(frozen=True)
 class PostgresTarget:
     schema: str
     table: str
-    dsn_env: str
+    dsn_env: str | None = None
+    source: str | None = None  # a fons source of kind postgres
+
+    def dsn(self) -> str:
+        if self.source is not None:
+            return get_source(self.source, kinds=("postgres",)).dsn()
+        assert self.dsn_env is not None
+        dsn = os.environ.get(self.dsn_env)
+        if not dsn:
+            raise FatalError(f"the Postgres connection variable {self.dsn_env} is not set")
+        return dsn
 
     @property
     def name(self) -> str:
         return f"{self.schema}.{self.table}"
 
 
-def parse_target(table: str | None, dsn_env: str | None) -> PostgresTarget | None:
-    if table is None and dsn_env is None:
+def parse_target(
+    table: str | None, dsn_env: str | None, source: str | None = None
+) -> PostgresTarget | None:
+    if table is None and dsn_env is None and source is None:
         return None
-    if not table or not dsn_env:
+    if dsn_env and source:
+        raise FatalError("give --postgres-dsn-env or --postgres-source, not both")
+    if not table or not (dsn_env or source):
         raise FatalError(TARGET_HELP)
     schema, dot, name = table.partition(".")
     if not dot or not schema or not name or "." in name:
         raise FatalError(f"the Postgres target must be schema.table, got {table}. {TARGET_HELP}")
-    return PostgresTarget(schema=schema, table=name, dsn_env=dsn_env)
+    if source is not None:
+        get_source(source, kinds=("postgres",))  # fail at preview, before anything runs
+    return PostgresTarget(schema=schema, table=name, dsn_env=dsn_env, source=source)
 
 
 def _columns(con: Any, relation: str) -> list[tuple[str, str]]:
@@ -96,9 +116,7 @@ def _replace(con: Any, target: PostgresTarget, rows: pa.Table) -> None:
 
 def publish(db: duckdb.DuckDBPyConnection, table: str, target: PostgresTarget) -> dict[str, Any]:
     """Replace ``target``'s rows with ``table`` from ``db``. Raises FatalError on failure."""
-    dsn = os.environ.get(target.dsn_env)
-    if not dsn:
-        raise FatalError(f"the Postgres connection variable {target.dsn_env} is not set")
+    dsn = target.dsn()
     try:
         import psycopg
     except ImportError as e:

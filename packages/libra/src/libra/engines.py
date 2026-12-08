@@ -12,6 +12,8 @@ from typing import Any, Protocol
 import duckdb
 
 from arsenal_core.errors import FatalError, MissingEnvError
+from arsenal_core.fons import DATABASE_KINDS, get_source
+from arsenal_core.security import redact
 
 DEFAULT_TIMEOUT_SECONDS = 600
 USER_AGENT = "de-libra"
@@ -203,8 +205,44 @@ class SnowflakeEngine(_DbApiEngine):
 
 ENGINES = ("duckdb", "databricks", "snowflake")
 
+# fons kind -> DuckDB extension that attaches it. duckdb files need none.
+_FONS_EXTENSIONS = {"postgres": "postgres", "mysql": "mysql", "sqlite": "sqlite"}
 
-def connect(name: str, database: str | None, timeout: int) -> Engine:
+
+class FonsEngine(DuckDBEngine):
+    """A fons source (`fons add`), read through DuckDB.
+
+    A duckdb file opens read-only. Postgres, MySQL and SQLite are attached read-only
+    and made the default catalog, so `schema.table` in the SQL names their tables;
+    both queries run in DuckDB, which pulls the rows it needs from the database.
+    """
+
+    def __init__(self, name: str) -> None:
+        source = get_source(name, kinds=DATABASE_KINDS)
+        if source.kind == "duckdb":
+            super().__init__(source.dsn())
+            return
+        super().__init__(":memory:")
+        extension = _FONS_EXTENSIONS[source.kind]
+        raw = source.dsn()
+        dsn = raw.replace("'", "''")
+        try:
+            self._db.execute(f"INSTALL {extension}")
+            self._db.execute(f"LOAD {extension}")
+            self._db.execute(f"ATTACH '{dsn}' AS fons_src (TYPE {extension}, READ_ONLY)")
+            self._db.execute("USE fons_src")
+        except duckdb.Error as e:
+            self._db.close()
+            # The driver may echo the connection string; it never reaches the output.
+            raise FatalError(redact(str(_wrap(e)), [raw])) from e
+        self.verified = False  # not yet run against a live server through fons
+
+
+def connect(name: str, database: str | None, timeout: int, source: str | None = None) -> Engine:
+    if source is not None:
+        if name != "duckdb" or database is not None:
+            raise FatalError("--source replaces --engine and --database; give it alone")
+        return FonsEngine(source)
     if name == "duckdb":
         return DuckDBEngine(database or ":memory:")
     if database is not None:

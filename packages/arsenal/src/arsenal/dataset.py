@@ -39,6 +39,16 @@ class Rules:
     max_age_hours: float | None = None
     postgres_table: str | None = None
     postgres_dsn_env: str | None = None
+    postgres_source: str | None = None
+
+
+def _rules_dict(rules: Rules) -> dict[str, Any]:
+    """The rules as reported and hashed. An unset postgres_source is left out, so
+    versions computed before the option existed still match."""
+    values = asdict(rules)
+    if values["postgres_source"] is None:
+        del values["postgres_source"]
+    return values
 
 
 def fingerprints(pattern: str) -> dict[str, str]:
@@ -248,7 +258,7 @@ def assess(db: duckdb.DuckDBPyConnection, rules: Rules, previous: dict[str, Any]
     ):
         delta["total"] = result["total"] - prior["total"]
     return {
-        "rules": asdict(rules),
+        "rules": _rules_dict(rules),
         "fingerprints": files,
         "files": {
             path: (
@@ -282,6 +292,7 @@ def execute(
     expect: str | None = None,
     postgres_table: str | None = None,
     postgres_dsn_env: str | None = None,
+    postgres_source: str | None = None,
 ) -> dict[str, Any]:
     if apply:
         STORE.parent.mkdir(parents=True, exist_ok=True)
@@ -292,6 +303,11 @@ def execute(
         try:
             previous = metadata(db)
             values = dict(previous.get("rules", {}))
+            # The two ways to reach Postgres replace each other in the saved rules.
+            if postgres_source is not None:
+                values.pop("postgres_dsn_env", None)
+            if postgres_dsn_env is not None:
+                values.pop("postgres_source", None)
             values.update(
                 {
                     k: v
@@ -304,6 +320,7 @@ def execute(
                         max_age_hours=max_age_hours,
                         postgres_table=postgres_table,
                         postgres_dsn_env=postgres_dsn_env,
+                        postgres_source=postgres_source,
                     ).items()
                     if v is not None
                 }
@@ -311,7 +328,9 @@ def execute(
             if not values.get("files"):
                 raise FatalError("the first run needs the input, for example --files 'input/*.csv'")
             rules = Rules(**values)
-            target = parse_target(rules.postgres_table, rules.postgres_dsn_env)
+            target = parse_target(
+                rules.postgres_table, rules.postgres_dsn_env, rules.postgres_source
+            )
             report = assess(db, rules, previous)
             if target is not None:
                 report["publish"] = {"postgres": target.name}
@@ -441,6 +460,9 @@ def preview(
     postgres_dsn_env: str | None = typer.Option(
         None, help="Name of the environment variable holding the Postgres DSN."
     ),
+    postgres_source: str | None = typer.Option(
+        None, help="A fons source (kind postgres) to publish to, instead of --postgres-dsn-env."
+    ),
 ) -> None:
     """Show the input, the result to publish and the change since the last publication."""
     handle(
@@ -453,6 +475,7 @@ def preview(
         max_age_hours=max_age_hours,
         postgres_table=postgres_table,
         postgres_dsn_env=postgres_dsn_env,
+        postgres_source=postgres_source,
     )
 
 
@@ -473,6 +496,9 @@ def apply(
     postgres_dsn_env: str | None = typer.Option(
         None, help="Name of the environment variable holding the Postgres DSN."
     ),
+    postgres_source: str | None = typer.Option(
+        None, help="A fons source (kind postgres) to publish to, instead of --postgres-dsn-env."
+    ),
 ) -> None:
     """Publish the current files. --expect refuses anything but the previewed version."""
     handle(
@@ -486,6 +512,7 @@ def apply(
         expect=expect,
         postgres_table=postgres_table,
         postgres_dsn_env=postgres_dsn_env,
+        postgres_source=postgres_source,
     )
 
 

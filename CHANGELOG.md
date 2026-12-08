@@ -15,6 +15,12 @@ Before 1.0.0, the minor was the breaking axis.
 
 ### Added
 
+- Sources registered with [fons](https://github.com/KooEric/fons) (`sources.yaml`, version 1)
+  can be named instead of a connection string: `from: <name>` in a pugio `type: database`
+  source (in place of `dialect` and `dsn_env`), `libra diff --source <name>`, and
+  `arsenal dataset --postgres-source <name>`. `${VAR}` in a fons URL is read when the source
+  is used, so checks and previews need no credentials. New module `arsenal_core.fons`.
+  See [docs/fons.md](docs/fons.md).
 - `CONTRIBUTING.md` with setup, the checks CI runs, pull request expectations and a policy for
   AI-assisted contributions, plus issue forms (bug, feature) and a pull request template. Both
   READMEs link to it.

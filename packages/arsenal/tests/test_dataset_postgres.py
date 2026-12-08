@@ -117,3 +117,20 @@ def test_missing_schema_is_reported_not_created(pg: str, tmp_path: Path) -> None
     failed = _run("apply", *rules, success=False)
     assert "nope" in failed["output"]
     assert _rows(pg, "SELECT to_regnamespace('nope')") == [(None,)]
+
+
+def test_apply_publishes_to_a_fons_source(
+    pg: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "fons"
+    home.mkdir()
+    (home / "sources.yaml").write_text(
+        f"version: 1\nsources:\n  ledger_db: {{kind: postgres, url: '${{{DSN_ENV}}}'}}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FONS_HOME", str(home))
+    (tmp_path / "pay.csv").write_text("emp_id,amount\n001,10\n")
+    target = ["--postgres-table", "ledger.via_fons", "--postgres-source", "ledger_db"]
+    applied = _run("apply", "--files", "*.csv", "--key", "emp_id", *target)
+    assert applied["published_to"]["postgres"] == {"table": "ledger.via_fons", "rows": 1}
+    assert _rows(pg, "SELECT emp_id FROM ledger.via_fons") == [("001",)]

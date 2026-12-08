@@ -57,8 +57,9 @@ DuckDB scanner(ATTACH, docs/09 수 1)로 구현된다.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `type` | "database" | Yes |  |  |
-| `dialect` | "postgres" \| "mysql" \| "sqlite" | Yes |  |  |
-| `dsn_env` | string | Yes |  |  |
+| `dialect` | "postgres" \| "mysql" \| "sqlite" \| null | No | `null` |  |
+| `dsn_env` | string \| null | No | `null` |  |
+| `from` | string \| null | No | `null` | Name of a source registered with fons (`fons add`), in place of dialect and dsn_env. Its kind gives the dialect; its ${VAR} references are read when the pipeline runs. |
 | `table` | string | Yes |  |  |
 | `split` | SplitSpec | Yes |  |  |
 

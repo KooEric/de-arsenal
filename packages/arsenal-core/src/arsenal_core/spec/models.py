@@ -167,11 +167,35 @@ class DatabaseSourceSpec(_Frozen):
     DuckDB scanner(ATTACH, docs/09 수 1)로 구현된다.
     """
 
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
     type: Literal["database"]
-    dialect: Literal["postgres", "mysql", "sqlite"]
-    dsn_env: str  # DSN은 환경변수로만 (비밀 원칙)
+    dialect: Literal["postgres", "mysql", "sqlite"] | None = None
+    dsn_env: str | None = None  # DSN은 환경변수로만 (비밀 원칙)
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description=(
+            "Name of a source registered with fons (`fons add`), in place of dialect and "
+            "dsn_env. Its kind gives the dialect; its ${VAR} references are read when the "
+            "pipeline runs."
+        ),
+    )
     table: str
     split: SplitSpec
+
+    @model_validator(mode="after")
+    def _one_way_to_connect(self) -> "DatabaseSourceSpec":
+        if self.from_ is not None:
+            if self.dialect is not None or self.dsn_env is not None:
+                raise ValueError(
+                    "give either `from` (a fons source) or `dialect` with `dsn_env`, not both"
+                )
+        elif self.dialect is None or self.dsn_env is None:
+            raise ValueError(
+                "a database source needs `dialect` and `dsn_env`, or `from` naming a fons source"
+            )
+        return self
 
 
 class PythonSourceSpec(_Frozen):

@@ -16,12 +16,13 @@ import os
 import re
 import sqlite3
 from collections.abc import Iterator
-from typing import NoReturn
+from typing import Literal, NoReturn, cast
 
 import duckdb
 import pyarrow as pa
 
 from arsenal_core.errors import FatalError, RetryableError
+from arsenal_core.fons import FonsSource, get_source
 from arsenal_core.spec.models import DatabaseSourceSpec
 from arsenal_core.state import UnitSpec
 from pugio.sources.base import FetchResult
@@ -33,6 +34,10 @@ _TRANSIENT_MARKERS = ("database is locked", "database is busy")
 # sqlite를 뺀 두 값만 scanner 경로로 온다 (units()/fetch()에서 분기).
 _SCANNER_EXTENSION = {"postgres": "postgres", "mysql": "mysql"}
 _SCANNER_ATTACH_TYPE = {"postgres": "POSTGRES", "mysql": "MYSQL"}
+
+Dialect = Literal["postgres", "mysql", "sqlite"]
+# fons kinds a database source can read: the same three dialects.
+_FONS_KINDS = ("postgres", "mysql", "sqlite")
 
 # duckdb 에러 분류 (M2-F DuckDBSink와 동일한 원칙): IO/커넥션/트랜잭션 충돌만
 # 일시적 — 서버 다운, 네트워크 단절, lock 경합 등은 재시도하면 성공할 수 있다.
@@ -123,8 +128,18 @@ class DatabaseSource:
     def __init__(self, spec: DatabaseSourceSpec, *, pipeline: str) -> None:
         self._spec = spec
         self._pipeline = pipeline
+        self._fons: FonsSource | None = None
+        if spec.from_ is not None:
+            self._fons = get_source(spec.from_, kinds=_FONS_KINDS)
+            self._dialect = cast(Dialect, self._fons.kind)
+        else:
+            assert spec.dialect is not None  # the spec validator requires it without `from`
+            self._dialect = spec.dialect
 
     def _dsn(self) -> str:
+        if self._fons is not None:
+            return self._fons.dsn()
+        assert self._spec.dsn_env is not None
         dsn = os.environ.get(self._spec.dsn_env)
         if dsn is None:
             raise FatalError(f"environment variable not set: {self._spec.dsn_env}")
@@ -180,7 +195,7 @@ class DatabaseSource:
         f-string으로 조립하되, 작은따옴표만 이스케이프해 문법 파손을 막는다
         (dsn은 dsn_env로만 주입되는 운영자 설정값 — 비밀 원칙, 사용자 입력 아님).
         """
-        dialect = self._spec.dialect
+        dialect = self._dialect
         extension = _SCANNER_EXTENSION[dialect]
         attach_type = _SCANNER_ATTACH_TYPE[dialect]
         raw_dsn = self._dsn()
@@ -249,13 +264,13 @@ class DatabaseSource:
 
     def units(self) -> Iterator[UnitSpec]:
         """min/max(key) 조회 → chunk 단위 범위 열거. dialect로 sqlite/scanner 분기."""
-        if self._spec.dialect == "sqlite":
+        if self._dialect == "sqlite":
             yield from self._units_sqlite()
         else:
             yield from self._units_scanner()
 
     def fetch(self, unit: UnitSpec) -> FetchResult:
         """범위 조회 → Arrow. dialect로 sqlite/scanner 분기, 에러 분류는 각자 담당."""
-        if self._spec.dialect == "sqlite":
+        if self._dialect == "sqlite":
             return self._fetch_sqlite(unit)
         return self._fetch_scanner(unit)
