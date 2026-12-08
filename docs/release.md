@@ -1,3 +1,26 @@
+# v1.3.0 마이너 릴리스 절차
+
+Augur가 Cloudflare Workers AI 모델을 게이트웨이로 부른다(`--provider workers-ai`, #126). `augur eval`·`ask`가
+게이트웨이를 거치는지(`route=gateway:<name>`/`direct`) 보여 주고, scorecard가 아주 싼 실행의 비용도 읽을 수 있게
+소수 자리를 늘린다(#125). `libra diff --source`가 fons의 Snowflake·Spark 소스를 fons 바이너리(`fons pull`)를 거쳐
+읽는다(#127, Windows 테스트 수정 #128). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 provider 값과 출력 항목이 더해지고 기존 것은 그대로다. 교차 핀을 `>=1.3,<1.4`로 옮긴다.
+신규 PyPI 프로젝트 없음. libra는 바뀌었지만 새 기능은 opt-in(`--source`)이고 Action의 libra 기본 범위(`>=1.1.0,<2`)가
+이미 1.3.0을 받으므로 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.3.0", 산출물 32개.
+3. 태그 `v1.3.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.3.0` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.3.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.3.0으로)
+   - [ ] `augur eval --help`의 provider 설명에 `workers-ai`가 있다.
+   - [ ] 게이트웨이를 켠 `augur eval` 첫 줄에 `route=gateway:<name>`가 나온다.
+   - [ ] fons에 등록한 snowflake 소스로 `libra diff --source <name> ...`가 fons 바이너리를 거쳐 돈다(fons가 PATH에 있을 때).
+
+---
+
 # v1.2.0 마이너 릴리스 절차
 
 Augur가 Cloudflare AI Gateway를 거칠 수 있고(#122, 켜야만 동작), `augur scorecard`가 eval 한 번을 정확도·안전·

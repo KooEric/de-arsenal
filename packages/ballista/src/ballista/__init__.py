@@ -11,7 +11,7 @@ from ballista.runner import BallistaRunner
 try:
     __version__ = version("de-ballista")
 except PackageNotFoundError:
-    __version__ = "1.2.0"
+    __version__ = "1.3.0"
 
 __all__ = [
     "ArtifactRepository",
