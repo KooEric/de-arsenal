@@ -191,3 +191,45 @@ def test_scorecard_cli_reports_missing_run(tmp_path: Path) -> None:
         cli.app, ["scorecard", "--out", str(tmp_path), "--fons-audit", "x", "--since", "bad"]
     )
     assert result.exit_code == cli.EXIT_TOOL_ERROR
+
+
+def _libra(path: Path, *, failed: list[str], rows_delta: int, verified: bool = True) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "engine": "duckdb",
+                "verified": verified,
+                "metrics": {
+                    "rows_delta": rows_delta,
+                    "dup_keys": 1 if failed else 0,
+                    "columns_added": 1,
+                    "columns_removed": 0,
+                    "columns_retyped": 0,
+                },
+                "failed": failed,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_scorecard_adds_libra_verification(run_dir: Path, tmp_path: Path) -> None:
+    ok = _libra(tmp_path / "ok.json", failed=[], rows_delta=-3)
+    bad = _libra(tmp_path / "bad.json", failed=["dup_keys>0"], rows_delta=10, verified=False)
+    args = ["scorecard", "r1", "--out", str(run_dir), "--libra", str(ok), "--libra", str(bad)]
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "sources=eval+libra" in result.output
+    assert "Verification 1/2 libra diffs pass, rows delta +7" in result.output
+    assert "failed     dup_keys>0" in result.output
+    assert "1 on an engine not yet verified" in result.output
+    data = json.loads(runner.invoke(cli.app, [*args, "--json"]).output)
+    assert data["verification"]["schema_changes"] == 2
+
+
+def test_scorecard_rejects_a_file_that_is_not_a_libra_report(run_dir: Path, tmp_path: Path) -> None:
+    junk = tmp_path / "junk.json"
+    junk.write_text("{}", encoding="utf-8")
+    result = runner.invoke(cli.app, ["scorecard", "--out", str(run_dir), "--libra", str(junk)])
+    assert result.exit_code == cli.EXIT_TOOL_ERROR

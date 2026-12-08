@@ -37,6 +37,7 @@ from augur.scorecard import (
     load_run,
     read_fons_audit,
     read_gateway_logs,
+    read_libra_reports,
     render,
 )
 
@@ -264,6 +265,12 @@ def scorecard(
     until: Annotated[
         str | None, typer.Option("--until", help="Only fons audit entries at or before.")
     ] = None,
+    libra: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--libra", help="`libra diff --format json` report to add as Verification. Repeatable."
+        ),
+    ] = None,
     as_json: bool = typer.Option(False, "--json", help="Print the scorecard as JSON."),
     min_accuracy: Annotated[
         float | None,
@@ -271,7 +278,7 @@ def scorecard(
     ] = None,
 ) -> None:
     """Accuracy, safety, cost and reliability of one eval run, from the eval results,
-    Cloudflare AI Gateway logs and the fons audit record."""
+    Cloudflare AI Gateway logs and the fons audit record; with --libra, Verification too."""
     try:
         rid = run_id or latest_run_id(out)
         rows = load_run(out, rid)
@@ -289,7 +296,16 @@ def scorecard(
         if fons_audit is not None:
             entries = read_fons_audit(fons_audit, _iso(since, "--since"), _iso(until, "--until"))
             sources.append("fons")
-        card = build(rows, gateway_logs=logs, fons_entries=entries, sources=sources)
+        reports = read_libra_reports(libra) if libra else None
+        if reports is not None:
+            sources.append("libra")
+        card = build(
+            rows,
+            gateway_logs=logs,
+            fons_entries=entries,
+            libra_reports=reports,
+            sources=sources,
+        )
     except ArsenalError as e:
         _fail(e)
     typer.echo(card.to_json() if as_json else render(card))
