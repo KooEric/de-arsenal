@@ -423,6 +423,13 @@ Ballista는 Kubernetes 클러스터, 객체 스토리지, Iceberg 카탈로그�
 
 레퍼런스와 CHANGELOG는 영어, 가이드와 설계 문서는 한국어다.
 
+## 기여하기
+
+버그 수정, 테스트, 문서 기여를 환영한다.
+[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue)부터 시작하고,
+개발 환경·검사·리뷰 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)(영어)에 있다. 이슈와 PR은 한국어로
+써도 된다. 쓸모가 있었다면 스타를 눌러 주면 다른 사람이 찾는 데 도움이 된다.
+
 ## 라이선스
 
 [Apache-2.0](LICENSE)

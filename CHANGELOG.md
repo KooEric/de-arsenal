@@ -13,6 +13,12 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `CONTRIBUTING.md` with setup, the checks CI runs, pull request expectations and a policy for
+  AI-assisted contributions, plus issue forms (bug, feature) and a pull request template. Both
+  READMEs link to it.
+
 ### Changed
 
 - The agent guides no longer show install commands. When a CLI is missing they ask the person

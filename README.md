@@ -441,6 +441,13 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 
 The reference and changelog are in English. The guides and design documents are in Korean.
 
+## Contributing
+
+Fixes, tests and docs are welcome. Start with a
+[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue) and read
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and review. If DE Arsenal is useful to you,
+a star helps other people find it.
+
 ## License
 
 [Apache-2.0](LICENSE)
