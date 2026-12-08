@@ -27,12 +27,16 @@ _SETTING_KEY = re.compile(r"^[A-Za-z0-9_.-]+$")
 _SETTING_VALUE = re.compile(r"^[^;\n\r'\"`\\]*$")
 
 
+def _one_redshift_connection(dsn_env: str | None, from_: str | None) -> None:
+    if (dsn_env is None) == (from_ is None):
+        raise ValueError("give either `dsn_env` or `from` (a fons redshift source)")
+
+
 class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
 class _QuerySource(_Frozen):
-    dsn_env: str
     query: str = Field(description="One SELECT. Its column order must match the target table.")
 
     @field_validator("query")
@@ -50,10 +54,24 @@ class _QuerySource(_Frozen):
 class RedshiftQuerySource(_QuerySource):
     """Source cluster runs ``UNLOAD (query) TO staging FORMAT AS PARQUET``."""
 
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
     engine: Literal["redshift"]
-    dsn_env: str = Field(description="Holds `redshift://user:password@host:5439/database`.")
+    dsn_env: str | None = Field(
+        default=None, description="Holds `redshift://user:password@host:5439/database`."
+    )
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="Name of a fons `redshift` source (`fons add`), in place of dsn_env.",
+    )
     iam_role_env: str = Field(description="Holds the IAM role ARN the source cluster unloads with.")
     max_file_size_mb: int | None = Field(default=None, ge=5, le=6200)
+
+    @model_validator(mode="after")
+    def _one_way_to_connect(self) -> RedshiftQuerySource:
+        _one_redshift_connection(self.dsn_env, self.from_)
+        return self
 
 
 class HiveQuerySource(_QuerySource):
@@ -115,7 +133,16 @@ class TransferSplitSpec(_Frozen):
 class RedshiftTargetSpec(_Frozen):
     """The table must exist; its column order is the order COPY loads Parquet columns in."""
 
-    dsn_env: str = Field(description="Holds `redshift://user:password@host:5439/database`.")
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    dsn_env: str | None = Field(
+        default=None, description="Holds `redshift://user:password@host:5439/database`."
+    )
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="Name of a fons `redshift` source (`fons add`), in place of dsn_env.",
+    )
     table: str = Field(description="`schema.table`, created beforehand with your dist/sort keys.")
     iam_role_env: str = Field(description="Holds the IAM role ARN the target cluster copies with.")
     mode: Literal["replace", "merge"] = Field(
@@ -134,6 +161,7 @@ class RedshiftTargetSpec(_Frozen):
 
     @model_validator(mode="after")
     def _merge_key(self) -> RedshiftTargetSpec:
+        _one_redshift_connection(self.dsn_env, self.from_)
         if self.mode == "merge" and not self.merge_key:
             raise ValueError("mode 'merge' needs merge_key")
         for key in self.merge_key:

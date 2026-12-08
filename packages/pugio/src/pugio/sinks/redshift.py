@@ -30,6 +30,7 @@ from urllib.parse import unquote, urlsplit
 import pyarrow as pa
 
 from arsenal_core.errors import ArsenalError, FatalError, RetryableError
+from arsenal_core.fons import get_source
 from arsenal_core.security import redact
 from arsenal_core.spec.models import RedshiftSinkSpec
 from arsenal_core.state import UnitSpec
@@ -150,16 +151,22 @@ def read_iam_role(env_name: str) -> str:
     return role
 
 
-def connect_redshift(dsn_env: str, purpose: str, secrets: list[str]) -> Any:
-    """Open a ``redshift_connector`` connection.
+def connect_redshift(
+    dsn_env: str | None, purpose: str, secrets: list[str], source: str | None = None
+) -> Any:
+    """Open a ``redshift_connector`` connection, from ``dsn_env`` or a fons ``source``.
 
     The DSN and password are appended to ``secrets`` before connecting, so the caller
     can mask them in the error of a failed connect too.
     """
 
-    dsn = os.environ.get(dsn_env)
-    if not dsn:
-        raise FatalError(f"environment variable {dsn_env!r} is not set ({purpose} dsn)")
+    if source is not None:
+        dsn = get_source(source, kinds=("redshift",)).dsn()
+    else:
+        assert dsn_env is not None  # the spec requires dsn_env or from
+        dsn = os.environ.get(dsn_env)
+        if not dsn:
+            raise FatalError(f"environment variable {dsn_env!r} is not set ({purpose} dsn)")
     arguments = parse_dsn(dsn)
     secrets.extend([dsn, arguments["password"]])
     try:
@@ -209,7 +216,9 @@ class RedshiftSink:
     # --- collaborators ----------------------------------------------------
 
     def _default_connect(self) -> _Connection:
-        return connect_redshift(self._spec.dsn_env, "redshift sink", self._secrets)
+        return connect_redshift(
+            self._spec.dsn_env, "redshift sink", self._secrets, self._spec.from_
+        )
 
     def _default_stage(self, unit: UnitSpec, batch: pa.RecordBatch) -> str:
         from pugio.sinks.object_storage import ObjectStorageParquetSink

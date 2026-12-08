@@ -28,6 +28,9 @@ classifiers = [
 [project.optional-dependencies]
 databricks = ["databricks-sql-connector>=3", "pyarrow>=17"]
 snowflake = ["snowflake-connector-python>=3"]
+redshift = ["psycopg[binary]>=3.1"]
+trino = ["trino>=0.330"]
+presto = ["presto-python-client>=0.8"]
 
 [project.urls]
 Homepage = "https://github.com/KooEric/de-arsenal"

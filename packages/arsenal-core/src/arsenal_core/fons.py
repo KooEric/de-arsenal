@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import yaml
 
@@ -23,8 +23,11 @@ from arsenal_core.errors import FatalError, MissingEnvError
 from arsenal_core.yaml_io import yaml_error_summary
 
 VERSION = 1
-KINDS = ("files", "postgres", "mysql", "sqlite", "duckdb")
-DATABASE_KINDS = ("postgres", "mysql", "sqlite", "duckdb")
+# Kinds DuckDB attaches, and remote kinds that run each query themselves.
+LOCAL_DATABASE_KINDS = ("postgres", "mysql", "sqlite", "duckdb")
+REMOTE_KINDS = ("redshift", "trino", "presto")
+DATABASE_KINDS = LOCAL_DATABASE_KINDS + REMOTE_KINDS
+KINDS = ("files",) + DATABASE_KINDS
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _ENV = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -42,6 +45,7 @@ class FonsSource:
 
         postgres: the URL as is (libpq and DuckDB both read it). mysql: the key=value
         form of the DuckDB mysql extension. sqlite and duckdb: the file path.
+        redshift, trino and presto: the URL as is (see :meth:`connect_args`).
         """
         url = _expand(self.url)
         if self.kind == "mysql":
@@ -49,6 +53,18 @@ class FonsSource:
         if self.kind == "sqlite":
             return url.removeprefix("sqlite:")
         return url
+
+    def connect_args(self) -> dict[str, Any]:
+        """Keyword arguments for the Python driver of a remote kind, ``${VAR}`` filled in.
+
+        redshift: ``redshift_connector.connect``. trino: ``trino.dbapi.connect``.
+        presto: ``prestodb.dbapi.connect``. Same URL rules as fons: ``trino://`` and
+        ``presto://`` mean https on port 443, ``trino+http://`` plain http on 8080, and
+        the path is ``/catalog/schema``.
+        """
+        if self.kind not in REMOTE_KINDS:
+            raise FatalError(f"fons source {self.name!r} is {self.kind}, not a remote kind")
+        return _remote_args(self.name, self.kind, _expand(self.url))
 
 
 def global_path() -> Path:
@@ -80,6 +96,11 @@ def get_source(name: str, *, kinds: tuple[str, ...] = KINDS, cwd: Path | None = 
         raise FatalError(
             f"no fons source named {name!r} (known: {known}). "
             f"Add it with: fons add {name} <location>"
+        )
+    if source.kind not in KINDS:
+        raise FatalError(
+            f"fons source {name!r} has kind {source.kind!r}, which this de-arsenal does not "
+            "know; update de-arsenal"
         )
     if source.kind not in kinds:
         raise FatalError(
@@ -116,8 +137,10 @@ def _read(path: Path) -> dict[str, FonsSource]:
             raise FatalError(f"{path}: source {name!r} must have kind and url")
         fields = cast(dict[str, Any], entry)
         kind, url = fields.get("kind"), fields.get("url")
-        if kind not in KINDS:
-            raise FatalError(f"{path}: source {name!r} has unknown kind {kind!r}")
+        if not isinstance(kind, str) or not kind:
+            raise FatalError(f"{path}: source {name!r} needs a kind")
+        # A kind this release does not know (a newer fons added it) is kept, so the other
+        # sources still load; get_source refuses it when it is used.
         if not isinstance(url, str) or not url:
             raise FatalError(f"{path}: source {name!r} needs a url")
         out[name] = FonsSource(name=name, kind=kind, url=url, path=path)
@@ -144,3 +167,49 @@ def _mysql_dsn(url: str) -> str:
         "database": parts.path.lstrip("/") or None,
     }
     return " ".join(f"{k}={v}" for k, v in fields.items() if v)
+
+
+def _remote_args(name: str, kind: str, url: str) -> dict[str, Any]:
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as e:
+        raise FatalError(f"fons source {name!r}: the URL does not parse") from e
+    user = unquote(parts.username) if parts.username else None
+    password = unquote(parts.password) if parts.password else None
+    if not parts.hostname or not user:
+        raise FatalError(f"fons source {name!r}: the URL needs a user and a host")
+    query = dict(parse_qsl(parts.query))
+    if kind == "redshift":
+        if parts.scheme != "redshift":
+            raise FatalError(f"fons source {name!r}: a redshift URL starts with redshift://")
+        args: dict[str, Any] = {
+            "host": parts.hostname,
+            "port": port or 5439,
+            "database": parts.path.lstrip("/"),
+            "user": user,
+            "password": password or "",
+        }
+        if query.get("sslmode") == "disable":
+            args["ssl"] = False
+        return args
+    if parts.scheme in (kind, f"{kind}+https"):
+        scheme = "https"
+    elif parts.scheme == f"{kind}+http":
+        scheme = "http"
+    else:
+        raise FatalError(
+            f"fons source {name!r}: a {kind} URL starts with {kind}:// or {kind}+http://"
+        )
+    path = [p for p in parts.path.split("/") if p]
+    args = {
+        "host": parts.hostname,
+        "port": port or (443 if scheme == "https" else 8080),
+        "user": user,
+        "http_scheme": scheme,
+        "catalog": path[0] if path else None,
+        "schema": path[1] if len(path) > 1 else None,
+    }
+    if password:
+        args["password"] = password
+    return args

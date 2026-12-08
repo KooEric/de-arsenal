@@ -17,6 +17,8 @@ fons test shop
 | pugio `source` of `type: database` | `dialect: postgres` and `dsn_env: SHOP_DSN` | `from: shop` |
 | `libra diff` | `--engine duckdb --database w.duckdb` | `--source wh` |
 | `arsenal dataset preview/apply` | `--postgres-dsn-env SHOP_DSN` | `--postgres-source shop` |
+| pugio `sink` of `type: redshift` | `dsn_env: RS_DSN` | `from: wh` |
+| `pugio transfer` Redshift source and target | `dsn_env: RS_DSN` | `from: wh` |
 
 ```yaml
 # collect.yaml
@@ -41,7 +43,23 @@ arsenal dataset apply --files 'input/*.csv' --key id \
 | mysql | yes | yes, through DuckDB's mysql extension (not yet verified) | no |
 | sqlite | yes | yes, through DuckDB's sqlite extension (not yet verified) | no |
 | duckdb | no | yes, opened read-only | no |
+| redshift | sink and transfer `from` | yes, **inside Redshift** (psycopg, `BEGIN READ ONLY` session; not yet run on a live cluster) | no |
+| trino | no | yes, **inside Trino**; Hive, Iceberg and Delta through its catalogs (verified on trinodb/trino) | no |
+| presto | no | yes, **inside Presto**; Hive through its catalogs (verified on prestodb/presto) | no |
 | files | no (use `type: file`) | no | no |
+
+With `libra --source` on redshift, trino or presto, the comparison SQL runs in that engine,
+like `--engine snowflake`: only aggregates come back. Write the engine's own SQL with
+`schema.table` names (Trino and Presto default to the catalog and schema in the URL, for
+example `trino://me:${TRINO_PASSWORD}@trino.internal/hive/default`). Drivers are extras:
+`pip install 'de-libra[redshift]'`, `'de-libra[trino]'` or `'de-libra[presto]'`. The Trino
+and Presto Python clients cannot open a read-only transaction, so use a read-only account;
+libra itself only runs the SELECTs it builds around one checked query.
+
+```bash
+fons add hive 'trino://me:${TRINO_PASSWORD}@trino.internal/hive/default'
+libra diff --before old.sql --after new.sql --source hive --key order_id
+```
 
 With `libra --source` on postgres, mysql or sqlite, both queries run in DuckDB with the
 database attached read-only as the default catalog, so write `schema.table` in the SQL.
@@ -53,6 +71,8 @@ DuckDB pulls the rows it needs; this is not "inside the warehouse" in the sense 
 - The file is `$FONS_HOME/sources.yaml`, else `$XDG_CONFIG_HOME/fons/sources.yaml`, else
   `~/.config/fons/sources.yaml`, plus `.fons/sources.yaml` in the working directory, whose
   names win. Format: fons `docs/sources-yaml.md`, version 1. Another version is refused.
+  A kind this de-arsenal does not know (added by a newer fons) is kept, and refused only
+  when that source is used.
 - Secrets stay in the environment. `${VAR}` in a fons URL is read when the source is used,
   not when a spec is checked, so `arsenal check` and `dataset preview` need no credentials.
   An unset variable stops the run and names the variable.

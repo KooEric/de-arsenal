@@ -48,7 +48,9 @@ class RedshiftCopyLoader:
     def _open(self) -> Any:
         if self._connect is not None:
             return self._connect()
-        return connect_redshift(self._target.dsn_env, "transfer target", self._secrets)
+        return connect_redshift(
+            self._target.dsn_env, "transfer target", self._secrets, self._target.from_
+        )
 
     def _delete(self, unit: TransferUnit, stage: str) -> str:
         if self._target.mode == "merge":
