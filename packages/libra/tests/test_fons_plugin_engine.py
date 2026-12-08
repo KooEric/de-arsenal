@@ -1,11 +1,10 @@
 """libra --source with fons snowflake and spark sources: queries go through `fons pull`.
 
-A fake `fons` on PATH stands in for the real binary: it runs the SQL in DuckDB against a
-small warehouse and writes the Parquet file fons would write.
+A fake fons (a Python script, run with this interpreter so it works on Windows too) stands in
+for the real binary: it runs the SQL in DuckDB against a small warehouse and writes the
+Parquet file fons would write.
 """
 
-import os
-import stat
 import sys
 from pathlib import Path
 
@@ -14,13 +13,13 @@ from _warehouse import OLD, build
 from typer.testing import CliRunner
 
 from arsenal_core.errors import FatalError
+from libra import engines
 from libra.cli import app
 from libra.engines import FonsCliEngine, connect
 
 runner = CliRunner()
 
-FAKE_FONS = """#!{python}
-import sys, duckdb
+FAKE_FONS = """import sys, duckdb
 args = sys.argv[1:]
 log = open({log!r}, "a")
 log.write(" ".join(args[:3]) + "\\n")
@@ -49,18 +48,12 @@ def fons_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def fake_fons(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
     log = tmp_path / "fons.log"
-    script = bin_dir / "fons"
+    script = tmp_path / "fake_fons.py"
     script.write_text(
-        FAKE_FONS.format(
-            python=sys.executable, log=str(log), warehouse=build(tmp_path / "w.duckdb")
-        ),
-        encoding="utf-8",
+        FAKE_FONS.format(log=str(log), warehouse=build(tmp_path / "w.duckdb")), encoding="utf-8"
     )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setattr(engines, "_fons_command", lambda: [sys.executable, str(script)])
     return log
 
 
