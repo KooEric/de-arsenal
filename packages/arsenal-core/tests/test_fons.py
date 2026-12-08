@@ -118,7 +118,7 @@ def test_unknown_kind_is_kept_until_used(homes: tuple[Path, Path]) -> None:
     home, project = homes
     write(
         home / "sources.yaml",
-        "version: 1\nsources:\n  a: {kind: files, url: '/x.csv'}\n  b: {kind: snowflake, url: y}\n",
+        "version: 1\nsources:\n  a: {kind: files, url: '/x.csv'}\n  b: {kind: bigquery, url: y}\n",
     )
     assert set(load_sources(project)) == {"a", "b"}  # a newer fons kind does not break the file
     with pytest.raises(FatalError, match="does not know"):
