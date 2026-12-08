@@ -353,6 +353,12 @@ class FonsEngine(DuckDBEngine):
 _PLUGIN_DIALECTS = {"snowflake": "snowflake", "spark": "databricks"}
 
 
+def _fons_command() -> list[str] | None:
+    """How to run fons: the binary on PATH (fons.exe on Windows), or None when it is missing."""
+    binary = shutil.which("fons")
+    return [binary] if binary else None
+
+
 class FonsCliEngine:
     """A fons snowflake or spark source, queried through the fons binary.
 
@@ -366,13 +372,13 @@ class FonsCliEngine:
     verified = True  # run against live Snowflake and Databricks serverless, 2026-12-09
 
     def __init__(self, source: FonsSource, timeout: int) -> None:
-        binary = shutil.which("fons")
-        if binary is None:
+        command = _fons_command()
+        if command is None:
             raise FatalError(
                 f"fons source {source.name!r} is {source.kind}, which libra reads through the "
                 "fons binary; install it: brew install KooEric/fons/fons"
             )
-        self._fons = binary
+        self._fons = command
         self._name = source.name
         self._timeout = timeout
         self.dialect = _PLUGIN_DIALECTS[source.kind]
@@ -384,7 +390,7 @@ class FonsCliEngine:
         out = Path(self._dir.name) / f"q{self._runs}.parquet"
         try:
             done = subprocess.run(
-                [self._fons, "pull", "--on", self._name, sql, "-o", str(out)],
+                [*self._fons, "pull", "--on", self._name, sql, "-o", str(out)],
                 capture_output=True,
                 text=True,
                 timeout=self._timeout,
