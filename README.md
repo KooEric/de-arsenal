@@ -223,7 +223,7 @@ Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-reven
 
 > Combine the Excel files in this folder into one table and remove the duplicates.
 
-![Claude Code with the de-arsenal plugin, asked in Korean to merge three cp949 employee CSVs and drop duplicate employee ids: it profiles the files, writes UTF-8 copies, previews 480 rows to 400 with leading zeros kept, and saves the result after asking](docs/assets/agent-excel-merge.gif)
+![Claude Code with the de-arsenal plugin, asked through /de-arsenal:start to merge three Latin-1 employee CSVs and drop duplicate employee ids: it profiles the files with pugio, writes UTF-8 copies, previews and publishes with arsenal dataset, and reports 480 rows to 400 with the leading zeros kept](docs/assets/agent-excel-merge-en.gif)
 
 The agent skills inspect the data, write the specs, run them and report in row counts.
 The specs stay ordinary YAML: you can edit them by hand, and `arsenal check` validates
