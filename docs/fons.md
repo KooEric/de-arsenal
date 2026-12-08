@@ -46,6 +46,8 @@ arsenal dataset apply --files 'input/*.csv' --key id \
 | redshift | sink and transfer `from` | yes, **inside Redshift** (psycopg, `BEGIN READ ONLY` session; not yet run on a live cluster) | no |
 | trino | no | yes, **inside Trino**; Hive, Iceberg and Delta through its catalogs (verified on trinodb/trino) | no |
 | presto | no | yes, **inside Presto**; Hive through its catalogs (verified on prestodb/presto) | no |
+| snowflake | no | yes, **inside Snowflake, through the fons binary** (verified on a live account) | no |
+| spark | no | yes, **inside Spark / Databricks, through the fons binary** (verified on Databricks serverless) | no |
 | files | no (use `type: file`) | no | no |
 
 With `libra --source` on redshift, trino or presto, the comparison SQL runs in that engine,
@@ -59,6 +61,18 @@ libra itself only runs the SELECTs it builds around one checked query.
 ```bash
 fons add hive 'trino://me:${TRINO_PASSWORD}@trino.internal/hive/default'
 libra diff --before old.sql --after new.sql --source hive --key order_id
+```
+
+With `libra --source` on snowflake or spark, libra installs no driver: each query is one
+`fons pull --on <source>`, which runs it inside Snowflake or Spark (Databricks, serverless
+included) and returns only the aggregates libra asks for, as typed Parquet. Connection,
+credentials, the read-only check and the source's policy all stay with fons, so fons must be
+on PATH (`brew install KooEric/fons/fons`). Write that engine's SQL: Snowflake names with the
+URL's database and schema as defaults, Databricks `catalog.schema.table`.
+
+```bash
+fons add sf 'snowflake://${SNOWFLAKE_USER}:${SNOWFLAKE_PASSWORD}@${SNOWFLAKE_ACCOUNT}/SNOWFLAKE_SAMPLE_DATA/TPCH_SF1?warehouse=${SNOWFLAKE_WAREHOUSE}'
+libra diff --before old.sql --after new.sql --source sf --key o_orderkey
 ```
 
 With `libra --source` on postgres, mysql or sqlite, both queries run in DuckDB with the
@@ -79,7 +93,10 @@ DuckDB pulls the rows it needs; this is not "inside the warehouse" in the sense 
 - Connection errors from `libra --source` never print the connection string.
 - A source with a fons `policy` that limits tables or masks columns (`allow`, `deny`, `mask`)
   is refused: de-arsenal connects to the database itself and moves whole tables, so it
-  cannot keep those rules. Read such a source through fons (`fons pull`, `fons sql`), or
+  cannot keep those rules. Snowflake and Spark sources are the exception: libra reads them
+  through the fons binary, which applies the policy (a denied table or a masked column in the
+  query is refused by fons). Read such a source through fons (`fons pull`, `fons sql`), or
   register a separate source for pipelines with its own database account. `max_rows` and
   `max_scan_rows` alone do not refuse. A project file cannot drop the global file's policy.
-- de-arsenal reads `sources.yaml`; it never writes it. fons is not required at run time.
+- de-arsenal reads `sources.yaml`; it never writes it. fons is required at run time only for
+  `libra --source` on a snowflake or spark source.

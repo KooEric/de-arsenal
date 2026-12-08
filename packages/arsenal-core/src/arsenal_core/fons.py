@@ -6,9 +6,11 @@ added once with ``fons add shop postgres://...`` can then be named in de-arsenal
 specs and options instead of repeating its connection string.
 
 A source may carry a fons ``policy`` (allowed tables, masked columns, row caps). de-arsenal
-cannot apply one: its tools connect to the database themselves and move whole tables, so
+cannot apply one when its tools connect to the database themselves and move whole tables, so
 :func:`get_source` refuses a source whose policy limits tables or masks columns instead of
-reading around it. A project file cannot drop a policy the global file sets.
+reading around it. Snowflake and Spark sources (``PLUGIN_KINDS``) are read through the fons
+binary itself (libra), which applies the policy, so they are not refused for one. A project
+file cannot drop a policy the global file sets.
 
 The file holds locations, never secrets: ``${VAR}`` is read from the environment when
 a source is used (:meth:`FonsSource.dsn`), not when the file is loaded, so loading
@@ -32,7 +34,10 @@ VERSION = 1
 LOCAL_DATABASE_KINDS = ("postgres", "mysql", "sqlite", "duckdb")
 REMOTE_KINDS = ("redshift", "trino", "presto")
 DATABASE_KINDS = LOCAL_DATABASE_KINDS + REMOTE_KINDS
-KINDS = ("files",) + DATABASE_KINDS
+# Kinds fons reaches through its own plugins (fons-snowflake, fons-spark): de-arsenal runs
+# their queries through the fons binary, never with a driver of its own.
+PLUGIN_KINDS = ("snowflake", "spark")
+KINDS = ("files",) + DATABASE_KINDS + PLUGIN_KINDS
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _ENV = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -117,7 +122,7 @@ def get_source(name: str, *, kinds: tuple[str, ...] = KINDS, cwd: Path | None = 
         raise FatalError(
             f"fons source {name!r} is {source.kind}; this needs one of: {', '.join(kinds)}"
         )
-    if source.policy:
+    if source.policy and source.kind not in PLUGIN_KINDS:
         raise FatalError(
             f"fons source {name!r} has a policy ({', '.join(source.policy)}) that de-arsenal "
             "cannot apply, because it connects to the database itself. Read it through fons "

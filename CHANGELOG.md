@@ -13,6 +13,13 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `libra diff --source` takes fons `snowflake` and `spark` sources (Databricks, serverless
+  included). The queries run through the fons binary (`fons pull`), so libra needs no Snowflake
+  or Databricks driver, and fons applies the source's policy: such a source is no longer refused
+  for having one. Verified on a live Snowflake account and a Databricks serverless workspace.
+
 ### Changed
 
 - `augur eval` prints `route=gateway:<name>` or `route=direct`, and `augur ask` prints the
