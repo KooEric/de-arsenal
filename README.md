@@ -430,6 +430,7 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 | [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | Agent skills: install, what each skill does, what was run |
 | [docs/reference/](docs/reference/) | Every YAML field, generated from the code |
 | [docs/08-limits.md](docs/08-limits.md) | Guarantees and non-guarantees |
+| [docs/fons.md](docs/fons.md) | Name a source registered with fons (`from:`, `--source`, `--postgres-source`) instead of repeating a connection string |
 | [docs/exit-codes.md](docs/exit-codes.md) | Exit codes of every CLI: 0 ok, 1 the check found a problem, 2 the command could not run |
 | [docs/security-model.md](docs/security-model.md) | What can leave the machine on each path, how columns are classified, limits |
 | [docs/real-data.md](docs/real-data.md) | The eight real-data experiments, the bugs they found, how each sink was verified |

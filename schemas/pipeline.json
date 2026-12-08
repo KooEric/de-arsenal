@@ -140,17 +140,46 @@
           "type": "string"
         },
         "dialect": {
-          "enum": [
-            "postgres",
-            "mysql",
-            "sqlite"
+          "anyOf": [
+            {
+              "enum": [
+                "postgres",
+                "mysql",
+                "sqlite"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Dialect",
-          "type": "string"
+          "default": null,
+          "title": "Dialect"
         },
         "dsn_env": {
-          "title": "Dsn Env",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dsn Env"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of a source registered with fons (`fons add`), in place of dialect and dsn_env. Its kind gives the dialect; its ${VAR} references are read when the pipeline runs.",
+          "title": "From"
         },
         "table": {
           "title": "Table",
@@ -162,8 +191,6 @@
       },
       "required": [
         "type",
-        "dialect",
-        "dsn_env",
         "table",
         "split"
       ],
