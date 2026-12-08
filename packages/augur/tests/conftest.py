@@ -111,5 +111,6 @@ def no_gateway_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "AUGUR_GATEWAY_LOG_PAYLOAD",
         "AUGUR_GATEWAY_CACHE",
         "CLOUDFLARE_API_TOKEN",
+        "CF_WORKERS_AI_TOKEN",
     ):
         monkeypatch.delenv(var, raising=False)

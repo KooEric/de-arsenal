@@ -13,6 +13,13 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `augur ask` and `augur eval --provider workers-ai`: Cloudflare Workers AI models through the
+  AI Gateway's OpenAI-compatible path, next to Claude and GPT in the same scorecard and
+  `augur report`. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; token in
+  `CF_WORKERS_AI_TOKEN` or `CLOUDFLARE_API_TOKEN` (Workers AI Read). Needs `AUGUR_AI_GATEWAY`.
+
 ### Changed
 
 - `augur eval` prints `route=gateway:<name>` or `route=direct`, and `augur ask` prints the

@@ -30,7 +30,10 @@ LOCAL_BASE_URL_ENV = "AUGUR_LOCAL_BASE_URL"
 LOCAL_API_KEY_ENV = "AUGUR_LOCAL_API_KEY"
 LOCAL_TIMEOUT_ENV = "AUGUR_LOCAL_TIMEOUT"
 LOCAL_TIMEOUT_SECONDS = 600.0  # 로컬 모델은 프롬프트 처리(prefill)가 느리다
-KEYLESS_PROVIDERS = frozenset({"local"})
+# Workers AI는 Cloudflare API 토큰(Workers AI Read)을 쓴다. augur auth의 공급자 키가 아니다.
+WORKERS_AI_TOKEN_ENVS = ("CF_WORKERS_AI_TOKEN", "CLOUDFLARE_API_TOKEN")
+WORKERS_AI_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+KEYLESS_PROVIDERS = frozenset({"local", "workers-ai"})
 
 
 def openai_chat_url() -> str:
@@ -286,6 +289,44 @@ class LocalProvider:
 
 
 @dataclass(frozen=True)
+class WorkersAIProvider:
+    """Cloudflare Workers AI 모델 — AI Gateway의 OpenAI 호환 경로(`/compat`)로만 부른다.
+
+    토큰은 CF_WORKERS_AI_TOKEN, 없으면 CLOUDFLARE_API_TOKEN(Account > Workers AI > Read 권한).
+    name에 모델을 넣어 `augur report`에서 Claude·GPT와 나란히 구분되게 한다.
+    """
+
+    gateway: Gateway
+    model: str = WORKERS_AI_DEFAULT_MODEL
+
+    @property
+    def name(self) -> str:
+        return f"workers-ai:{self.model.rsplit('/', 1)[-1]}"
+
+    def gateway_model(self) -> str:
+        return self.model if self.model.startswith("workers-ai/") else f"workers-ai/{self.model}"
+
+    def complete(self, system: str, user: str) -> Completion:
+        token = next((os.environ[k] for k in WORKERS_AI_TOKEN_ENVS if os.environ.get(k)), "")
+        if not token:
+            raise FatalError(
+                "workers-ai needs a Cloudflare API token with Workers AI Read: "
+                "set CF_WORKERS_AI_TOKEN or CLOUDFLARE_API_TOKEN"
+            )
+        headers = {"authorization": f"Bearer {token}", **self.gateway.headers()}
+        return _chat_completion(
+            self.gateway.compat_url(),
+            headers,
+            self.gateway_model(),
+            system,
+            user,
+            timeout=DEFAULT_TIMEOUT_SECONDS,
+            label="workers-ai",
+            max_tokens=DEFAULT_MAX_TOKENS,  # Workers AI의 기본 상한은 짧아 SQL이 잘릴 수 있다
+        )
+
+
+@dataclass(frozen=True)
 class FakeProvider:
     """user 프롬프트에 포함된 키(질문 문자열)로 응답을 고른다. 없으면 default."""
 
@@ -318,10 +359,16 @@ def provider_from_name(
         if gateway is not None:
             raise FatalError("the local provider does not go through AI Gateway; unset it")
         return LocalProvider(model=model)
+    if name == "workers-ai":
+        if gateway is None:
+            raise FatalError(
+                "workers-ai goes through Cloudflare AI Gateway: set AUGUR_AI_GATEWAY or --gateway"
+            )
+        return WorkersAIProvider(gateway=gateway, model=model or WORKERS_AI_DEFAULT_MODEL)
     if name == "anthropic":
         return AnthropicProvider(
             model=model or AnthropicProvider.model, api_key=api_key, gateway=gateway
         )
     if name == "openai":
         return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key, gateway=gateway)
-    raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local)")
+    raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local | workers-ai)")

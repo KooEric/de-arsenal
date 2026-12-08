@@ -148,6 +148,8 @@ augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl --libra di
 ```
 
 Without `AUGUR_AI_GATEWAY` the calls go straight to the provider as before.
+`--provider workers-ai` runs a Cloudflare Workers AI model through the same
+gateway (token with Workers AI Read in `CF_WORKERS_AI_TOKEN` or `CLOUDFLARE_API_TOKEN`).
 `augur scorecard` reads the gateway logs with `CLOUDFLARE_API_TOKEN` (AI Gateway
 Read), or from `--gateway-logs <file>`; without either it scores the eval only.
 
