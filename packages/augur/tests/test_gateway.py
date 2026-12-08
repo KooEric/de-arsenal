@@ -174,3 +174,58 @@ def test_cli_route_names_the_gateway_or_direct() -> None:
     gw = AnthropicProvider(gateway=Gateway("acc123", "augur-eval"))
     assert cli._route(gw) == "gateway:augur-eval"  # pyright: ignore[reportPrivateUsage]
     assert cli._route(AnthropicProvider()) == "direct"  # pyright: ignore[reportPrivateUsage]
+
+
+@respx.mock
+def test_workers_ai_through_gateway_compat(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cf-api")
+    route = respx.post(f"{GW}/compat/chat/completions").mock(
+        return_value=Response(200, json=OPENAI_OK, headers={"cf-aig-log-id": "log-w"})
+    )
+    prov = provider_from_name("workers-ai", gateway=Gateway("acc123", "evals", token="cf-tok"))
+    assert prov.name == "workers-ai:llama-3.3-70b-instruct-fp8-fast"
+    with tagged(run_id="r1"):
+        c = prov.complete("s", "u")
+    req = _req(route)
+    body = json.loads(req.content)
+    assert body["model"] == "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    assert body["max_tokens"] > 0
+    assert req.headers["authorization"] == "Bearer cf-api"
+    assert req.headers["cf-aig-authorization"] == "Bearer cf-tok"
+    assert json.loads(req.headers["cf-aig-metadata"])["run_id"] == "r1"
+    assert c.gateway_log_id == "log-w"
+
+
+@respx.mock
+def test_workers_ai_prefers_its_own_token_and_keeps_a_prefixed_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cf-api")
+    monkeypatch.setenv("CF_WORKERS_AI_TOKEN", "cf-wai")
+    route = respx.post(f"{GW}/compat/chat/completions").mock(
+        return_value=Response(200, json=OPENAI_OK)
+    )
+    model = "workers-ai/@cf/qwen/qwen2.5-coder-32b-instruct"
+    provider_from_name("workers-ai", model, gateway=Gateway("acc123", "evals")).complete("s", "u")
+    req = _req(route)
+    assert req.headers["authorization"] == "Bearer cf-wai"
+    assert json.loads(req.content)["model"] == model
+
+
+def test_workers_ai_needs_gateway_and_token() -> None:
+    with pytest.raises(FatalError, match="goes through Cloudflare AI Gateway"):
+        provider_from_name("workers-ai")
+    prov = provider_from_name("workers-ai", gateway=Gateway("a", "g"))
+    with pytest.raises(FatalError, match="Workers AI Read"):
+        prov.complete("s", "u")
+
+
+def test_cli_workers_ai_skips_key_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    import augur.cli as cli
+
+    def resolve(provider: str, *, prompt: bool = True) -> str:
+        raise AssertionError("workers-ai uses a Cloudflare token, not an augur auth key")
+
+    monkeypatch.setattr(cli, "resolve_api_key", resolve)
+    prov = cli._provider("workers-ai", None, "acc123/evals")  # pyright: ignore[reportPrivateUsage]
+    assert cli._route(prov) == "gateway:evals"  # pyright: ignore[reportPrivateUsage]

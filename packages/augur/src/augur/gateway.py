@@ -68,6 +68,10 @@ class Gateway:
     def openai_url(self) -> str:
         return f"{self.base_url}/openai/chat/completions"
 
+    def compat_url(self) -> str:
+        """OpenAI 호환 통합 경로. Workers AI 모델은 `workers-ai/@cf/...`로 여기서 부른다."""
+        return f"{self.base_url}/compat/chat/completions"
+
     def headers(self) -> dict[str, str]:
         h = {
             "cf-aig-metadata": json.dumps(current_tags(), separators=(",", ":")),

@@ -72,7 +72,11 @@ DEFAULT_EVAL_OUT = Path("./data/augur/eval")
 DEFAULT_AQUILA = Path("./.arsenal/aquila.db")
 
 
-PROVIDER_HELP = "anthropic | openai | local (an OpenAI-compatible local server; needs --model)"
+PROVIDER_HELP = (
+    "anthropic | openai | local (an OpenAI-compatible local server; needs --model) | "
+    "workers-ai (Cloudflare Workers AI through AI Gateway; "
+    "token in CF_WORKERS_AI_TOKEN or CLOUDFLARE_API_TOKEN)"
+)
 
 
 GATEWAY_HELP = (

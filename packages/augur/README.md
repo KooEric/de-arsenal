@@ -86,7 +86,21 @@ holds the provider key (stored keys or Unified Billing), `ANTHROPIC_API_KEY` and
 | `CF_AIG_TOKEN` | (none) | Sent as `cf-aig-authorization` |
 | `AUGUR_GATEWAY_LOG_PAYLOAD` | `0` | `1` stores prompts and answers in the gateway log. By default only metadata (tokens, cost, duration, status) is logged, so schemas and questions stay out of Cloudflare |
 | `AUGUR_GATEWAY_CACHE` | `0` | `1` lets the gateway answer from its cache. Off so an eval measures real latency and cost |
-| `CLOUDFLARE_API_TOKEN` | (none) | Only for `augur scorecard` to read the gateway logs |
+| `CLOUDFLARE_API_TOKEN` | (none) | For `augur scorecard` to read the gateway logs (AI Gateway Read); also the Workers AI token when `CF_WORKERS_AI_TOKEN` is unset |
+| `CF_WORKERS_AI_TOKEN` | (none) | Cloudflare API token with Workers AI Read, for `--provider workers-ai` |
+
+Workers AI models go through the same gateway with `--provider workers-ai`, so they land in the
+same scorecard and `augur report` as Claude and GPT. The default model is
+`@cf/meta/llama-3.3-70b-instruct-fp8-fast`; `--model` takes any Workers AI id. The call goes to
+the gateway's OpenAI-compatible path (`/compat/chat/completions`) and needs a Cloudflare API token
+with Account > Workers AI > Read in `CF_WORKERS_AI_TOKEN` (or `CLOUDFLARE_API_TOKEN`).
+
+```bash
+augur eval eval/cases.yaml --provider anthropic  --run-id claude
+augur eval eval/cases.yaml --provider openai     --run-id gpt
+augur eval eval/cases.yaml --provider workers-ai --run-id llama
+augur report
+```
 
 `augur scorecard [RUN_ID]` (default: the latest run) puts one run on four axes, and a fifth
 with `--libra`:
