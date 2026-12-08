@@ -79,6 +79,7 @@ def test_markdown_report(tmp_path: Path) -> None:
         ],
     )
     assert result.exit_code == 1
+    assert "| Measure | Change |\n|---|---|" in result.output
     assert "| rows with changed values | 100 / 100 |" in result.output
     assert "total 50,500 -> 50,600" in result.output
     assert "**Failed:** `changed_rows>0`" in result.output
