@@ -12,7 +12,7 @@ from typing import Any, Protocol
 import duckdb
 
 from arsenal_core.errors import FatalError, MissingEnvError
-from arsenal_core.fons import DATABASE_KINDS, get_source
+from arsenal_core.fons import DATABASE_KINDS, REMOTE_KINDS, FonsSource, get_source
 from arsenal_core.security import redact
 
 DEFAULT_TIMEOUT_SECONDS = 600
@@ -203,6 +203,107 @@ class SnowflakeEngine(_DbApiEngine):
         return self._names.get(code, str(code)) if isinstance(code, int) else str(code)
 
 
+# Postgres type OIDs Redshift reports in cursor.description, by name.
+_REDSHIFT_TYPES = {
+    16: "boolean",
+    20: "bigint",
+    21: "smallint",
+    23: "integer",
+    25: "text",
+    700: "real",
+    701: "double precision",
+    1042: "char",
+    1043: "varchar",
+    1082: "date",
+    1083: "time",
+    1114: "timestamp",
+    1184: "timestamptz",
+    1700: "numeric",
+    3802: "super",
+    4000: "super",
+}
+
+
+class RedshiftEngine(_DbApiEngine):
+    """Amazon Redshift via psycopg (Redshift speaks the Postgres protocol), from a fons
+    ``redshift`` source.
+
+    The session is READ ONLY: every statement runs in a ``BEGIN READ ONLY`` transaction,
+    so Redshift refuses a write even if one slipped past the SQL check.
+    """
+
+    dialect = "redshift"
+    verified = False  # driver and read-only session checked on Postgres; no live Redshift yet
+
+    def __init__(self, args: dict[str, Any], timeout: int, connection: Any = None) -> None:
+        if connection is None:
+            psycopg = _optional("psycopg", "redshift")
+            try:
+                connection = psycopg.connect(
+                    host=args["host"],
+                    port=args["port"],
+                    dbname=args["database"],
+                    user=args["user"],
+                    password=args["password"],
+                    sslmode="disable" if args.get("ssl") is False else "require",
+                    application_name=USER_AGENT,
+                    options=f"-c statement_timeout={int(timeout) * 1000}",
+                )
+            except Exception as e:
+                raise _wrap(e) from e
+            connection.read_only = True
+        super().__init__(connection)
+
+    def _type_name(self, code: Any) -> str:
+        return _REDSHIFT_TYPES.get(code, str(code)) if isinstance(code, int) else str(code)
+
+    def close(self) -> None:
+        try:
+            self._conn.rollback()
+        finally:
+            self._conn.close()
+
+
+class TrinoEngine(_DbApiEngine):
+    """Trino via the trino client, from a fons ``trino`` source (Hive, Iceberg, Delta catalogs).
+
+    The Python client has no read-only transaction, so safety rests on libra running only
+    the SELECTs it builds around one checked query. Use a read-only account as well.
+    """
+
+    dialect = "trino"
+    verified = True  # run against trinodb/trino (tpch catalog) in CI, 2026-12-08
+    module = "trino.dbapi"
+    extra = "trino"
+
+    def __init__(self, args: dict[str, Any], timeout: int, connection: Any = None) -> None:
+        if connection is None:
+            dbapi = _optional(self.module, self.extra)
+            args = dict(args)
+            password = args.pop("password", None)
+            if password is not None:
+                auth = importlib.import_module(self.module.split(".")[0] + ".auth")
+                args["auth"] = auth.BasicAuthentication(args["user"], password)
+            try:
+                connection = dbapi.connect(
+                    **args,
+                    source=USER_AGENT,
+                    session_properties={"query_max_run_time": f"{int(timeout)}s"},
+                )
+            except Exception as e:
+                raise _wrap(e) from e
+        super().__init__(connection)
+
+
+class PrestoEngine(TrinoEngine):
+    """PrestoDB via presto-python-client, from a fons ``presto`` source."""
+
+    dialect = "presto"
+    verified = True  # run against prestodb/presto (tpch catalog) in CI, 2026-12-08
+    module = "prestodb.dbapi"
+    extra = "presto"
+
+
 ENGINES = ("duckdb", "databricks", "snowflake")
 
 # fons kind -> DuckDB extension that attaches it. duckdb files need none.
@@ -217,8 +318,8 @@ class FonsEngine(DuckDBEngine):
     both queries run in DuckDB, which pulls the rows it needs from the database.
     """
 
-    def __init__(self, name: str) -> None:
-        source = get_source(name, kinds=DATABASE_KINDS)
+    def __init__(self, name: str, source: FonsSource | None = None) -> None:
+        source = source or get_source(name, kinds=DATABASE_KINDS)
         if source.kind == "duckdb":
             super().__init__(source.dsn())
             return
@@ -242,7 +343,7 @@ def connect(name: str, database: str | None, timeout: int, source: str | None = 
     if source is not None:
         if name != "duckdb" or database is not None:
             raise FatalError("--source replaces --engine and --database; give it alone")
-        return FonsEngine(source)
+        return _fons_engine(source, timeout)
     if name == "duckdb":
         return DuckDBEngine(database or ":memory:")
     if database is not None:
@@ -252,3 +353,20 @@ def connect(name: str, database: str | None, timeout: int, source: str | None = 
     if name == "snowflake":
         return SnowflakeEngine(timeout)
     raise FatalError(f"unknown engine {name!r}; choose one of {', '.join(ENGINES)}")
+
+
+def _fons_engine(name: str, timeout: int) -> Engine:
+    """A fons source: Redshift, Trino and Presto run the comparison themselves."""
+    source = get_source(name, kinds=DATABASE_KINDS)
+    if source.kind not in REMOTE_KINDS:
+        return FonsEngine(name, source)
+    args = source.connect_args()
+    secrets = [v for v in (args.get("password"), source.dsn()) if v]
+    try:
+        if source.kind == "redshift":
+            return RedshiftEngine(args, timeout)
+        if source.kind == "trino":
+            return TrinoEngine(args, timeout)
+        return PrestoEngine(args, timeout)
+    except FatalError as e:
+        raise FatalError(redact(str(e), secrets)) from e

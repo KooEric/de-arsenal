@@ -70,7 +70,13 @@ def _source_id(spec: TransferSpec) -> str:
 
     target = spec.target
     identity = json.dumps(
-        [spec.source.query, target.dsn_env, target.table, target.mode, target.merge_key]
+        [
+            spec.source.query,
+            target.dsn_env or f"fons:{target.from_}",
+            target.table,
+            target.mode,
+            target.merge_key,
+        ]
     )
     digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
     return f"{spec.source.engine}:{digest}"

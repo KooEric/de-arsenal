@@ -31,7 +31,18 @@ BEFORE = "libra_before"
 AFTER = "libra_after"
 
 
-COMPLEX_MARKERS = ("struct", "map", "array", "variant", "object", "[]", "union", "json")
+COMPLEX_MARKERS = (
+    "struct",
+    "map",
+    "array",
+    "variant",
+    "object",
+    "[]",
+    "union",
+    "json",
+    "row(",
+    "super",
+)
 
 
 def is_complex(type_name: str) -> bool:
@@ -151,6 +162,24 @@ class Builder:
     def q(self, name: str) -> str:
         return exp.to_identifier(name, quoted=True).sql(dialect=self.dialect)
 
+    def double(self, expr: str) -> str:
+        """CAST to a double; Redshift spells the type DOUBLE PRECISION."""
+        kind = "DOUBLE PRECISION" if self.dialect == "redshift" else "DOUBLE"
+        return f"CAST({expr} AS {kind})"
+
+    def approx_distinct(self, expr: str) -> str:
+        if self.dialect == "redshift":
+            return f"APPROXIMATE COUNT(DISTINCT {expr})"
+        if self.dialect in ("trino", "presto"):
+            return f"APPROX_DISTINCT({expr})"
+        return f"APPROX_COUNT_DISTINCT({expr})"
+
+    def differs(self, a: str, b: str) -> str:
+        """True when two values differ, a NULL and a value counting as different."""
+        if self.dialect == "redshift":  # no IS DISTINCT FROM
+            return f"NOT COALESCE({a} = {b} OR ({a} IS NULL AND {b} IS NULL), FALSE)"
+        return f"{a} IS DISTINCT FROM {b}"
+
     def wrap(self, select: str) -> str:
         return f"{self._ctes}\n{select}"
 
@@ -160,11 +189,11 @@ class Builder:
             c = self.q(column.name)
             fields.append(f"COUNT(*) - COUNT({c}) AS null_{i}")
             if not is_complex(column.type):
-                fields.append(f"APPROX_COUNT_DISTINCT({c}) AS distinct_{i}")
+                fields.append(f"{self.approx_distinct(c)} AS distinct_{i}")
             if is_numeric(column.type):
-                fields.append(f"SUM(CAST({c} AS DOUBLE)) AS sum_{i}")
-                fields.append(f"MIN(CAST({c} AS DOUBLE)) AS min_{i}")
-                fields.append(f"MAX(CAST({c} AS DOUBLE)) AS max_{i}")
+                fields.append(f"SUM({self.double(c)}) AS sum_{i}")
+                fields.append(f"MIN({self.double(c)}) AS min_{i}")
+                fields.append(f"MAX({self.double(c)}) AS max_{i}")
         select = f"SELECT {', '.join(fields)} FROM {table}"
         if key:
             any_null = " OR ".join(f"{self.q(k)} IS NULL" for k in key)
@@ -205,7 +234,7 @@ class Builder:
             return f"(SELECT t.* FROM {table} t JOIN ({grouped}) g ON {on} WHERE g.n = 1) {alias}"
 
         on = " AND ".join(f"b.{self.q(k)} = a.{self.q(k)}" for k in key)
-        differs = [f"b.{self.q(c)} IS DISTINCT FROM a.{self.q(c)}" for c in compared]
+        differs = [self.differs(f"b.{self.q(c)}", f"a.{self.q(c)}") for c in compared]
         fields = ["COUNT(*) AS compared"]
         fields += [
             f"SUM(CASE WHEN {d} THEN 1 ELSE 0 END) AS changed_{i}" for i, d in enumerate(differs)

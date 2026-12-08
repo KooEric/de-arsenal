@@ -93,7 +93,7 @@ def test_kind_is_checked(homes: tuple[Path, Path]) -> None:
     "body",
     [
         "version: 2\nsources: {}\n",
-        "version: 1\nsources:\n  x: {kind: oracle, url: y}\n",
+        "version: 1\nsources:\n  x: {url: y}\n",
         "version: 1\nsources:\n  Bad-Name: {kind: postgres, url: y}\n",
         "version: 1\nsources:\n  x: {kind: postgres}\n",
         "version: 1\nsources: [1]\n",
@@ -112,3 +112,73 @@ def test_global_path_order(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     assert global_path() == tmp_path / "fons" / "sources.yaml"
     monkeypatch.setenv("FONS_HOME", str(tmp_path / "h"))
     assert global_path() == tmp_path / "h" / "sources.yaml"
+
+
+def test_unknown_kind_is_kept_until_used(homes: tuple[Path, Path]) -> None:
+    home, project = homes
+    write(
+        home / "sources.yaml",
+        "version: 1\nsources:\n  a: {kind: files, url: '/x.csv'}\n  b: {kind: snowflake, url: y}\n",
+    )
+    assert set(load_sources(project)) == {"a", "b"}  # a newer fons kind does not break the file
+    with pytest.raises(FatalError, match="does not know"):
+        get_source("b", cwd=project)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "redshift://me:${FONS_T_PW}@cl.example.com/dev?sslmode=disable",
+            {
+                "host": "cl.example.com",
+                "port": 5439,
+                "database": "dev",
+                "user": "me",
+                "password": "p@ss",
+                "ssl": False,
+            },
+        ),
+        (
+            "trino://me:${FONS_T_PW}@trino.example.com/hive/sales",
+            {
+                "host": "trino.example.com",
+                "port": 443,
+                "user": "me",
+                "http_scheme": "https",
+                "catalog": "hive",
+                "schema": "sales",
+                "password": "p@ss",
+            },
+        ),
+        (
+            "presto+http://me@localhost/hive",
+            {
+                "host": "localhost",
+                "port": 8080,
+                "user": "me",
+                "http_scheme": "http",
+                "catalog": "hive",
+                "schema": None,
+            },
+        ),
+    ],
+)
+def test_remote_connect_args(
+    homes: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, url: str, expected: dict[str, object]
+) -> None:
+    home, project = homes
+    monkeypatch.setenv("FONS_T_PW", "p@ss")
+    kind = url.split(":")[0].split("+")[0]
+    write(home / "sources.yaml", f"version: 1\nsources:\n  wh: {{kind: {kind}, url: '{url}'}}\n")
+    assert get_source("wh", cwd=project).connect_args() == expected
+
+
+def test_remote_url_needs_user(homes: tuple[Path, Path]) -> None:
+    home, project = homes
+    write(
+        home / "sources.yaml",
+        "version: 1\nsources:\n  t: {kind: trino, url: 'trino://host/hive'}\n",
+    )
+    with pytest.raises(FatalError, match="user"):
+        get_source("t", cwd=project).connect_args()

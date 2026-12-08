@@ -583,9 +583,30 @@
           "type": "string"
         },
         "dsn_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
           "description": "Environment variable holding `redshift://user:password@host:5439/database`.",
-          "title": "Dsn Env",
-          "type": "string"
+          "title": "Dsn Env"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of a fons `redshift` source (`fons add`), in place of dsn_env.",
+          "title": "From"
         },
         "table": {
           "description": "Target table, optionally `schema.table`.",
@@ -638,7 +659,6 @@
       },
       "required": [
         "type",
-        "dsn_env",
         "table",
         "merge_key"
       ],

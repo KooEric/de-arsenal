@@ -15,6 +15,11 @@ Before 1.0.0, the minor was the breaking axis.
 
 ### Added
 
+- fons sources of kind `redshift`, `trino` and `presto` (Hive through Trino or Presto
+  catalogs). `libra diff --source` runs the comparison inside Redshift (read-only session),
+  Trino or Presto, with new extras `de-libra[redshift]`, `[trino]` and `[presto]`. The
+  Redshift sink and `pugio transfer`'s Redshift source and target accept `from: <fons source>`
+  in place of `dsn_env`. See [docs/fons.md](docs/fons.md).
 - Sources registered with [fons](https://github.com/KooEric/fons) (`sources.yaml`, version 1)
   can be named instead of a connection string: `from: <name>` in a pugio `type: database`
   source (in place of `dialect` and `dsn_env`), `libra diff --source <name>`, and
@@ -27,6 +32,8 @@ Before 1.0.0, the minor was the breaking axis.
 
 ### Changed
 
+- `sources.yaml` with a kind this release does not know now loads; the source is refused
+  only when used, so a newer fons never breaks de-arsenal.
 - The agent guides no longer show install commands. When a CLI is missing they ask the person
   to install it from the README's install table, as the Claude plugin directory asks of plugins
   from organizations that are not Verified. The cron example's DSN uses placeholder credentials.
