@@ -19,6 +19,10 @@ Before 1.0.0, the minor was the breaking axis.
   AI Gateway's OpenAI-compatible path, next to Claude and GPT in the same scorecard and
   `augur report`. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; token in
   `CF_WORKERS_AI_TOKEN` or `CLOUDFLARE_API_TOKEN` (Workers AI Read). Needs `AUGUR_AI_GATEWAY`.
+- `libra diff --source` takes fons `snowflake` and `spark` sources (Databricks, serverless
+  included). The queries run through the fons binary (`fons pull`), so libra needs no Snowflake
+  or Databricks driver, and fons applies the source's policy: such a source is no longer refused
+  for having one. Verified on a live Snowflake account and a Databricks serverless workspace.
 
 ### Changed
 

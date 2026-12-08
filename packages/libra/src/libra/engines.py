@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import importlib
 import os
+import shutil
+import subprocess
+import tempfile
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 import duckdb
 
 from arsenal_core.errors import FatalError, MissingEnvError
-from arsenal_core.fons import DATABASE_KINDS, REMOTE_KINDS, FonsSource, get_source
+from arsenal_core.fons import (
+    DATABASE_KINDS,
+    PLUGIN_KINDS,
+    REMOTE_KINDS,
+    FonsSource,
+    get_source,
+)
 from arsenal_core.security import redact
 
 DEFAULT_TIMEOUT_SECONDS = 600
@@ -339,6 +349,77 @@ class FonsEngine(DuckDBEngine):
         self.verified = False  # not yet run against a live server through fons
 
 
+# fons plugin kind -> the SQL dialect libra writes for it.
+_PLUGIN_DIALECTS = {"snowflake": "snowflake", "spark": "databricks"}
+
+
+class FonsCliEngine:
+    """A fons snowflake or spark source, queried through the fons binary.
+
+    Each query is one ``fons pull --on <source> <sql> -o <file>.parquet``: the SQL runs inside
+    Snowflake or Spark (Databricks) and only the result, the aggregates libra asks for, comes
+    back as Parquet with real types, which DuckDB reads locally. No driver is installed here;
+    connection, credentials, the read-only statement check and the source's policy stay
+    with fons.
+    """
+
+    verified = True  # run against live Snowflake and Databricks serverless, 2026-12-09
+
+    def __init__(self, source: FonsSource, timeout: int) -> None:
+        binary = shutil.which("fons")
+        if binary is None:
+            raise FatalError(
+                f"fons source {source.name!r} is {source.kind}, which libra reads through the "
+                "fons binary; install it: brew install KooEric/fons/fons"
+            )
+        self._fons = binary
+        self._name = source.name
+        self._timeout = timeout
+        self.dialect = _PLUGIN_DIALECTS[source.kind]
+        self._dir = tempfile.TemporaryDirectory(prefix="libra-fons-")
+        self._runs = 0
+
+    def _pull(self, sql: str) -> duckdb.DuckDBPyConnection:
+        self._runs += 1
+        out = Path(self._dir.name) / f"q{self._runs}.parquet"
+        try:
+            done = subprocess.run(
+                [self._fons, "pull", "--on", self._name, sql, "-o", str(out)],
+                capture_output=True,
+                text=True,
+                timeout=self._timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise FatalError(f"fons did not answer within {self._timeout}s") from e
+        if done.returncode != 0:
+            # fons hides ${VAR} values in its own messages.
+            lines = [ln for ln in done.stderr.strip().splitlines() if ln.strip()]
+            message = lines[0].removeprefix("fons: ") if lines else f"exit {done.returncode}"
+            raise FatalError(f"warehouse error: {message}")
+        db = duckdb.connect()
+        path = str(out).replace("'", "''")
+        db.execute(f"CREATE VIEW result AS SELECT * FROM read_parquet('{path}')")
+        return db
+
+    def rows(self, sql: str) -> list[tuple[Any, ...]]:
+        db = self._pull(sql)
+        try:
+            return db.execute("SELECT * FROM result").fetchall()
+        finally:
+            db.close()
+
+    def columns(self, sql: str) -> list[Column]:
+        db = self._pull(f"SELECT * FROM ({sql}) libra_schema LIMIT 0")
+        try:
+            return [Column(str(r[0]), str(r[1])) for r in db.execute("DESCRIBE result").fetchall()]
+        finally:
+            db.close()
+
+    def close(self) -> None:
+        self._dir.cleanup()
+
+
 def connect(name: str, database: str | None, timeout: int, source: str | None = None) -> Engine:
     if source is not None:
         if name != "duckdb" or database is not None:
@@ -356,8 +437,10 @@ def connect(name: str, database: str | None, timeout: int, source: str | None = 
 
 
 def _fons_engine(name: str, timeout: int) -> Engine:
-    """A fons source: Redshift, Trino and Presto run the comparison themselves."""
-    source = get_source(name, kinds=DATABASE_KINDS)
+    """A fons source: Redshift, Trino, Presto, Snowflake and Spark run the comparison themselves."""
+    source = get_source(name, kinds=DATABASE_KINDS + PLUGIN_KINDS)
+    if source.kind in PLUGIN_KINDS:
+        return FonsCliEngine(source, timeout)
     if source.kind not in REMOTE_KINDS:
         return FonsEngine(name, source)
     args = source.connect_args()
