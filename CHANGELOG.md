@@ -13,6 +13,18 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- Augur can send its `anthropic` and `openai` calls through Cloudflare AI Gateway
+  (`AUGUR_AI_GATEWAY` or `--gateway` on `augur ask` and `augur eval`, token in `CF_AIG_TOKEN`).
+  Off by default: without it the calls go to the provider directly, as before. Each call is
+  tagged with the run and case id, only metadata is logged unless `AUGUR_GATEWAY_LOG_PAYLOAD=1`,
+  and the gateway cache is skipped unless `AUGUR_GATEWAY_CACHE=1`. The eval Parquet gains
+  `gateway_log_ids` and `answerable` columns.
+- `augur scorecard`: one eval run on four axes (accuracy, safety, cost, reliability) from the
+  eval results, the AI Gateway logs (`CLOUDFLARE_API_TOKEN` or `--gateway-logs`) and the fons
+  audit record (`--fons-audit`). `--min-accuracy` exits 1 below a rate.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
