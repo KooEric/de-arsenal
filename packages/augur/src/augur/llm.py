@@ -15,6 +15,7 @@ import httpx
 
 from arsenal_core.errors import FatalError, RetryableError, classify_http_status
 from arsenal_core.retry import with_retry
+from augur.gateway import LOG_ID_HEADER, Gateway
 
 DEFAULT_TIMEOUT_SECONDS = 60.0
 DEFAULT_MAX_TOKENS = 1024
@@ -43,6 +44,7 @@ class Completion:
     model: str
     input_tokens: int
     output_tokens: int
+    gateway_log_id: str = ""  # Cloudflare AI Gateway를 거쳤으면 그 로그 id
 
 
 class Provider(t.Protocol):
@@ -67,24 +69,39 @@ def _env(key: str) -> str:
     return val
 
 
+def _provider_key(api_key: str, env_key: str, gateway: Gateway | None) -> str:
+    """게이트웨이를 거치면 키가 없어도 된다(게이트웨이가 BYOK·Unified Billing으로 넣는다)."""
+    if api_key:
+        return api_key
+    if gateway is not None:
+        return os.environ.get(env_key, "")
+    return _env(env_key)
+
+
 @dataclass(frozen=True)
 class AnthropicProvider:
     model: str = "claude-sonnet-5-5"
     api_key: str = field(default="", repr=False)  # 비어 있으면 환경변수에서 읽는다
     name: str = "anthropic"
+    gateway: Gateway | None = None
 
     def complete(self, system: str, user: str) -> Completion:
-        api_key = self.api_key or _env("ANTHROPIC_API_KEY")
+        api_key = _provider_key(self.api_key, "ANTHROPIC_API_KEY", self.gateway)
+        url = self.gateway.anthropic_url() if self.gateway else ANTHROPIC_URL
 
         def call() -> Completion:
+            headers = {
+                "anthropic-version": ANTHROPIC_VERSION,
+                "content-type": "application/json",
+            }
+            if api_key:
+                headers["x-api-key"] = api_key
+            if self.gateway:
+                headers.update(self.gateway.headers())
             try:
                 resp = httpx.post(
-                    ANTHROPIC_URL,
-                    headers={
-                        "x-api-key": api_key,
-                        "anthropic-version": ANTHROPIC_VERSION,
-                        "content-type": "application/json",
-                    },
+                    url,
+                    headers=headers,
                     json={
                         "model": self.model,
                         "max_tokens": DEFAULT_MAX_TOKENS,
@@ -107,6 +124,7 @@ class AnthropicProvider:
                 str(data.get("model", self.model)),
                 int(usage.get("input_tokens", 0)),
                 int(usage.get("output_tokens", 0)),
+                resp.headers.get(LOG_ID_HEADER, ""),
             )
 
         return with_retry(call)
@@ -193,6 +211,7 @@ def _chat_completion(
             str(data.get("model", model)),
             int(usage.get("prompt_tokens", 0)),
             int(usage.get("completion_tokens", 0)),
+            resp.headers.get(LOG_ID_HEADER, ""),
         )
 
     return with_retry(call)
@@ -203,12 +222,16 @@ class OpenAIProvider:
     model: str = "gpt-4o-mini"
     api_key: str = field(default="", repr=False)  # 비어 있으면 환경변수에서 읽는다
     name: str = "openai"
+    gateway: Gateway | None = None
 
     def complete(self, system: str, user: str) -> Completion:
-        api_key = self.api_key or _env("OPENAI_API_KEY")
+        api_key = _provider_key(self.api_key, "OPENAI_API_KEY", self.gateway)
+        headers = {"authorization": f"Bearer {api_key}"} if api_key else {}
+        if self.gateway:
+            headers.update(self.gateway.headers())
         return _chat_completion(
-            openai_chat_url(),
-            {"authorization": f"Bearer {api_key}"},
+            self.gateway.openai_url() if self.gateway else openai_chat_url(),
+            headers,
             self.model,
             system,
             user,
@@ -281,14 +304,24 @@ def needs_api_key(name: str) -> bool:
     return name not in KEYLESS_PROVIDERS
 
 
-def provider_from_name(name: str, model: str | None = None, api_key: str = "") -> Provider:
-    """api_key가 비어 있으면 호출 시점에 환경변수에서 읽는다. CLI는 augur.keys로 먼저 해결한다."""
+def provider_from_name(
+    name: str, model: str | None = None, api_key: str = "", gateway: Gateway | None = None
+) -> Provider:
+    """api_key가 비어 있으면 호출 시점에 환경변수에서 읽는다. CLI는 augur.keys로 먼저 해결한다.
+
+    gateway는 anthropic·openai만 거친다. 로컬 모델은 내 컴퓨터 밖으로 나가지 않는 게 목적이라
+    게이트웨이와 함께 쓰면 에러로 알린다.
+    """
     if name == "local":
         if not model:
             raise FatalError("local provider needs --model (the id your local server serves)")
+        if gateway is not None:
+            raise FatalError("the local provider does not go through AI Gateway; unset it")
         return LocalProvider(model=model)
     if name == "anthropic":
-        return AnthropicProvider(model=model or AnthropicProvider.model, api_key=api_key)
+        return AnthropicProvider(
+            model=model or AnthropicProvider.model, api_key=api_key, gateway=gateway
+        )
     if name == "openai":
-        return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key)
+        return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key, gateway=gateway)
     raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local)")

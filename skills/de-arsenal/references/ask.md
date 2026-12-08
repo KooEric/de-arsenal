@@ -133,6 +133,19 @@ question, its golden SQL and the tables retrieval must find; `augur eval`
 classifies each miss (retrieval, hallucinated column, wrong result, ...). Report
 the counts per failure mode, not a single score.
 
+To measure cost and reliability too, route the `anthropic` or `openai` calls
+through Cloudflare AI Gateway and score the run on four axes:
+
+```bash
+export AUGUR_AI_GATEWAY=<account_id>/<gateway_id>   # token in CF_AIG_TOKEN
+augur eval cases.yaml --provider anthropic --run-id baseline
+augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl
+```
+
+Without `AUGUR_AI_GATEWAY` the calls go straight to the provider as before.
+`augur scorecard` reads the gateway logs with `CLOUDFLARE_API_TOKEN` (AI Gateway
+Read), or from `--gateway-logs <file>`; without either it scores the eval only.
+
 ## Done when
 
 - The answer states the number, how it was computed, and what it leaves out

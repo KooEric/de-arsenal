@@ -104,6 +104,7 @@ class Trace:
     output_tokens: int = 0
     provider: str = ""
     model: str = ""
+    gateway_log_ids: list[str] = field(default_factory=list[str])
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -175,6 +176,8 @@ def ask(
         input_tokens=completion.input_tokens,
         output_tokens=completion.output_tokens,
     )
+    if completion.gateway_log_id:
+        trace.gateway_log_ids.append(completion.gateway_log_id)
     rows: list[tuple[t.Any, ...]] = []
     if not is_select(sql):
         trace.error = "NON_SELECT: statement rejected before execution"
@@ -205,6 +208,8 @@ def _execute_with_repair(
             trace.repair_raw.append(completion.text)
             trace.input_tokens += completion.input_tokens
             trace.output_tokens += completion.output_tokens
+            if completion.gateway_log_id:
+                trace.gateway_log_ids.append(completion.gateway_log_id)
             sql = extract_sql(completion.text)
             if not is_select(sql):
                 trace.error = "NON_SELECT: repair produced non-SELECT"
