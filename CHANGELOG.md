@@ -8,13 +8,90 @@ commands, options, spec fields, exit codes, storage formats and state files
 change incompatibly only in a new major version. Packages marked
 experimental (Pilum, Vigil, Libra) are outside that promise until they say
 otherwise. Every internal dependency is pinned to the current minor
-(`>=1.0,<1.1`), so all packages are installed and upgraded together.
+(`>=1.4,<1.5`), so all packages are installed and upgraded together.
 Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+### Added
+
+- `libra diff` accepts model files that build a table from one query (`CREATE TABLE|VIEW ...
+  AS SELECT`, `INSERT INTO ... SELECT`): only the query runs, the table is never created.
+- `libra diff --arche/--arche-base`: a filter or JOIN condition whose text changed while it
+  reads the same column is shown as `changed` (old -> new condition), next to keys that
+  appeared or disappeared and next to rows whose values changed. Needs arche runs that record
+  condition text (arche after 1.6.0).
+- Column totals in the libra report show their change, e.g. `total 4,352,151.30 ->
+  4,665,494.62 (+313,343.32)`.
+
+## [1.3.0] - 2026-12-09
+
+### Added
+
+- `augur ask` and `augur eval --provider workers-ai`: Cloudflare Workers AI models through the
+  AI Gateway's OpenAI-compatible path, next to Claude and GPT in the same scorecard and
+  `augur report`. Default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`; token in
+  `CF_WORKERS_AI_TOKEN` or `CLOUDFLARE_API_TOKEN` (Workers AI Read). Needs `AUGUR_AI_GATEWAY`.
+- `libra diff --source` takes fons `snowflake` and `spark` sources (Databricks, serverless
+  included). The queries run through the fons binary (`fons pull`), so libra needs no Snowflake
+  or Databricks driver, and fons applies the source's policy: such a source is no longer refused
+  for having one. Verified on a live Snowflake account and a Databricks serverless workspace.
+
 ### Changed
 
+- `augur eval` prints `route=gateway:<name>` or `route=direct`, and `augur ask` prints the
+  route on stderr, so a gateway that was meant to be on (for example an unexported
+  `AUGUR_AI_GATEWAY`) shows at once. `augur scorecard` keeps enough decimal places that a very
+  cheap run no longer reads `$0.0000`.
+
+## [1.2.0] - 2026-12-08
+
+### Added
+
+- `augur scorecard --libra <report.json>` (repeatable) adds a Verification axis from
+  `libra diff --format json` reports: how many passed their `--fail-on` conditions, the
+  failed conditions, row delta, duplicate keys and schema changes.
+- Augur can send its `anthropic` and `openai` calls through Cloudflare AI Gateway
+  (`AUGUR_AI_GATEWAY` or `--gateway` on `augur ask` and `augur eval`, token in `CF_AIG_TOKEN`).
+  Off by default: without it the calls go to the provider directly, as before. Each call is
+  tagged with the run and case id, only metadata is logged unless `AUGUR_GATEWAY_LOG_PAYLOAD=1`,
+  and the gateway cache is skipped unless `AUGUR_GATEWAY_CACHE=1`. The eval Parquet gains
+  `gateway_log_ids` and `answerable` columns.
+- `augur scorecard`: one eval run on four axes (accuracy, safety, cost, reliability) from the
+  eval results, the AI Gateway logs (`CLOUDFLARE_API_TOKEN` or `--gateway-logs`) and the fons
+  audit record (`--fons-audit`). `--min-accuracy` exits 1 below a rate.
+
+### Fixed
+
+- A fons source whose `policy` limits tables or masks columns is refused instead of read
+  around the policy, and a project `.fons/sources.yaml` no longer drops the global file's
+  policy for the same source.
+
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- fons sources of kind `redshift`, `trino` and `presto` (Hive through Trino or Presto
+  catalogs). `libra diff --source` runs the comparison inside Redshift (read-only session),
+  Trino or Presto, with new extras `de-libra[redshift]`, `[trino]` and `[presto]`. The
+  Redshift sink and `pugio transfer`'s Redshift source and target accept `from: <fons source>`
+  in place of `dsn_env`. See [docs/fons.md](docs/fons.md).
+- Sources registered with [fons](https://github.com/KooEric/fons) (`sources.yaml`, version 1)
+  can be named instead of a connection string: `from: <name>` in a pugio `type: database`
+  source (in place of `dialect` and `dsn_env`), `libra diff --source <name>`, and
+  `arsenal dataset --postgres-source <name>`. `${VAR}` in a fons URL is read when the source
+  is used, so checks and previews need no credentials. New module `arsenal_core.fons`.
+  See [docs/fons.md](docs/fons.md).
+- `CONTRIBUTING.md` with setup, the checks CI runs, pull request expectations and a policy for
+  AI-assisted contributions, plus issue forms (bug, feature) and a pull request template. Both
+  READMEs link to it.
+
+### Changed
+
+- `sources.yaml` with a kind this release does not know now loads; the source is refused
+  only when used, so a newer fons never breaks de-arsenal.
 - The agent guides no longer show install commands. When a CLI is missing they ask the person
   to install it from the README's install table, as the Claude plugin directory asks of plugins
   from organizations that are not Verified. The cron example's DSN uses placeholder credentials.

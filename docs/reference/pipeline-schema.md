@@ -57,8 +57,9 @@ DuckDB scanner(ATTACH, docs/09 수 1)로 구현된다.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `type` | "database" | Yes |  |  |
-| `dialect` | "postgres" \| "mysql" \| "sqlite" | Yes |  |  |
-| `dsn_env` | string | Yes |  |  |
+| `dialect` | "postgres" \| "mysql" \| "sqlite" \| null | No | `null` |  |
+| `dsn_env` | string \| null | No | `null` |  |
+| `from` | string \| null | No | `null` | Name of a source registered with fons (`fons add`), in place of dialect and dsn_env. Its kind gives the dialect; its ${VAR} references are read when the pipeline runs. |
 | `table` | string | Yes |  |  |
 | `split` | SplitSpec | Yes |  |  |
 
@@ -168,7 +169,8 @@ Amazon Redshift sink (experimental): staged delete + insert on `merge_key`.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `type` | "redshift" | Yes |  |  |
-| `dsn_env` | string | Yes |  | Environment variable holding `redshift://user:password@host:5439/database`. |
+| `dsn_env` | string \| null | No | `null` | Environment variable holding `redshift://user:password@host:5439/database`. |
+| `from` | string \| null | No | `null` | Name of a fons `redshift` source (`fons add`), in place of dsn_env. |
 | `table` | string | Yes |  | Target table, optionally `schema.table`. |
 | `merge_key` | array of string | Yes |  |  |
 | `load` | "insert" \| "copy" | No | `"insert"` | `insert`: multi-row INSERT over the connection; fine for thousands of rows. `copy`: write each batch as Parquet under `staging_path` and COPY it; use this for large loads. |

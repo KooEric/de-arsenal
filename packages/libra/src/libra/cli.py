@@ -75,6 +75,13 @@ def diff(
     database: Annotated[
         str | None, typer.Option("--database", help="DuckDB database file (read-only).")
     ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option(
+            "--source",
+            help="A fons source to run both queries against (postgres, mysql, sqlite, duckdb).",
+        ),
+    ] = None,
     where: Annotated[
         str | None,
         typer.Option("--where", help="Condition applied to both results, to limit cost."),
@@ -121,7 +128,7 @@ def diff(
         conditions = parse_conditions(fail_on or [])
         pair = load_pair(sql, before, after, git)
         rules = load_contract(contract) if contract is not None else None
-        warehouse = connect(engine.value, database, timeout)
+        warehouse = connect(engine.value, database, timeout, source)
         try:
             scope = _where(where, warehouse.dialect)
             old = Query(clean(pair.before, pair.before_label, warehouse.dialect), scope)

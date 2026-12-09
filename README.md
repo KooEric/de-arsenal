@@ -206,7 +206,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.0.3
+- uses: KooEric/de-arsenal@v1.4.0
   with:
     sql: models/orders.sql
     key: o_orderkey
@@ -219,11 +219,18 @@ A worked example, a JOIN that passed CI and made revenue five times bigger, with
 Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-revenue/) and
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
+When an agent checks the change, Libra also saves tokens. In the fons benchmark, an agent
+asked what five model changes did to their results (one was a refactor that changes nothing)
+got 15/15 both ways; with one `libra diff` call on a fons source plus arche's changed lines
+it used 29% fewer input tokens and cost 32% less than an agent writing its own queries with
+`sqlite3` and `git`, and it never touched the database directly. Numbers and runs:
+[KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+
 ## Describe it to an agent
 
 > Combine the Excel files in this folder into one table and remove the duplicates.
 
-![Claude Code with the de-arsenal plugin, asked in Korean to merge three cp949 employee CSVs and drop duplicate employee ids: it profiles the files, writes UTF-8 copies, previews 480 rows to 400 with leading zeros kept, and saves the result after asking](docs/assets/agent-excel-merge.gif)
+![Claude Code with the de-arsenal plugin, asked through /de-arsenal:start to merge three Latin-1 employee CSVs and drop duplicate employee ids: it profiles the files with pugio, writes UTF-8 copies, previews and publishes with arsenal dataset, and reports 480 rows to 400 with the leading zeros kept](docs/assets/agent-excel-merge-en.gif)
 
 The agent skills inspect the data, write the specs, run them and report in row counts.
 The specs stay ordinary YAML: you can edit them by hand, and `arsenal check` validates
@@ -430,6 +437,7 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 | [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | Agent skills: install, what each skill does, what was run |
 | [docs/reference/](docs/reference/) | Every YAML field, generated from the code |
 | [docs/08-limits.md](docs/08-limits.md) | Guarantees and non-guarantees |
+| [docs/fons.md](docs/fons.md) | Name a source registered with fons (`from:`, `--source`, `--postgres-source`) instead of repeating a connection string |
 | [docs/exit-codes.md](docs/exit-codes.md) | Exit codes of every CLI: 0 ok, 1 the check found a problem, 2 the command could not run |
 | [docs/security-model.md](docs/security-model.md) | What can leave the machine on each path, how columns are classified, limits |
 | [docs/real-data.md](docs/real-data.md) | The eight real-data experiments, the bugs they found, how each sink was verified |
@@ -440,6 +448,13 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 | [docs/README.md](docs/README.md) | Design documents, decision records and release procedure |
 
 The reference and changelog are in English. The guides and design documents are in Korean.
+
+## Contributing
+
+Fixes, tests and docs are welcome. Start with a
+[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue) and read
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and review. If DE Arsenal is useful to you,
+a star helps other people find it.
 
 ## License
 

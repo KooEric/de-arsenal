@@ -15,6 +15,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+
 from arsenal_core.errors import FatalError
 from libra.compare import Report
 
@@ -24,7 +28,13 @@ EFFECTS = {
     "dup_keys": ("join_key", "group_key"),
     "only_before": ("filter", "join_key"),
     "only_after": ("filter", "join_key"),
+    # Aggregates over a different set of rows change in value, not only in count.
+    "changed_rows": ("filter", "join_key"),
 }
+# Effects listed only when a base snapshot shows what changed; without one every filter
+# and join in the file would be named.
+NEEDS_BASE = ("changed_rows",)
+EXPRESSION_CHARS = 160
 USAGE_LABEL = {"join_key": "JOIN key", "filter": "filter", "group_key": "GROUP BY key"}
 
 
@@ -129,8 +139,27 @@ def column_causes(
     return found
 
 
-def _usages(snapshot: Snapshot | None, sql_path: Path | None) -> dict[tuple[str, str], Cause]:
-    result: dict[tuple[str, str], Cause] = {}
+def _conditions(expression: str, column: str) -> str:
+    """The parts of a condition (split on top-level AND) that read ``column``.
+
+    arche records the whole WHERE or ON condition on every column it reads, so comparing the
+    whole text would flag every column when one part changes.
+    """
+    name = column.rsplit(".", 1)[-1].lower()
+    try:
+        tree = sqlglot.parse_one(expression)
+    except SqlglotError:
+        return expression
+    parts = list(tree.flatten()) if isinstance(tree, exp.And) else [tree]
+    mine = [p.sql() for p in parts if any(c.name.lower() == name for c in p.find_all(exp.Column))]
+    return " AND ".join(mine) if mine else expression
+
+
+def _usages(
+    snapshot: Snapshot | None, sql_path: Path | None
+) -> dict[tuple[str, str], tuple[Cause, str]]:
+    """(kind, column) -> (cause, the condition text that reads the column)."""
+    result: dict[tuple[str, str], tuple[Cause, str]] = {}
     if snapshot is None:
         return result
     for edge in snapshot.edges:
@@ -140,23 +169,39 @@ def _usages(snapshot: Snapshot | None, sql_path: Path | None) -> dict[tuple[str,
             continue
         if path is not None and _matches(path, sql_path):
             detail = f"{USAGE_LABEL[kind]} {source.removeprefix('col:')}"
-            result[(kind, source)] = Cause(path, line, "", detail)
+            expression = edge.get("expression")
+            condition = _conditions(expression, source) if isinstance(expression, str) else ""
+            result[(kind, source)] = (Cause(path, line, "", detail), condition)
     return result
+
+
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= EXPRESSION_CHARS else text[: EXPRESSION_CHARS - 3] + "..."
 
 
 def usage_changes(
     head: Snapshot | None, base: Snapshot | None, sql_path: Path | None
 ) -> list[tuple[str, Cause]]:
-    """(kind, cause) for JOIN keys, filters and GROUP BY keys added or removed by the change.
+    """(kind, cause) for JOIN keys, filters and GROUP BY keys added, removed or changed.
 
-    Without a base snapshot every usage in the file is a candidate, marked ``present``.
+    A usage is changed when the same column is still used the same way but the condition
+    around it reads differently (``status IN ('a')`` -> ``status IN ('a', 'b')``); that
+    needs arche's ``expression`` on the edges. Without a base snapshot every usage in the
+    file is a candidate, marked ``present``.
     """
     now, before = _usages(head, sql_path), _usages(base, sql_path)
     if base is None:
-        return _grouped([(k[0], _with(c, "present")) for k, c in sorted(now.items())])
-    added = [(k[0], _with(c, "added")) for k, c in sorted(now.items()) if k not in before]
-    removed = [(k[0], _with(c, "removed")) for k, c in sorted(before.items()) if k not in now]
-    return _grouped(added + removed)
+        return _grouped([(k[0], _with(c, "present")) for k, (c, _) in sorted(now.items())])
+    added = [(k[0], _with(c, "added")) for k, (c, _) in sorted(now.items()) if k not in before]
+    removed = [(k[0], _with(c, "removed")) for k, (c, _) in sorted(before.items()) if k not in now]
+    changed: list[tuple[str, Cause]] = []
+    for k, (cause, condition) in sorted(now.items()):
+        old = before.get(k)
+        if old is not None and old[1] and condition and old[1] != condition:
+            detail = f"{cause.detail}: {_short(old[1])} -> {_short(condition)}"
+            changed.append((k[0], Cause(cause.path, cause.line, "changed", detail)))
+    return _grouped(added + removed) + changed
 
 
 def _grouped(items: list[tuple[str, Cause]]) -> list[tuple[str, Cause]]:
@@ -191,6 +236,8 @@ def attribute(
     metrics = report.metrics()
     rows: dict[str, list[Cause]] = {}
     for effect, kinds in EFFECTS.items():
+        if base is None and effect in NEEDS_BASE:
+            continue
         grew = metrics.get(effect, 0) > metrics.get(f"{effect}_before", 0)
         if grew:
             rows[effect] = [c for kind, c in usages if kind in kinds]

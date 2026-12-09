@@ -197,7 +197,7 @@ push 때 같은 댓글을 고친다.
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.0.3
+- uses: KooEric/de-arsenal@v1.4.0
   with:
     sql: models/orders.sql
     key: o_orderkey
@@ -209,6 +209,8 @@ push 때 같은 댓글을 고친다.
 CI는 통과했지만 매출을 다섯 배로 부풀린 JOIN을 Action이 잡아낸 예시:
 [글](https://kooeric.github.io/ko/join-five-times-revenue/),
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
+
+에이전트가 변경을 확인할 때도 Libra를 쓰면 토큰이 덜 듭니다. fons 벤치마크에서 모델 변경 5건(결과가 바뀌지 않는 리팩터링 1건 포함)이 결과를 어떻게 바꾸는지 물었더니, 두 방법 모두 15/15를 맞혔습니다. fons 소스에서 `libra diff`를 한 번 호출하고 arche가 짚은 줄을 받은 에이전트는, `sqlite3`와 `git`으로 쿼리를 직접 짠 에이전트보다 입력 토큰이 29%, 비용이 32% 적었고 DB에 직접 접근하지도 않았습니다. 숫자와 실행 기록: [KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
 
 ## 에이전트에게 말로 시키기
 
@@ -422,6 +424,13 @@ Ballista는 Kubernetes 클러스터, 객체 스토리지, Iceberg 카탈로그�
 | [docs/README.md](docs/README.md) | 설계 문서, 결정 기록, 릴리스 절차 |
 
 레퍼런스와 CHANGELOG는 영어, 가이드와 설계 문서는 한국어다.
+
+## 기여하기
+
+버그 수정, 테스트, 문서 기여를 환영한다.
+[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue)부터 시작하고,
+개발 환경·검사·리뷰 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)(영어)에 있다. 이슈와 PR은 한국어로
+써도 된다. 쓸모가 있었다면 스타를 눌러 주면 다른 사람이 찾는 데 도움이 된다.
 
 ## 라이선스
 

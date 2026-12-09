@@ -1,3 +1,94 @@
+# v1.4.0 마이너 릴리스 절차
+
+Libra가 `CREATE TABLE|VIEW ... AS SELECT`, `INSERT INTO ... SELECT` 형태의 모델 파일을 비교하고(안의 쿼리만 실행),
+arche 실행 결과가 있으면 같은 컬럼을 읽지만 내용이 바뀐 필터·조인 조건을 `changed`(이전 -> 이후)로 짚는다. 합계
+옆에 증감을 보여 준다(#130). 에이전트 벤치마크 결과를 README에 적었다(#131). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: libra에 받아들이는 입력과 출력 항목이 더해지고 기존 것은 그대로다. 패키지를 함께 올리는 규칙에
+따라 교차 핀을 `>=1.4,<1.5`로 옮긴다. 신규 PyPI 프로젝트 없음. Action의 libra 기본 범위(`>=1.1.0,<2`)가 이미
+1.4.0을 받으므로 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.4.0", 산출물 32개.
+3. 태그 `v1.4.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.4.0` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.4.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.4.0으로)
+   - [ ] `CREATE TABLE x AS SELECT ...` 모델 파일로 `libra diff --git HEAD~1`이 돈다.
+   - [ ] `--arche/--arche-base`를 주면 바뀐 필터가 `changed:`로 나온다(arche 1.7.0 이상 실행 결과).
+
+---
+
+# v1.3.0 마이너 릴리스 절차
+
+Augur가 Cloudflare Workers AI 모델을 게이트웨이로 부른다(`--provider workers-ai`, #126). `augur eval`·`ask`가
+게이트웨이를 거치는지(`route=gateway:<name>`/`direct`) 보여 주고, scorecard가 아주 싼 실행의 비용도 읽을 수 있게
+소수 자리를 늘린다(#125). `libra diff --source`가 fons의 Snowflake·Spark 소스를 fons 바이너리(`fons pull`)를 거쳐
+읽는다(#127, Windows 테스트 수정 #128). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 provider 값과 출력 항목이 더해지고 기존 것은 그대로다. 교차 핀을 `>=1.3,<1.4`로 옮긴다.
+신규 PyPI 프로젝트 없음. libra는 바뀌었지만 새 기능은 opt-in(`--source`)이고 Action의 libra 기본 범위(`>=1.1.0,<2`)가
+이미 1.3.0을 받으므로 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.3.0", 산출물 32개.
+3. 태그 `v1.3.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.3.0` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.3.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.3.0으로)
+   - [ ] `augur eval --help`의 provider 설명에 `workers-ai`가 있다.
+   - [ ] 게이트웨이를 켠 `augur eval` 첫 줄에 `route=gateway:<name>`가 나온다.
+   - [ ] fons에 등록한 snowflake 소스로 `libra diff --source <name> ...`가 fons 바이너리를 거쳐 돈다(fons가 PATH에 있을 때).
+
+---
+
+# v1.2.0 마이너 릴리스 절차
+
+Augur가 Cloudflare AI Gateway를 거칠 수 있고(#122, 켜야만 동작), `augur scorecard`가 eval 한 번을 정확도·안전·
+비용·신뢰성으로, `--libra`를 주면 Libra 검증까지 다섯 축으로 묶는다(#123). 정책(allow/deny/mask)이 걸린 fons
+소스는 정책을 우회해 읽지 않고 거부한다(#121). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 명령(`augur scorecard`)·옵션(`--gateway`)·eval Parquet 컬럼(`gateway_log_ids`,
+`answerable`)이 더해지고 기존 것은 그대로다. arsenal-core의 `arsenal_core.fons`가 바뀌어 다른 패키지가 그것에
+기대므로 교차 핀을 `>=1.2,<1.3`으로 옮긴다. 신규 PyPI 프로젝트 없음. libra는 바뀌지 않아 Action의 libra 기본
+버전(`>=1.1.0,<2`)은 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.2.0", 산출물 32개.
+3. 태그 `v1.2.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.2.0` 새로 만들기, target `main`
+   → Generate release notes → Publish (`gh release create v1.2.0 --target <머지 커밋 SHA> --title v1.2.0
+   --generate-notes`와 같다)
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.2.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.2.0으로)
+   - [ ] `augur scorecard --help`에 `--libra`, `--fons-audit`, `--gateway-logs`가 있다.
+   - [ ] `AUGUR_AI_GATEWAY` 없이 `augur ask`가 전처럼 공급자에 직접 호출한다.
+   - [ ] (Cloudflare 계정이 준비되면) `AUGUR_AI_GATEWAY`·`CF_AIG_TOKEN`을 켜고 `augur eval` 후
+         `augur scorecard`가 `sources=eval+gateway`와 비용을 보여준다.
+
+---
+
+# v1.1.0 마이너 릴리스 절차
+
+[fons](https://github.com/KooEric/fons)에 등록한 소스를 이름으로 쓴다(#118, #119): pugio `from:`, `libra diff
+--source`, `arsenal dataset --postgres-source`, Redshift sink·`pugio transfer`의 `from:`. libra는 Redshift·
+Trino·Presto 안에서 비교하고 새 extras `de-libra[redshift]`, `[trino]`, `[presto]`가 생긴다. 내역은
+[CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: 새 옵션·스펙 필드·extras가 더해지고 기존 것은 그대로다. arsenal-core에 새 모듈
+(`arsenal_core.fons`)이 생겨 다른 패키지가 그것을 쓰므로 교차 핀을 `>=1.1,<1.2`로 옮긴다. 신규 PyPI 프로젝트 없음.
+Action의 libra 기본 버전은 `>=1.1.0,<2`.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.1.0", 산출물 32개.
+3. 태그 `v1.1.0` 게시: `gh release create v1.1.0 --target <머지 커밋 SHA> --title v1.1.0 --generate-notes`
+   (웹이면 Releases → Draft a new release → 태그 `v1.1.0` 새로 만들기, target `main` → Publish)
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.1.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.1.0으로)
+   - [ ] `libra diff --help`에 `--source`가 있다.
+   - [ ] fons SQLite 소스로 `pugio run`의 `source: {type: database, from: <name>}`이 동작한다.
+
+---
+
 # v1.0.3 패치 릴리스 절차
 
 Claude 플러그인 디렉터리 제출 준비(#99). 비인증 조직은 Markdown·JSON·이미지만 올릴 수 있어서 `guides.toml`을

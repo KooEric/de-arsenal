@@ -6,6 +6,7 @@ Every number printed here comes from the report; nothing is estimated or rewritt
 from __future__ import annotations
 
 import json
+import math
 import operator
 import re
 from collections.abc import Callable
@@ -79,7 +80,8 @@ def _n(value: Any) -> str:
 
 
 def _delta(before: Any, after: Any) -> str:
-    if isinstance(before, int | float) and isinstance(after, int | float) and before != after:
+    numbers = isinstance(before, int | float) and isinstance(after, int | float)
+    if numbers and not math.isclose(before, after, rel_tol=1e-12, abs_tol=1e-9):
         change = after - before
         return f" ({'+' if change > 0 else ''}{_n(change)})"
     return ""
@@ -110,13 +112,16 @@ def lines(report: Report) -> list[tuple[str, str]]:
         out.append(
             ("rows with changed values", f"{_n(report.changes['changed_rows'])} / {_n(compared)}")
         )
+        out += _causes(report, "rows", "changed_rows")
         skipped = (report.keys or {}).get("in_both", compared) - compared
         if skipped:
             out.append(("keys not compared", f"{_n(skipped)} (duplicated on a side)"))
         for name, count in report.changes["columns"].items():
             if count:
                 old, new = b.columns[name].get("sum"), a.columns[name].get("sum")
-                totals = f", total {_n(old)} -> {_n(new)}" if old is not None else ""
+                totals = ""
+                if old is not None:
+                    totals = f", total {_n(old)} -> {_n(new)}{_delta(old, new)}"
                 out.append((f"  {name}", f"{_n(count)} changed{totals}"))
                 out += _causes(report, "columns", name)
         for name in report.changes["not_compared"]:
@@ -177,7 +182,14 @@ def to_text(report: Report, failures: list[str]) -> str:
 
 
 def to_markdown(report: Report, failures: list[str]) -> str:
-    out = ["### libra diff", "", *[f"- {h}" for h in _header(report)], "", "| | |", "|---|---|"]
+    out = [
+        "### libra diff",
+        "",
+        *[f"- {h}" for h in _header(report)],
+        "",
+        "| Measure | Change |",
+        "|---|---|",
+    ]
     out += [f"| {label.strip()} | {value} |" for label, value in lines(report)]
     if report.likely_causes is not None:
         out += ["", f"_Links marked likely are {report.likely_causes['note']}._"]

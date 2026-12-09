@@ -79,6 +79,7 @@ def test_markdown_report(tmp_path: Path) -> None:
         ],
     )
     assert result.exit_code == 1
+    assert "| Measure | Change |\n|---|---|" in result.output
     assert "| rows with changed values | 100 / 100 |" in result.output
     assert "total 50,500 -> 50,600" in result.output
     assert "**Failed:** `changed_rows>0`" in result.output
@@ -134,3 +135,11 @@ def test_html_footer_links_back_to_libra(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     footer = page.read_text(encoding="utf-8").split("<footer>")[1].split("</footer>")[0]
     assert 'href="https://github.com/KooEric/de-arsenal/tree/main/packages/libra"' in footer
+
+
+def test_column_total_shows_its_change() -> None:
+    from libra.report import _delta  # pyright: ignore[reportPrivateUsage]
+
+    assert _delta(4352151.3, 4665494.62) == " (+313,343.32)"
+    assert _delta(10, 7) == " (-3)"
+    assert _delta(0.1 + 0.2, 0.3) == ""  # float noise is not a change

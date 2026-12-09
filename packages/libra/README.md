@@ -72,6 +72,11 @@ column retyped            amount DECIMAL(22,1) -> DECIMAL(23,1)
 - A column that changed is linked to the line where arche saw it added, removed or redefined.
 - More duplicate keys are linked to JOIN and GROUP BY keys the change added or removed; keys
   appearing or disappearing are linked to filters and JOIN keys.
+- A filter or JOIN condition that still reads the same column but now says something else
+  (`status IN ('delivered', 'returned')` -> `status IN ('delivered', 'returned', 'shipped')`)
+  is shown as `changed`, with the old and new condition, next to keys that appeared or
+  disappeared and next to rows whose values changed. This needs an arche run that records
+  condition text (arche releases after 1.6.0) and `--arche-base`.
 - These are candidates from static analysis, never proof, and the report says so. Without
   `--arche-base`, every JOIN, filter and GROUP BY in the file is listed as `present`.
 - Only arche's output files are read; arche is not a dependency.
@@ -126,7 +131,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the base branch's version of the SQL file
-      - uses: KooEric/de-arsenal@v1.0.3
+      - uses: KooEric/de-arsenal@v1.4.0
         with:
           sql: models/orders.sql # compared with origin/<base branch>
           key: o_orderkey
@@ -147,7 +152,7 @@ jobs:
 | `engine` | `duckdb` | `duckdb`, `databricks` or `snowflake` |
 | `database`, `where`, `contract`, `fail-on` | | As the CLI options of the same name |
 | `comment` | `true` | Comment on the PR; the job summary is always written |
-| `version` | `>=1.0.2,<2` | de-libra version specifier |
+| `version` | `>=1.1.0,<2` | de-libra version specifier |
 | `package` | `de-libra` | Package to run; a path such as `./packages/libra` runs a checkout |
 | `github-token` | `github.token` | Token for the comment; needs `pull-requests: write` |
 
@@ -172,6 +177,9 @@ Credentials come from environment variables only and never appear in output or e
 - Your SQL is sent unchanged. Libra parses it only to refuse anything that is not a single
   query (DDL, DML, several statements, or template tags such as dbt's `{{ ref() }}`:
   pass `dbt compile` output instead).
+- A model file that builds a table from one query (`CREATE TABLE x AS SELECT ...`,
+  `CREATE VIEW x AS SELECT ...`, `INSERT INTO x SELECT ...`) is accepted: Libra runs only the
+  query inside, rewritten by sqlglot in the engine's dialect, and never creates the table.
 - Returned values are counts, sums, approximate distinct counts, and the minimum and
   maximum of numeric columns. String values are never returned.
 - Value changes are counted over keys that occur exactly once on both sides. Duplicated
@@ -182,6 +190,16 @@ Credentials come from environment variables only and never appear in output or e
   "not yet verified".
 - Each comparison runs a handful of aggregate queries over both results. On large tables,
   use `--where` to limit what is scanned.
+
+## Used by an agent
+
+An agent can check a change with one call: `libra diff MODEL.sql --git HEAD~1 --source <fons
+source> --key ... --arche <head run> --arche-base <base run>`. In the fons benchmark
+([bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra),
+Claude Sonnet, 5 model changes, 3 runs each), an agent whose shell could run only `libra`,
+`git` and `cat` got 15/15 with 9,006 median input tokens, 3 turns and $0.122 for all 15 runs.
+An agent with `sqlite3` and `git` writing its own before/after queries also got 15/15, with
+12,714 tokens, 4 turns and $0.179. The changes were small and the data local.
 
 ## Tested on real data
 

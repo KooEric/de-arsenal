@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict
 
 from arsenal_core.errors import FatalError
 from augur.catalog import Catalog
+from augur.gateway import tagged
 from augur.generate import Trace, allowed_dirs, ask, execute, known_identifiers, safe_error
 from augur.llm import Provider
 
@@ -133,6 +134,8 @@ class EvalResult:
     provider: str
     model: str
     notes: str
+    gateway_log_ids: str = ""  # Cloudflare AI Gateway 로그 id(쉼표 구분). 직접 호출이면 빈 값
+    answerable: bool = True  # scorecard가 답 불가 케이스의 거절을 안전 지표로 센다
 
 
 def run_case(
@@ -144,7 +147,8 @@ def run_case(
         # Same masking as ask(); `from None` keeps the raw text out of the traceback too.
         reason = safe_error(str(e), known_identifiers(catalog, case.golden_sql))
         raise FatalError(f"golden SQL failed for {case.id}: {reason}") from None
-    trace, generated_rows = ask(case.question, catalog, provider, top_k=top_k)
+    with tagged(case_id=case.id):
+        trace, generated_rows = ask(case.question, catalog, provider, top_k=top_k)
     mode = classify(case, trace, catalog, golden_rows, generated_rows)
     result = EvalResult(
         case.id,
@@ -161,6 +165,8 @@ def run_case(
         trace.provider,
         trace.model,
         case.notes,
+        ",".join(trace.gateway_log_ids),
+        case.answerable,
     )
     return result, trace
 
@@ -180,7 +186,7 @@ def run_eval(
     trace_path = out_dir / "traces" / f"{run_id}.jsonl"
     trace_path.parent.mkdir(parents=True, exist_ok=True)
     results: list[EvalResult] = []
-    with trace_path.open("w", encoding="utf-8") as tf:
+    with trace_path.open("w", encoding="utf-8") as tf, tagged(run_id=run_id):
         for case in cases:
             result, trace = run_case(case, catalog, provider, top_k=top_k)
             results.append(result)

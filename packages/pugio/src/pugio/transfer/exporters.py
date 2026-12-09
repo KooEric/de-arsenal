@@ -89,7 +89,9 @@ class RedshiftUnloadExporter:
     def _open(self) -> Any:
         if self._connect is not None:
             return self._connect()
-        return connect_redshift(self._source.dsn_env, "transfer source", self._secrets)
+        return connect_redshift(
+            self._source.dsn_env, "transfer source", self._secrets, self._source.from_
+        )
 
     def statement(self, unit: TransferUnit, role: str) -> str:
         size = self._source.max_file_size_mb

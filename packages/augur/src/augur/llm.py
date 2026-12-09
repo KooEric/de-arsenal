@@ -15,6 +15,7 @@ import httpx
 
 from arsenal_core.errors import FatalError, RetryableError, classify_http_status
 from arsenal_core.retry import with_retry
+from augur.gateway import LOG_ID_HEADER, Gateway
 
 DEFAULT_TIMEOUT_SECONDS = 60.0
 DEFAULT_MAX_TOKENS = 1024
@@ -29,7 +30,10 @@ LOCAL_BASE_URL_ENV = "AUGUR_LOCAL_BASE_URL"
 LOCAL_API_KEY_ENV = "AUGUR_LOCAL_API_KEY"
 LOCAL_TIMEOUT_ENV = "AUGUR_LOCAL_TIMEOUT"
 LOCAL_TIMEOUT_SECONDS = 600.0  # 로컬 모델은 프롬프트 처리(prefill)가 느리다
-KEYLESS_PROVIDERS = frozenset({"local"})
+# Workers AI는 Cloudflare API 토큰(Workers AI Read)을 쓴다. augur auth의 공급자 키가 아니다.
+WORKERS_AI_TOKEN_ENVS = ("CF_WORKERS_AI_TOKEN", "CLOUDFLARE_API_TOKEN")
+WORKERS_AI_DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+KEYLESS_PROVIDERS = frozenset({"local", "workers-ai"})
 
 
 def openai_chat_url() -> str:
@@ -43,6 +47,7 @@ class Completion:
     model: str
     input_tokens: int
     output_tokens: int
+    gateway_log_id: str = ""  # Cloudflare AI Gateway를 거쳤으면 그 로그 id
 
 
 class Provider(t.Protocol):
@@ -67,24 +72,39 @@ def _env(key: str) -> str:
     return val
 
 
+def _provider_key(api_key: str, env_key: str, gateway: Gateway | None) -> str:
+    """게이트웨이를 거치면 키가 없어도 된다(게이트웨이가 BYOK·Unified Billing으로 넣는다)."""
+    if api_key:
+        return api_key
+    if gateway is not None:
+        return os.environ.get(env_key, "")
+    return _env(env_key)
+
+
 @dataclass(frozen=True)
 class AnthropicProvider:
     model: str = "claude-sonnet-5-5"
     api_key: str = field(default="", repr=False)  # 비어 있으면 환경변수에서 읽는다
     name: str = "anthropic"
+    gateway: Gateway | None = None
 
     def complete(self, system: str, user: str) -> Completion:
-        api_key = self.api_key or _env("ANTHROPIC_API_KEY")
+        api_key = _provider_key(self.api_key, "ANTHROPIC_API_KEY", self.gateway)
+        url = self.gateway.anthropic_url() if self.gateway else ANTHROPIC_URL
 
         def call() -> Completion:
+            headers = {
+                "anthropic-version": ANTHROPIC_VERSION,
+                "content-type": "application/json",
+            }
+            if api_key:
+                headers["x-api-key"] = api_key
+            if self.gateway:
+                headers.update(self.gateway.headers())
             try:
                 resp = httpx.post(
-                    ANTHROPIC_URL,
-                    headers={
-                        "x-api-key": api_key,
-                        "anthropic-version": ANTHROPIC_VERSION,
-                        "content-type": "application/json",
-                    },
+                    url,
+                    headers=headers,
                     json={
                         "model": self.model,
                         "max_tokens": DEFAULT_MAX_TOKENS,
@@ -107,6 +127,7 @@ class AnthropicProvider:
                 str(data.get("model", self.model)),
                 int(usage.get("input_tokens", 0)),
                 int(usage.get("output_tokens", 0)),
+                resp.headers.get(LOG_ID_HEADER, ""),
             )
 
         return with_retry(call)
@@ -193,6 +214,7 @@ def _chat_completion(
             str(data.get("model", model)),
             int(usage.get("prompt_tokens", 0)),
             int(usage.get("completion_tokens", 0)),
+            resp.headers.get(LOG_ID_HEADER, ""),
         )
 
     return with_retry(call)
@@ -203,12 +225,16 @@ class OpenAIProvider:
     model: str = "gpt-4o-mini"
     api_key: str = field(default="", repr=False)  # 비어 있으면 환경변수에서 읽는다
     name: str = "openai"
+    gateway: Gateway | None = None
 
     def complete(self, system: str, user: str) -> Completion:
-        api_key = self.api_key or _env("OPENAI_API_KEY")
+        api_key = _provider_key(self.api_key, "OPENAI_API_KEY", self.gateway)
+        headers = {"authorization": f"Bearer {api_key}"} if api_key else {}
+        if self.gateway:
+            headers.update(self.gateway.headers())
         return _chat_completion(
-            openai_chat_url(),
-            {"authorization": f"Bearer {api_key}"},
+            self.gateway.openai_url() if self.gateway else openai_chat_url(),
+            headers,
             self.model,
             system,
             user,
@@ -263,6 +289,44 @@ class LocalProvider:
 
 
 @dataclass(frozen=True)
+class WorkersAIProvider:
+    """Cloudflare Workers AI 모델 — AI Gateway의 OpenAI 호환 경로(`/compat`)로만 부른다.
+
+    토큰은 CF_WORKERS_AI_TOKEN, 없으면 CLOUDFLARE_API_TOKEN(Account > Workers AI > Read 권한).
+    name에 모델을 넣어 `augur report`에서 Claude·GPT와 나란히 구분되게 한다.
+    """
+
+    gateway: Gateway
+    model: str = WORKERS_AI_DEFAULT_MODEL
+
+    @property
+    def name(self) -> str:
+        return f"workers-ai:{self.model.rsplit('/', 1)[-1]}"
+
+    def gateway_model(self) -> str:
+        return self.model if self.model.startswith("workers-ai/") else f"workers-ai/{self.model}"
+
+    def complete(self, system: str, user: str) -> Completion:
+        token = next((os.environ[k] for k in WORKERS_AI_TOKEN_ENVS if os.environ.get(k)), "")
+        if not token:
+            raise FatalError(
+                "workers-ai needs a Cloudflare API token with Workers AI Read: "
+                "set CF_WORKERS_AI_TOKEN or CLOUDFLARE_API_TOKEN"
+            )
+        headers = {"authorization": f"Bearer {token}", **self.gateway.headers()}
+        return _chat_completion(
+            self.gateway.compat_url(),
+            headers,
+            self.gateway_model(),
+            system,
+            user,
+            timeout=DEFAULT_TIMEOUT_SECONDS,
+            label="workers-ai",
+            max_tokens=DEFAULT_MAX_TOKENS,  # Workers AI의 기본 상한은 짧아 SQL이 잘릴 수 있다
+        )
+
+
+@dataclass(frozen=True)
 class FakeProvider:
     """user 프롬프트에 포함된 키(질문 문자열)로 응답을 고른다. 없으면 default."""
 
@@ -281,14 +345,30 @@ def needs_api_key(name: str) -> bool:
     return name not in KEYLESS_PROVIDERS
 
 
-def provider_from_name(name: str, model: str | None = None, api_key: str = "") -> Provider:
-    """api_key가 비어 있으면 호출 시점에 환경변수에서 읽는다. CLI는 augur.keys로 먼저 해결한다."""
+def provider_from_name(
+    name: str, model: str | None = None, api_key: str = "", gateway: Gateway | None = None
+) -> Provider:
+    """api_key가 비어 있으면 호출 시점에 환경변수에서 읽는다. CLI는 augur.keys로 먼저 해결한다.
+
+    gateway는 anthropic·openai만 거친다. 로컬 모델은 내 컴퓨터 밖으로 나가지 않는 게 목적이라
+    게이트웨이와 함께 쓰면 에러로 알린다.
+    """
     if name == "local":
         if not model:
             raise FatalError("local provider needs --model (the id your local server serves)")
+        if gateway is not None:
+            raise FatalError("the local provider does not go through AI Gateway; unset it")
         return LocalProvider(model=model)
+    if name == "workers-ai":
+        if gateway is None:
+            raise FatalError(
+                "workers-ai goes through Cloudflare AI Gateway: set AUGUR_AI_GATEWAY or --gateway"
+            )
+        return WorkersAIProvider(gateway=gateway, model=model or WORKERS_AI_DEFAULT_MODEL)
     if name == "anthropic":
-        return AnthropicProvider(model=model or AnthropicProvider.model, api_key=api_key)
+        return AnthropicProvider(
+            model=model or AnthropicProvider.model, api_key=api_key, gateway=gateway
+        )
     if name == "openai":
-        return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key)
-    raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local)")
+        return OpenAIProvider(model=model or OpenAIProvider.model, api_key=api_key, gateway=gateway)
+    raise FatalError(f"unknown provider: {name!r} (anthropic | openai | local | workers-ai)")

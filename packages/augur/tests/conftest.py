@@ -100,3 +100,17 @@ def aquila_db_with_pii_tag(tmp_path: Path, data_dir: Path) -> Path:
     finally:
         store.close()
     return db
+
+
+@pytest.fixture(autouse=True)
+def no_gateway_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """개발자 셸의 게이트웨이 설정이 테스트에 새지 않게 한다."""
+    for var in (
+        "AUGUR_AI_GATEWAY",
+        "CF_AIG_TOKEN",
+        "AUGUR_GATEWAY_LOG_PAYLOAD",
+        "AUGUR_GATEWAY_CACHE",
+        "CLOUDFLARE_API_TOKEN",
+        "CF_WORKERS_AI_TOKEN",
+    ):
+        monkeypatch.delenv(var, raising=False)

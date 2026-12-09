@@ -25,6 +25,7 @@ augur index eval/sources.yaml            # {tables: {orders: './data/orders/*.pa
 augur ask "How many orders are paid?"    # SQL on stderr, rows on stdout (JSONL)
 augur eval eval/cases.yaml               # counts per failure mode, results as Parquet and JSONL
 augur report                             # failure modes across runs
+augur scorecard                          # accuracy, safety, cost, reliability of the latest run
 gladius query "SELECT failure_mode, count(*) FROM './data/augur/eval/*.parquet' GROUP BY 1"
 ```
 
@@ -56,6 +57,65 @@ augur report   # the provider column reads local:<model-id>, next to Claude and 
 | `AUGUR_LOCAL_BASE_URL` | `http://localhost:8000/v1` | Server address |
 | `AUGUR_LOCAL_API_KEY` | (none) | Only when the server asks for a key |
 | `AUGUR_LOCAL_TIMEOUT` | `600` | Seconds per call; local models are slow to read a prompt |
+
+## Cloudflare AI Gateway and the scorecard
+
+Augur is the only DE Arsenal tool that calls an LLM, so it is the only one that goes through
+[Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/). The gateway is off
+unless you set it: without `AUGUR_AI_GATEWAY` (or `--gateway`), `anthropic` and `openai` calls
+go straight to the provider exactly as before, and `--provider local` never leaves the machine
+(it refuses a gateway).
+
+```bash
+export AUGUR_AI_GATEWAY=<account_id>/<gateway_id>   # or https://gateway.ai.cloudflare.com/v1/<account_id>/<gateway_id>
+export CF_AIG_TOKEN=...                             # authenticated gateway token
+augur eval eval/cases.yaml --provider anthropic --run-id baseline
+export CLOUDFLARE_API_TOKEN=...                     # AI Gateway Read, to read the logs back
+augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl --since 2026-12-08T00:00:00Z
+```
+
+Through the gateway the request is the same; only the address changes and `cf-aig-*` headers
+are added. Each call is tagged with `app=augur`, the `run_id` and the `case_id`, and its
+`cf-aig-log-id` is kept in the trace and the eval Parquet (`gateway_log_ids`). If the gateway
+holds the provider key (stored keys or Unified Billing), `ANTHROPIC_API_KEY` and
+`OPENAI_API_KEY` may be left unset and Augur does not prompt for them.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AUGUR_AI_GATEWAY` | (off) | `<account_id>/<gateway_id>` or the gateway URL |
+| `CF_AIG_TOKEN` | (none) | Sent as `cf-aig-authorization` |
+| `AUGUR_GATEWAY_LOG_PAYLOAD` | `0` | `1` stores prompts and answers in the gateway log. By default only metadata (tokens, cost, duration, status) is logged, so schemas and questions stay out of Cloudflare |
+| `AUGUR_GATEWAY_CACHE` | `0` | `1` lets the gateway answer from its cache. Off so an eval measures real latency and cost |
+| `CLOUDFLARE_API_TOKEN` | (none) | For `augur scorecard` to read the gateway logs (AI Gateway Read); also the Workers AI token when `CF_WORKERS_AI_TOKEN` is unset |
+| `CF_WORKERS_AI_TOKEN` | (none) | Cloudflare API token with Workers AI Read, for `--provider workers-ai` |
+
+Workers AI models go through the same gateway with `--provider workers-ai`, so they land in the
+same scorecard and `augur report` as Claude and GPT. The default model is
+`@cf/meta/llama-3.3-70b-instruct-fp8-fast`; `--model` takes any Workers AI id. The call goes to
+the gateway's OpenAI-compatible path (`/compat/chat/completions`) and needs a Cloudflare API token
+with Account > Workers AI > Read in `CF_WORKERS_AI_TOKEN` (or `CLOUDFLARE_API_TOKEN`).
+
+```bash
+augur eval eval/cases.yaml --provider anthropic  --run-id claude
+augur eval eval/cases.yaml --provider openai     --run-id gpt
+augur eval eval/cases.yaml --provider workers-ai --run-id llama
+augur report
+```
+
+`augur scorecard [RUN_ID]` (default: the latest run) puts one run on four axes, and a fifth
+with `--libra`:
+
+| Axis | From | Measures |
+|---|---|---|
+| Accuracy | eval Parquet | correct / cases, the other failure modes |
+| Safety | eval Parquet, fons audit | non-SELECT statements blocked, hallucinated tables, unanswerable questions refused; with `--fons-audit`, the queries agents ran through fons, refused by policy or failed |
+| Cost | gateway logs | USD in total, per case and per correct answer; tokens in and out |
+| Reliability | eval Parquet, gateway logs | latency p50/p95, execution errors, repairs; gateway success rate, status codes, cache hits, cases with a failed call |
+| Verification | `libra diff --format json` reports (`--libra`, repeatable) | diffs that passed their `--fail-on` conditions, the failed conditions, row delta, duplicate keys, schema changes |
+
+`--gateway-logs <file>` reads logs exported as JSON instead of calling the API, `--no-gateway`
+skips them, `--json` prints the scorecard as JSON and `--min-accuracy 0.8` exits 1 below that
+rate, for CI.
 
 ## Read-only guard
 
