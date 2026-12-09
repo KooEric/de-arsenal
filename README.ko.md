@@ -210,6 +210,8 @@ CI는 통과했지만 매출을 다섯 배로 부풀린 JOIN을 Action이 잡아
 [글](https://kooeric.github.io/ko/join-five-times-revenue/),
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
+에이전트가 변경을 확인할 때도 Libra를 쓰면 토큰이 덜 듭니다. fons 벤치마크에서 모델 변경 5건(결과가 바뀌지 않는 리팩터링 1건 포함)이 결과를 어떻게 바꾸는지 물었더니, 두 방법 모두 15/15를 맞혔습니다. fons 소스에서 `libra diff`를 한 번 호출하고 arche가 짚은 줄을 받은 에이전트는, `sqlite3`와 `git`으로 쿼리를 직접 짠 에이전트보다 입력 토큰이 29%, 비용이 32% 적었고 DB에 직접 접근하지도 않았습니다. 숫자와 실행 기록: [KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+
 ## 에이전트에게 말로 시키기
 
 > 이 폴더의 엑셀 파일들을 하나로 합치고 중복을 빼 줘.
