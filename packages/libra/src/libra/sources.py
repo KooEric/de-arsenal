@@ -66,7 +66,9 @@ def load_pair(
 def clean(sql: str, label: str, dialect: str) -> str:
     """Return ``sql`` without a trailing semicolon, after checking it is one SELECT-like query.
 
-    The text itself is passed to the warehouse unchanged: parsing only decides whether to run it.
+    A query's text is passed to the warehouse unchanged: parsing only decides whether to run
+    it. A model file that wraps one query (``CREATE TABLE x AS SELECT ...``, ``INSERT INTO x
+    SELECT ...``) gives back that query, so the table is never written.
     """
     if any(marker in sql for marker in JINJA_MARKERS):
         raise FatalError(
@@ -79,6 +81,24 @@ def clean(sql: str, label: str, dialect: str) -> str:
         raise FatalError(f"{label} could not be parsed as {dialect} SQL: {e}") from e
     if len(statements) != 1:
         raise FatalError(f"{label} must hold exactly one statement, found {len(statements)}")
-    if not isinstance(statements[0], exp.Query):
-        raise FatalError(f"{label} must be a query (SELECT, WITH or UNION), not a command")
-    return sql.strip().rstrip(";").strip()
+    statement = statements[0]
+    if isinstance(statement, exp.Query):
+        return sql.strip().rstrip(";").strip()
+    inner = _model_query(statement)
+    if inner is None:
+        raise FatalError(
+            f"{label} must be a query (SELECT, WITH or UNION) or a model that builds a table "
+            "from one (CREATE TABLE/VIEW ... AS, INSERT INTO ... SELECT), not a command"
+        )
+    # A model file: compare the query it would write; the table itself is never created.
+    return inner.sql(dialect=dialect)
+
+
+def _model_query(statement: object) -> exp.Query | None:
+    """The SELECT inside ``CREATE TABLE|VIEW ... AS SELECT`` or ``INSERT INTO ... SELECT``."""
+    if isinstance(statement, exp.Create) and statement.kind not in ("TABLE", "VIEW"):
+        return None
+    if not isinstance(statement, exp.Create | exp.Insert):
+        return None
+    inner: object = statement.args.get("expression")
+    return inner if isinstance(inner, exp.Query) else None

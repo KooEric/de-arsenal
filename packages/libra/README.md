@@ -72,6 +72,11 @@ column retyped            amount DECIMAL(22,1) -> DECIMAL(23,1)
 - A column that changed is linked to the line where arche saw it added, removed or redefined.
 - More duplicate keys are linked to JOIN and GROUP BY keys the change added or removed; keys
   appearing or disappearing are linked to filters and JOIN keys.
+- A filter or JOIN condition that still reads the same column but now says something else
+  (`status IN ('delivered', 'returned')` -> `status IN ('delivered', 'returned', 'shipped')`)
+  is shown as `changed`, with the old and new condition, next to keys that appeared or
+  disappeared and next to rows whose values changed. This needs an arche run that records
+  condition text (arche releases after 1.6.0) and `--arche-base`.
 - These are candidates from static analysis, never proof, and the report says so. Without
   `--arche-base`, every JOIN, filter and GROUP BY in the file is listed as `present`.
 - Only arche's output files are read; arche is not a dependency.
@@ -172,6 +177,9 @@ Credentials come from environment variables only and never appear in output or e
 - Your SQL is sent unchanged. Libra parses it only to refuse anything that is not a single
   query (DDL, DML, several statements, or template tags such as dbt's `{{ ref() }}`:
   pass `dbt compile` output instead).
+- A model file that builds a table from one query (`CREATE TABLE x AS SELECT ...`,
+  `CREATE VIEW x AS SELECT ...`, `INSERT INTO x SELECT ...`) is accepted: Libra runs only the
+  query inside, rewritten by sqlglot in the engine's dialect, and never creates the table.
 - Returned values are counts, sums, approximate distinct counts, and the minimum and
   maximum of numeric columns. String values are never returned.
 - Value changes are counted over keys that occur exactly once on both sides. Duplicated
