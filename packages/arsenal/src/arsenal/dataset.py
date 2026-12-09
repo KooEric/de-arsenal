@@ -214,13 +214,32 @@ def compare(
         }
     key = quote_ident(rules.key)
     for label, table in (("candidate", "candidate"), ("published", base)):
-        invalid = db.execute(
-            f"SELECT {key} FROM {table} GROUP BY {key} HAVING {key} IS NULL OR count(*) > 1 LIMIT 1"
-        ).fetchone()
-        if invalid:
-            raise FatalError(
-                f"key {rules.key} is empty or duplicated ({label}), for example {invalid[0]!r}"
+        null_keys, repeated_keys = db.execute(
+            f"SELECT count(*) FILTER (WHERE k IS NULL), count(k) FROM ("
+            f"SELECT {key} AS k FROM {table} GROUP BY {key} HAVING {key} IS NULL OR count(*) > 1)"
+        ).fetchall()[0]
+        if null_keys:
+            message = f"key {rules.key} is empty ({label})"
+            if repeated_keys:
+                message += f"; non-empty keys that repeat: {repeated_keys}"
+            raise FatalError(message)
+        if repeated_keys:
+            noun = "key" if repeated_keys == 1 else "keys"
+            message = f"{repeated_keys} repeated {noun} for {rules.key} ({label})"
+            sample = db.execute(
+                f"WITH variants AS (SELECT DISTINCT * FROM {table}), "
+                f"conflict AS (SELECT {key} FROM variants GROUP BY {key} "
+                f"HAVING count(*) > 1 ORDER BY {key} LIMIT 1) "
+                f"SELECT variants.* FROM variants SEMI JOIN conflict USING ({key}) "
+                "ORDER BY ALL LIMIT 2"
             )
+            rows = sample.fetchall()
+            if not rows:
+                hint = "; --distinct keeps one of each" if label == "candidate" else ""
+                raise FatalError(f"{message}: every repeat is an identical row{hint}")
+            names = [column[0] for column in sample.description]
+            first, second = (dict(zip(names, row, strict=True)) for row in rows)
+            raise FatalError(f"{message}: conflicting rows {first!r} and {second!r}")
     return {
         "added": diff(db, f"FROM candidate ANTI JOIN {base} USING ({key})"),
         "removed": diff(db, f"FROM {base} ANTI JOIN candidate USING ({key})"),

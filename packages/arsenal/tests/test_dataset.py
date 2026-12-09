@@ -310,3 +310,47 @@ def test_postgres_dsn_env_must_be_set_before_apply(
     assert "ARSENAL_UNSET_PG" in result["output"]
     status = json.loads(CliRunner().invoke(app, ["status"]).output)["dataset"]
     assert status["state"] == "failed"
+
+
+def test_duplicate_key_guidance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "staff.csv"
+    args = ["dataset", "preview", "--files", "*.csv", "--key", "id"]
+    runner = CliRunner()
+    path.write_text("id,team\na,red\na,red\na,red\nb,green\nb,green\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "2 repeated keys" in result.output
+    assert "--distinct" in result.output
+    assert runner.invoke(app, [*args, "--distinct"]).exit_code == 0
+
+    with path.open("a") as stream:
+        stream.write("b,blue\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "2 repeated keys" in result.output
+    assert "green" in result.output and "blue" in result.output
+    assert "--distinct" not in result.output
+
+    with path.open("a") as stream:
+        stream.write(",white\n")
+    result = runner.invoke(app, args)
+    assert result.exit_code == 2
+    assert "key id is empty" in result.output
+    assert "non-empty keys that repeat: 2" in result.output
+    assert "--distinct" not in result.output
+
+
+def test_conflicting_rows_with_nanosecond_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    duckdb.sql(
+        "COPY (SELECT * FROM (VALUES "
+        "('2024-01-01 00:00:00.000000001'::TIMESTAMP_NS, 'a'), "
+        "('2024-01-01 00:00:00.000000001'::TIMESTAMP_NS, 'b')) v(k, x)) TO 'events.parquet'"
+    )
+    result = CliRunner().invoke(app, ["dataset", "preview", "--files", "*.parquet", "--key", "k"])
+    assert result.exit_code == 2, (result.output, result.exception)
+    assert "conflicting rows" in result.output
+    assert "'a'" in result.output and "'b'" in result.output
