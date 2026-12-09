@@ -216,18 +216,19 @@ def compare(
         if repeated_keys:
             noun = "key" if repeated_keys == 1 else "keys"
             message = f"{repeated_keys} repeated {noun} for {rules.key} ({label})"
-            conflict = db.execute(
-                f"SELECT {key} FROM (SELECT DISTINCT * FROM {table}) variants "
-                f"GROUP BY {key} HAVING count(*) > 1 ORDER BY {key} LIMIT 1"
-            ).fetchone()
-            if conflict is None:
+            sample = db.execute(
+                f"WITH variants AS (SELECT DISTINCT * FROM {table}), "
+                f"conflict AS (SELECT {key} FROM variants GROUP BY {key} "
+                f"HAVING count(*) > 1 ORDER BY {key} LIMIT 1) "
+                f"SELECT variants.* FROM variants SEMI JOIN conflict USING ({key}) "
+                "ORDER BY ALL LIMIT 2"
+            )
+            rows = sample.fetchall()
+            if not rows:
                 hint = "; --distinct keeps one of each" if label == "candidate" else ""
                 raise FatalError(f"{message}: every repeat is an identical row{hint}")
-            sample = db.execute(
-                f"SELECT DISTINCT * FROM {table} WHERE {key} = ? ORDER BY ALL LIMIT 2", conflict
-            )
             names = [column[0] for column in sample.description]
-            first, second = (dict(zip(names, row, strict=True)) for row in sample.fetchall())
+            first, second = (dict(zip(names, row, strict=True)) for row in rows)
             raise FatalError(f"{message}: conflicting rows {first!r} and {second!r}")
     return {
         "added": diff(db, f"FROM candidate ANTI JOIN {base} USING ({key})"),
