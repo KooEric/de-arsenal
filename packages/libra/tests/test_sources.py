@@ -17,7 +17,8 @@ def test_clean_keeps_sql_and_drops_semicolon() -> None:
     ("sql", "message"),
     [
         ("DELETE FROM t", "must be a query"),
-        ("CREATE TABLE t AS SELECT 1", "must be a query"),
+        ("CREATE TABLE t (x INT)", "must be a query"),
+        ("DROP TABLE t", "must be a query"),
         ("SELECT 1; SELECT 2", "exactly one statement"),
         ("SELECT * FROM {{ ref('orders') }}", "dbt compile"),
         ("SELECT FROM WHERE (", "could not be parsed"),
@@ -26,6 +27,20 @@ def test_clean_keeps_sql_and_drops_semicolon() -> None:
 def test_clean_refuses_non_queries(sql: str, message: str) -> None:
     with pytest.raises(FatalError, match=message):
         clean(sql, "q", "duckdb")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "CREATE TABLE analytics.t AS SELECT a, sum(b) AS b FROM s GROUP BY 1;",
+        "create or replace view v as select a, sum(b) as b from s group by 1",
+        "INSERT INTO analytics.t SELECT a, sum(b) AS b FROM s GROUP BY 1",
+    ],
+)
+def test_clean_takes_the_query_out_of_a_model(sql: str) -> None:
+    query = clean(sql, "q", "duckdb")
+    assert query.upper().startswith("SELECT A, SUM(B) AS B FROM S")
+    assert "CREATE" not in query.upper() and "INSERT" not in query.upper()
 
 
 def test_clean_accepts_databricks_and_snowflake_sql() -> None:

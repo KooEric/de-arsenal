@@ -147,3 +147,54 @@ def test_attribute_without_growth_has_no_row_causes(tmp_path: Path) -> None:
         keys=None,
     )
     assert attribute(report, head, base, None)["rows"] == {}
+
+
+WHERE_OLD = "o.status = 'delivered' AND o.created_at >= '2025-11-01' AND o.channel <> 'web'"
+WHERE_NEW = "o.status = 'delivered' AND o.created_at >= '2025-10-01' AND o.channel <> 'web'"
+
+
+def where_run(folder: Path, condition: str) -> Path:
+    return write_run(
+        folder,
+        [
+            edge("filter", "col:orders.status", TABLE, 5, condition),
+            edge("filter", "col:orders.created_at", TABLE, 6, condition),
+            edge("filter", "col:orders.channel", TABLE, 7, condition),
+        ],
+        [],
+    )
+
+
+def test_changed_condition_names_only_the_part_that_changed(tmp_path: Path) -> None:
+    head = load_snapshot(where_run(tmp_path / "h", WHERE_NEW))
+    base = load_snapshot(where_run(tmp_path / "b", WHERE_OLD))
+    changes = usage_changes(head, base, None)
+    assert [(kind, c.change, c.where()) for kind, c in changes] == [
+        ("filter", "changed", "models/orders.sql:6")
+    ]
+    detail = changes[0][1].detail
+    assert detail.startswith("filter orders.created_at: ")
+    assert "'2025-11-01' -> " in detail and detail.endswith("'2025-10-01'")
+    assert "status" not in detail
+
+
+def test_same_condition_and_unparsable_condition(tmp_path: Path) -> None:
+    head = load_snapshot(where_run(tmp_path / "h", WHERE_OLD))
+    base = load_snapshot(where_run(tmp_path / "b", WHERE_OLD))
+    assert usage_changes(head, base, None) == []
+    head = load_snapshot(where_run(tmp_path / "h2", "status IN ((("))
+    changes = usage_changes(head, base, None)
+    assert {c.change for _, c in changes} == {"changed"}  # whole text compared
+
+
+def test_changed_filter_explains_changed_values(tmp_path: Path) -> None:
+    head = where_run(tmp_path / "head", WHERE_NEW)
+    base = where_run(tmp_path / "base", WHERE_OLD)
+    diff = repo(tmp_path)
+    result = CliRunner().invoke(app, [*diff, "--arche", str(head), "--arche-base", str(base)])
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith("rows with changed values"))
+    assert "likely models/orders.sql:6 (changed: filter orders.created_at" in lines[at + 1]
+    no_base = CliRunner().invoke(app, [*diff, "--arche", str(head), "--format", "json"])
+    assert "changed_rows" not in json.loads(no_base.output)["likely_causes"]["rows"]
