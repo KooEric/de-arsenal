@@ -1,3 +1,24 @@
+# v1.4.0 마이너 릴리스 절차
+
+Libra가 `CREATE TABLE|VIEW ... AS SELECT`, `INSERT INTO ... SELECT` 형태의 모델 파일을 비교하고(안의 쿼리만 실행),
+arche 실행 결과가 있으면 같은 컬럼을 읽지만 내용이 바뀐 필터·조인 조건을 `changed`(이전 -> 이후)로 짚는다. 합계
+옆에 증감을 보여 준다(#130). 에이전트 벤치마크 결과를 README에 적었다(#131). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: libra에 받아들이는 입력과 출력 항목이 더해지고 기존 것은 그대로다. 패키지를 함께 올리는 규칙에
+따라 교차 핀을 `>=1.4,<1.5`로 옮긴다. 신규 PyPI 프로젝트 없음. Action의 libra 기본 범위(`>=1.1.0,<2`)가 이미
+1.4.0을 받으므로 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.4.0", 산출물 32개.
+3. 태그 `v1.4.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.4.0` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.4.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.4.0으로)
+   - [ ] `CREATE TABLE x AS SELECT ...` 모델 파일로 `libra diff --git HEAD~1`이 돈다.
+   - [ ] `--arche/--arche-base`를 주면 바뀐 필터가 `changed:`로 나온다(arche 1.7.0 이상 실행 결과).
+
+---
+
 # v1.3.0 마이너 릴리스 절차
 
 Augur가 Cloudflare Workers AI 모델을 게이트웨이로 부른다(`--provider workers-ai`, #126). `augur eval`·`ask`가
