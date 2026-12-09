@@ -219,6 +219,13 @@ A worked example, a JOIN that passed CI and made revenue five times bigger, with
 Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-revenue/) and
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
+When an agent checks the change, Libra also saves tokens. In the fons benchmark, an agent
+asked what five model changes did to their results (one was a refactor that changes nothing)
+got 15/15 both ways; with one `libra diff` call on a fons source plus arche's changed lines
+it used 29% fewer input tokens and cost 32% less than an agent writing its own queries with
+`sqlite3` and `git`, and it never touched the database directly. Numbers and runs:
+[KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+
 ## Describe it to an agent
 
 > Combine the Excel files in this folder into one table and remove the duplicates.

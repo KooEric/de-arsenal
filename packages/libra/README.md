@@ -191,6 +191,16 @@ Credentials come from environment variables only and never appear in output or e
 - Each comparison runs a handful of aggregate queries over both results. On large tables,
   use `--where` to limit what is scanned.
 
+## Used by an agent
+
+An agent can check a change with one call: `libra diff MODEL.sql --git HEAD~1 --source <fons
+source> --key ... --arche <head run> --arche-base <base run>`. In the fons benchmark
+([bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra),
+Claude Sonnet, 5 model changes, 3 runs each), an agent whose shell could run only `libra`,
+`git` and `cat` got 15/15 with 9,006 median input tokens, 3 turns and $0.122 for all 15 runs.
+An agent with `sqlite3` and `git` writing its own before/after queries also got 15/15, with
+12,714 tokens, 4 turns and $0.179. The changes were small and the data local.
+
 ## Tested on real data
 
 **Databricks Free Edition, serverless SQL warehouse, 2026-12-04.** The old query read
