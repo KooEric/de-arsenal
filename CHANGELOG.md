@@ -17,6 +17,8 @@ Before 1.0.0, the minor was the breaking axis.
 
 - Dataset preview now reports both conflicting rows when a repeated Parquet key has
   nanosecond precision. Previously the conflict lookup could fail with a Python traceback.
+  Repeated keys are now counted, identical repeats suggest `--distinct`, and conflicting
+  repeats show an example pair. Thanks @Tejaa11 (#114).
 
 ## [1.4.0] - 2026-12-09
 
@@ -104,6 +106,11 @@ Before 1.0.0, the minor was the breaking axis.
   written by `pugio profile --normalize` when a file is cp949 or not comma-delimited. Before, an
   agent given Korean Excel exports reached `arsenal dataset`, which reads only UTF-8, and fell back
   to converting the files itself. It also says `--key` refuses a column that repeats across files.
+
+### Fixed
+
+- libra: the Markdown report's table header names its columns, `Measure` and `Change`, instead
+  of leaving them blank. Thanks @MarioZhang420 (#112).
 
 ## [1.0.3] - 2026-12-07
 
