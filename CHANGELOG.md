@@ -13,6 +13,17 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `libra diff` accepts model files that build a table from one query (`CREATE TABLE|VIEW ...
+  AS SELECT`, `INSERT INTO ... SELECT`): only the query runs, the table is never created.
+- `libra diff --arche/--arche-base`: a filter or JOIN condition whose text changed while it
+  reads the same column is shown as `changed` (old -> new condition), next to keys that
+  appeared or disappeared and next to rows whose values changed. Needs arche runs that record
+  condition text (arche after 1.6.0).
+- Column totals in the libra report show their change, e.g. `total 4,352,151.30 ->
+  4,665,494.62 (+313,343.32)`.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added
