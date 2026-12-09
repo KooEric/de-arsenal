@@ -13,6 +13,11 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dataset preview now reports both conflicting rows when a repeated Parquet key has
+  nanosecond precision. Previously the conflict lookup could fail with a Python traceback.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added
