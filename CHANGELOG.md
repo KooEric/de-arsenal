@@ -13,6 +13,19 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+### Added
+
+- `libra diff --engine sqlite --database FILE` runs both queries in SQLite itself, read-only
+  (`mode=ro`, `PRAGMA query_only`). SQL written for SQLite or a local copy of Cloudflare D1
+  (`julianday()`, `date(x, '-7 days')`, `'weekday 0'`) can now be checked; through DuckDB it
+  failed on those functions. A column's type is the type of its first non-NULL value.
+
+### Fixed
+
+- `libra diff` without `--key` now lists each column whose total changed
+  (`m_signed_up  total 82 -> 72 (-10)`). Before, a one-row summary such as a funnel showed
+  only `rows 1 -> 1` in text and Markdown, though the JSON had the totals.
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

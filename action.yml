@@ -22,11 +22,11 @@ inputs:
     description: Column that identifies a row. Comma-separate a composite key.
     required: false
   engine:
-    description: duckdb, databricks or snowflake. Warehouse credentials come from the step's env, as for the CLI.
+    description: duckdb, sqlite, databricks or snowflake. Warehouse credentials come from the step's env, as for the CLI.
     required: false
     default: duckdb
   database:
-    description: DuckDB database file, opened read-only.
+    description: DuckDB or SQLite database file, opened read-only.
     required: false
   where:
     description: Condition applied to both results, to limit cost.
