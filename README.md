@@ -1,3 +1,5 @@
+<img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
+
 # DE Arsenal
 
 **Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**

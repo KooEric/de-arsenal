@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/KooEric/de-arsenal/main/docs/assets/libra-icon.svg" width="64" height="64" alt="Libra icon">
+
 # Libra (`de-libra`)
 
 > The scales. Weigh what the old SQL and the new SQL produce, before you trust the change.
