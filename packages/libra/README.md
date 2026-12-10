@@ -13,6 +13,8 @@ numeric totals, and added, removed or retyped columns.
 Only aggregates come back. No row leaves the warehouse, so there is nothing to sample,
 cache or translate: Databricks SQL runs on Databricks, Snowflake SQL on Snowflake.
 
+![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](https://raw.githubusercontent.com/KooEric/de-arsenal/main/docs/assets/libra-diff.gif)
+
 ```bash
 pip install 'de-libra[databricks]'      # or [snowflake]; DuckDB needs no extra
 

@@ -154,6 +154,10 @@ AI 어시스턴트가 JOIN이나 `SUM`을 고치면, 테스트는 통과해도 �
 둘 다 돌리고, 집계된 차이만 가져온다. 행 수, 중복 키, 컬럼별로 값이 바뀐 건수 같은 것들이다.
 기본 설정에서는 원본 행이 웨어하우스 밖으로 나오지 않는다.
 
+![git diff로 TPC-H 매출 모델에서 필터 한 줄을 지운 뒤 libra diff를 실행: 행 수는 9,978로 같고 중복 키도 없지만 4,402행의 값이 바뀌었고 매출은 393,546,450.91 늘었으며, 9번째 줄에서 지운 필터를 원인 후보로 짚는다](docs/assets/libra-diff.gif)
+
+이 실행을 따라가는 글: [Libra: SQL을 바꾸면 결과가 어떻게 달라지는지 머지 전에 확인하기](https://kooeric.github.io/ko/projects/de-arsenal/blog/libra-check-sql-change/)
+
 ```bash
 uv tool install de-libra
 libra diff --before old.sql --after new.sql --key o_orderkey --engine databricks
