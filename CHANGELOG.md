@@ -22,6 +22,7 @@ Documentation only. No code, command, option or output changed.
 - The README (EN, KO) and the Libra README show a recording of a real `libra diff` run on
   TPC-H, with a link to a walkthrough post (#137). The Libra README uses an absolute image
   URL, so the recording also shows on PyPI.
+- The README (EN, KO) and the Libra README show the DE Arsenal and Libra icons (#138).
 
 ## [1.5.0] - 2026-12-10
 
