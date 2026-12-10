@@ -8,10 +8,12 @@ commands, options, spec fields, exit codes, storage formats and state files
 change incompatibly only in a new major version. Packages marked
 experimental (Pilum, Vigil, Libra) are outside that promise until they say
 otherwise. Every internal dependency is pinned to the current minor
-(`>=1.4,<1.5`), so all packages are installed and upgraded together.
+(`>=1.5,<1.6`), so all packages are installed and upgraded together.
 Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
+
+## [1.5.0] - 2026-12-10
 
 ### Added
 

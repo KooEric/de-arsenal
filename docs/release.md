@@ -1,3 +1,24 @@
+# v1.5.0 마이너 릴리스 절차
+
+Libra가 `--engine sqlite --database FILE`로 두 쿼리를 SQLite 안에서 읽기 전용으로 돌린다. SQLite나 Cloudflare D1
+로컬 사본용 SQL(`julianday()`, `date(x, '-7 days')`)을 그대로 검사할 수 있다. `--key` 없이도 합계가 바뀐 컬럼을
+보여 준다(#133). 데이터셋 미리보기의 반복 키 설명(#114, @Tejaa11). 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**minor인 이유**: libra에 엔진 하나와 출력 항목이 더해지고 기존 것은 그대로다. 패키지를 함께 올리는 규칙에
+따라 교차 핀을 `>=1.5,<1.6`으로 옮긴다. 신규 PyPI 프로젝트 없음. Action의 libra 기본 범위(`>=1.1.0,<2`)가 이미
+1.5.0을 받으므로 그대로 둔다.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.5.0", 산출물 32개.
+3. 태그 `v1.5.0` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.5.0` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.5.0/json`이 모두 `200`.
+5. 수동 점검 (PyPI에서 설치한 1.5.0으로)
+   - [ ] SQLite 파일과 `julianday()`를 쓰는 모델로 `libra diff --engine sqlite --database FILE --git HEAD~1`이 돈다.
+   - [ ] `--key` 없는 한 줄 요약 쿼리에서 바뀐 컬럼 합계가 텍스트 출력에 나온다.
+
+---
+
 # v1.4.0 마이너 릴리스 절차
 
 Libra가 `CREATE TABLE|VIEW ... AS SELECT`, `INSERT INTO ... SELECT` 형태의 모델 파일을 비교하고(안의 쿼리만 실행),
