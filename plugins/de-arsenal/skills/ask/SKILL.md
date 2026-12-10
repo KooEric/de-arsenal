@@ -26,8 +26,9 @@ arsenal query "SELECT status, count(*) FROM './data/clean/*.parquet' GROUP BY 1"
 `***`. Read it for the things that change an answer: the date range actually
 present, NULLs in the column being summed, a status column with a "cancelled"
 value. Raw rows go through `arsenal peek` only; `arsenal query` is for
-aggregates (`count`, `sum`, `GROUP BY`). Never ask peek to reveal masked values:
-that switch is for a person at their own terminal, not for you.
+aggregates (`count`, `sum`, `GROUP BY`). Leave masked values masked:
+do not use peek's option that shows them. A person who needs the raw values can
+run it at their own terminal.
 
 Where the data is:
 

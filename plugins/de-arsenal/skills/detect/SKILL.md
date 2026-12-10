@@ -22,12 +22,12 @@ arsenal init cloudtrail-detect --dest <dir>
 ```
 
 `<dir>` is a new directory. Inside it, `arsenal run` works on the bundled
-synthetic sample in `input/sample.jsonl`. For real logs, delete that sample first
+synthetic sample in `input/sample.jsonl`. For real logs, move that sample out first
 (the collect step reads every `input/*.jsonl`, so it would mix into the alerts),
 then unpack CloudTrail's `*.json.gz` into the same folder:
 
 ```bash
-rm input/sample.jsonl
+mv input/sample.jsonl sample.jsonl.bak
 vigil unpack <cloudtrail-folder> --out input/ct.jsonl
 arsenal check && arsenal run
 ```
