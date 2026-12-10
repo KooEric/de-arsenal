@@ -1,3 +1,21 @@
+# v1.5.1 패치 릴리스 절차
+
+문서만 바뀐 패치 릴리스다. README(EN, KO)와 Libra README에 실제 `libra diff` 실행 화면 GIF를 넣었고(#137), 프로젝트 아이콘을 달았다(#138). Libra
+README는 절대 URL을 써서 PyPI 페이지에도 이미지가 보인다. 코드·명령·옵션·출력은 그대로다. 내역은 [CHANGELOG](../CHANGELOG.md).
+
+**patch인 이유**: 동작이 바뀌지 않는다. 교차 핀(`>=1.5,<1.6`)은 그대로 두고 16개 패키지 버전만 1.5.1로 올린다.
+신규 PyPI 프로젝트 없음.
+
+1. 이 PR CI green → `main` 머지
+2. `main`에서 검증: 아래 1.0.0 절차의 2번과 같다. 기대값은 "16 packages at v1.5.1", 산출물 32개.
+3. 태그 `v1.5.1` 게시: GitHub 웹 Releases → Draft a new release → 태그 `v1.5.1` 새로 만들기, target `main`
+   → Generate release notes → Publish
+4. 게시 확인: 16개 패키지의 `https://pypi.org/pypi/<name>/1.5.1/json`이 모두 `200`.
+5. 수동 점검
+   - [ ] https://pypi.org/project/de-libra/ 에서 아이콘과 GIF가 보인다.
+
+---
+
 # v1.5.0 마이너 릴리스 절차
 
 Libra가 SQLite 엔진(`--engine sqlite --database FILE`)으로 두 쿼리를 SQLite 안에서 읽기 전용으로 실행한다. SQLite나
