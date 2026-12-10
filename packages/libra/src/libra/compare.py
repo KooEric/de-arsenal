@@ -164,7 +164,7 @@ class Builder:
 
     def double(self, expr: str) -> str:
         """CAST to a double; Redshift spells the type DOUBLE PRECISION."""
-        kind = "DOUBLE PRECISION" if self.dialect == "redshift" else "DOUBLE"
+        kind = {"redshift": "DOUBLE PRECISION", "sqlite": "REAL"}.get(self.dialect, "DOUBLE")
         return f"CAST({expr} AS {kind})"
 
     def approx_distinct(self, expr: str) -> str:
@@ -172,6 +172,8 @@ class Builder:
             return f"APPROXIMATE COUNT(DISTINCT {expr})"
         if self.dialect in ("trino", "presto"):
             return f"APPROX_DISTINCT({expr})"
+        if self.dialect == "sqlite":  # no approximate count; exact is cheap at SQLite sizes
+            return f"COUNT(DISTINCT {expr})"
         return f"APPROX_COUNT_DISTINCT({expr})"
 
     def differs(self, a: str, b: str) -> str:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import warnings
@@ -94,6 +95,58 @@ class DuckDBEngine:
 
     def close(self) -> None:
         self._db.close()
+
+
+class SQLiteEngine:
+    """A SQLite file (or a local copy of Cloudflare D1), queried in SQLite's own dialect.
+
+    The file opens read-only (``mode=ro`` plus ``PRAGMA query_only``). SQLite keeps a type
+    per value, not per column, so a column's type is the type of its first non-NULL value.
+    """
+
+    dialect = "sqlite"
+    verified = True
+
+    def __init__(self, database: str, timeout: int = DEFAULT_TIMEOUT_SECONDS) -> None:
+        if not Path(database).is_file():
+            raise FatalError(f"SQLite database not found: {database}")
+        try:
+            uri = Path(database).resolve().as_uri() + "?mode=ro"
+            self._db = sqlite3.connect(uri, uri=True, timeout=timeout)
+            self._db.execute("PRAGMA query_only = ON")
+        except sqlite3.Error as e:
+            raise _wrap(e) from e
+
+    def rows(self, sql: str) -> list[tuple[Any, ...]]:
+        try:
+            return [tuple(r) for r in self._db.execute(sql).fetchall()]
+        except sqlite3.Error as e:
+            raise _wrap(e) from e
+
+    def columns(self, sql: str) -> list[Column]:
+        try:
+            cursor = self._db.execute(f"SELECT * FROM ({sql}) libra_schema LIMIT 0")
+        except sqlite3.Error as e:
+            raise _wrap(e) from e
+        names = [str(d[0]) for d in cursor.description or []]
+        if not names:
+            return []
+        probes = ", ".join(
+            f"(SELECT typeof({_quote(n)}) FROM libra_schema WHERE {_quote(n)} IS NOT NULL LIMIT 1)"
+            for n in names
+        )
+        (types,) = self.rows(f"WITH libra_schema AS ({sql}) SELECT {probes}")
+        mapped = {"integer": "BIGINT", "real": "DOUBLE", "text": "VARCHAR", "blob": "BLOB"}
+        return [
+            Column(n, mapped.get(t or "", "VARCHAR")) for n, t in zip(names, types, strict=True)
+        ]
+
+    def close(self) -> None:
+        self._db.close()
+
+
+def _quote(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
 
 
 class _DbApiEngine:
@@ -314,7 +367,7 @@ class PrestoEngine(TrinoEngine):
     extra = "presto"
 
 
-ENGINES = ("duckdb", "databricks", "snowflake")
+ENGINES = ("duckdb", "sqlite", "databricks", "snowflake")
 
 # fons kind -> DuckDB extension that attaches it. duckdb files need none.
 _FONS_EXTENSIONS = {"postgres": "postgres", "mysql": "mysql", "sqlite": "sqlite"}
@@ -433,8 +486,12 @@ def connect(name: str, database: str | None, timeout: int, source: str | None = 
         return _fons_engine(source, timeout)
     if name == "duckdb":
         return DuckDBEngine(database or ":memory:")
+    if name == "sqlite":
+        if database is None:
+            raise FatalError("--engine sqlite needs --database FILE")
+        return SQLiteEngine(database, timeout)
     if database is not None:
-        raise FatalError("--database applies to --engine duckdb only")
+        raise FatalError("--database applies to --engine duckdb and sqlite only")
     if name == "databricks":
         return DatabricksEngine(timeout)
     if name == "snowflake":

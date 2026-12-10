@@ -31,6 +31,7 @@ EXIT_TOOL_ERROR = 2
 
 class Engine(StrEnum):
     duckdb = "duckdb"
+    sqlite = "sqlite"
     databricks = "databricks"
     snowflake = "snowflake"
 
@@ -73,7 +74,7 @@ def diff(
         Engine.duckdb
     ),
     database: Annotated[
-        str | None, typer.Option("--database", help="DuckDB database file (read-only).")
+        str | None, typer.Option("--database", help="DuckDB or SQLite database file (read-only).")
     ] = None,
     source: Annotated[
         str | None,

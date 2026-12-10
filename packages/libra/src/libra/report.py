@@ -126,6 +126,15 @@ def lines(report: Report) -> list[tuple[str, str]]:
                 out += _causes(report, "columns", name)
         for name in report.changes["not_compared"]:
             out.append((f"  {name}", "type changed, values not compared"))
+    else:
+        # No key: rows cannot be paired, but each column's total still shows what moved
+        # (for a one-row summary such as a funnel, that is the whole answer).
+        for name, old_col in b.columns.items():
+            new_col = a.columns.get(name)
+            old, new = old_col.get("sum"), (new_col or {}).get("sum")
+            if old is not None and new is not None and _delta(old, new):
+                out.append((f"  {name}", f"total {_n(old)} -> {_n(new)}{_delta(old, new)}"))
+                out += _causes(report, "columns", name)
     out += _contract_lines(report)
     for column in report.schema["added"]:
         out.append(("column added", f"{column['name']} ({column['type']})"))

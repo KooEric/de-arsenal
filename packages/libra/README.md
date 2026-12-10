@@ -24,9 +24,9 @@ libra diff --before old.sql --after new.sql --key order_id --database warehouse.
 |---|---|
 | `SQL --git REF` | Compare a file with its version at a git ref |
 | `--before A --after B` | Compare two files |
-| `--key COL` | Match rows on this column (repeat for a composite key). Without it only per-side profiles and the schema are compared |
-| `--engine duckdb\|databricks\|snowflake` | Where both queries run. Default `duckdb` |
-| `--database PATH` | DuckDB file, opened read-only |
+| `--key COL` | Match rows on this column (repeat for a composite key). Without it only per-side profiles, column totals and the schema are compared |
+| `--engine duckdb\|sqlite\|databricks\|snowflake` | Where both queries run. Default `duckdb`. `sqlite` runs SQLite's own SQL (a local copy of Cloudflare D1, for example) |
+| `--database PATH` | DuckDB or SQLite file, opened read-only |
 | `--where COND` | Apply a condition to both results, to limit the cost |
 | `--fail-on 'dup_keys>0'` | Exit 1 when a condition holds. Repeatable, or comma-separated |
 | `--format text\|json\|markdown` | Markdown suits a pull request comment; JSON suits an agent |
@@ -149,7 +149,7 @@ jobs:
 | `git-ref` | `origin/<base branch>` | Ref to compare `sql` against |
 | `before`, `after` | | Two files, instead of `sql` |
 | `key` | | Key column; comma-separate a composite key |
-| `engine` | `duckdb` | `duckdb`, `databricks` or `snowflake` |
+| `engine` | `duckdb` | `duckdb`, `sqlite`, `databricks` or `snowflake` |
 | `database`, `where`, `contract`, `fail-on` | | As the CLI options of the same name |
 | `comment` | `true` | Comment on the PR; the job summary is always written |
 | `version` | `>=1.1.0,<2` | de-libra version specifier |
