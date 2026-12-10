@@ -163,6 +163,10 @@ When an AI assistant edits a JOIN or a `SUM`, the tests can pass while the numbe
 **inside your warehouse** and brings back only aggregate differences: row counts, duplicate
 keys, and how many values changed in each column. No raw rows leave the warehouse by default.
 
+![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](docs/assets/libra-diff.gif)
+
+A walkthrough of this run: [Libra: see what a SQL change does to the result before you merge it](https://kooeric.github.io/projects/de-arsenal/blog/libra-check-sql-change/).
+
 ```bash
 uv tool install de-libra
 libra diff --before old.sql --after new.sql --key o_orderkey --engine databricks
