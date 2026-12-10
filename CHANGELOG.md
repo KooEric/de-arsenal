@@ -13,6 +13,16 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-10
+
+Documentation only. No code, command, option or output changed.
+
+### Documentation
+
+- The README (EN, KO) and the Libra README show a recording of a real `libra diff` run on
+  TPC-H, with a link to a walkthrough post (#137). The Libra README uses an absolute image
+  URL, so the recording also shows on PyPI.
+
 ## [1.5.0] - 2026-12-10
 
 ### Added

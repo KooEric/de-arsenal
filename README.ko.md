@@ -201,7 +201,7 @@ push 때 같은 댓글을 고친다.
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.5.0
+- uses: KooEric/de-arsenal@v1.5.1
   with:
     sql: models/orders.sql
     key: o_orderkey

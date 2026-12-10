@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the base branch's version of the SQL file
-      - uses: KooEric/de-arsenal@v1.5.0
+      - uses: KooEric/de-arsenal@v1.5.1
         with:
           sql: models/orders.sql # compared with origin/<base branch>
           key: o_orderkey
