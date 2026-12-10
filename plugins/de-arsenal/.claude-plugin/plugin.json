@@ -3,7 +3,7 @@
   "displayName": "DE Arsenal",
   "description": "Build and run data pipelines on one machine by describing what you want: files, APIs and databases in, clean tables out. Uses the DE Arsenal CLI.",
   "icon": "./.claude-plugin/icon.png",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": {
     "name": "KooEric"
   },
