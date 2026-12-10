@@ -1,3 +1,5 @@
+<img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
+
 # DE Arsenal
 
 **중간에 죽여도 이어서 돌고, AI가 고친 SQL까지 발행 전에 확인하는 데이터 파이프라인.**
