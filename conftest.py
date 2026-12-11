@@ -56,6 +56,28 @@ def require_docker() -> None:
         pytest.skip("Docker daemon not available")
 
 
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """On GitHub Actions, name each failed test in an annotation.
+
+    Without this the run page and the notification mail only say
+    "Process completed with exit code 1", and the cause is in the job log.
+    """
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for outcome in ("failed", "error"):
+        for report in terminalreporter.stats.get(outcome, []):
+            nodeid = getattr(report, "nodeid", "")
+            if not nodeid:
+                continue
+            crash = getattr(getattr(report, "longrepr", None), "reprcrash", None)
+            reason = str(getattr(crash, "message", "")).splitlines()[:1]
+            detail = (reason[0] if reason else "")[:300].replace("%", "%25")
+            title = (
+                f"{outcome}: {nodeid}".replace("%", "%25").replace(",", "%2C").replace("::", ": ")
+            )
+            print(f"::error title={title}::{detail or nodeid}")
+
+
 POSTGRES_URL_ENV = "ARSENAL_TEST_POSTGRES_URL"
 
 
