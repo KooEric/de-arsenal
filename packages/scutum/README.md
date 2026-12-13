@@ -31,4 +31,4 @@ over. On Windows, and for an owner on another host, a lock left behind by a kill
 has to be removed by hand.
 
 The distribution is `de-scutum`; the import name is `scutum`.
-Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme).
+Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme).

@@ -1,8 +1,8 @@
-<a href="https://kooeric.github.io/ko/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
+<a href="https://kooeric.github.io/ko/meerkatia/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
-[설치](https://kooeric.github.io/ko/#install) · [통합 데모](https://kooeric.github.io/ko/#demo) · [사용 가이드](https://kooeric.github.io/ko/projects/de-arsenal/)
+[설치](https://kooeric.github.io/ko/meerkatia/#install) · [통합 데모](https://kooeric.github.io/ko/meerkatia/#demo) · [사용 가이드](https://kooeric.github.io/ko/projects/de-arsenal/)
 
-<img src="docs/assets/meerkatia.webp" width="128" height="128" alt="Meerkatia · 공방 · 공방장">
+<img src="docs/assets/meerkatia.webp" width="160" height="160" alt="Meerkatia · 공방 · 공방장">
 
 # DE Arsenal
 
@@ -16,7 +16,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/de-arsenal?label=de-arsenal)](https://pypi.org/project/de-arsenal/)
 [![Python](https://img.shields.io/pypi/pyversions/de-arsenal)](https://pypi.org/project/de-arsenal/)
-[![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
+[![CI](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 ![API 80페이지를 받다가 kill -9로 죽인 뒤 같은 명령을 다시 실행: 30페이지는 건너뛰고 50페이지를 받아 80,000행, 중복 ID 없음](docs/assets/kill-rerun.gif)
@@ -61,14 +61,14 @@ Python 3.11 이상과 별도 CLI가 필요하다. 터미널에서 `arsenal --ver
 **Claude Code**
 
 ```text
-/plugin marketplace add KooEric/de-arsenal
+/plugin marketplace add Meerkatia/de-arsenal
 /plugin install de-arsenal@de-arsenal
 ```
 
 **Codex**
 
 ```text
-$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal
+$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal
 ```
 
 Codex를 재시작한다. 두 에이전트 모두 다음과 같이 요청할 수 있다.
@@ -110,7 +110,7 @@ sink별·도구별로 무엇을 보장하고 무엇을 보장하지 않는지는
 
 ## 제품군: AI가 바꾼 코드와 데이터를, 믿기 전에 확인한다
 
-DE Arsenal과 [arche](https://github.com/KooEric/arche)는 하나의 생각으로 묶여 있다. **AI가 바꾼
+DE Arsenal과 [arche](https://github.com/Meerkatia/arche)는 하나의 생각으로 묶여 있다. **AI가 바꾼
 코드와 데이터를, 믿기 전에 확인한다.**
 
 | 질문 | 도구 |
@@ -222,7 +222,7 @@ push 때 같은 댓글을 고친다.
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.5.1
+- uses: Meerkatia/de-arsenal@v1.5.1
   with:
     sql: models/orders.sql
     key: o_orderkey
@@ -235,7 +235,7 @@ CI는 통과했지만 매출을 다섯 배로 부풀린 JOIN을 Action이 잡아
 [글](https://kooeric.github.io/ko/join-five-times-revenue/),
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
-에이전트가 변경을 확인할 때도 Libra를 쓰면 토큰이 덜 듭니다. fons 벤치마크에서 모델 변경 5건(결과가 바뀌지 않는 리팩터링 1건 포함)이 결과를 어떻게 바꾸는지 물었더니, 두 방법 모두 15/15를 맞혔습니다. fons 소스에서 `libra diff`를 한 번 호출하고 arche가 짚은 줄을 받은 에이전트는, `sqlite3`와 `git`으로 쿼리를 직접 짠 에이전트보다 입력 토큰이 29%, 비용이 32% 적었고 DB에 직접 접근하지도 않았습니다. 숫자와 실행 기록: [KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+에이전트가 변경을 확인할 때도 Libra를 쓰면 토큰이 덜 듭니다. fons 벤치마크에서 모델 변경 5건(결과가 바뀌지 않는 리팩터링 1건 포함)이 결과를 어떻게 바꾸는지 물었더니, 두 방법 모두 15/15를 맞혔습니다. fons 소스에서 `libra diff`를 한 번 호출하고 arche가 짚은 줄을 받은 에이전트는, `sqlite3`와 `git`으로 쿼리를 직접 짠 에이전트보다 입력 토큰이 29%, 비용이 32% 적었고 DB에 직접 접근하지도 않았습니다. 숫자와 실행 기록: [Meerkatia/fons bench/tokens](https://github.com/Meerkatia/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
 
 ## 에이전트에게 말로 시키기
 
@@ -252,8 +252,8 @@ YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무
 | 어디서 | 입력할 것 |
 |---|---|
 | 터미널 (CLI) | `uv tool install de-arsenal` (또는 `pip install de-arsenal`) |
-| Claude Code | `/plugin marketplace add KooEric/de-arsenal` 다음 `/plugin install de-arsenal@de-arsenal` |
-| Codex | `$skill-installer https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
+| Claude Code | `/plugin marketplace add Meerkatia/de-arsenal` 다음 `/plugin install de-arsenal@de-arsenal` |
+| Codex | `$skill-installer https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
 
 그다음 데이터가 있는 폴더에서 새 세션을 열고 하고 싶은 일을 말하면 된다. 예:
 
@@ -453,7 +453,7 @@ Ballista는 Kubernetes 클러스터, 객체 스토리지, Iceberg 카탈로그�
 ## 기여하기
 
 버그 수정, 테스트, 문서 기여를 환영한다.
-[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue)부터 시작하고,
+[`good first issue`](https://github.com/Meerkatia/de-arsenal/labels/good%20first%20issue)부터 시작하고,
 개발 환경·검사·리뷰 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)(영어)에 있다. 이슈와 PR은 한국어로
 써도 된다. 쓸모가 있었다면 스타를 눌러 주면 다른 사람이 찾는 데 도움이 된다.
 

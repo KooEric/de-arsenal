@@ -19,4 +19,4 @@ the reasons. `summarize_runs` counts runs by status and reports the last success
 duration. All three are pure functions over values you pass in.
 
 The distribution is `de-scorpio`; the import name is `scorpio`.
-Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme).
+Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme).

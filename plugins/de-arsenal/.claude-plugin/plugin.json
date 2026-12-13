@@ -7,11 +7,11 @@
   "author": {
     "name": "KooEric"
   },
-  "homepage": "https://github.com/KooEric/de-arsenal",
-  "repository": "https://github.com/KooEric/de-arsenal",
+  "homepage": "https://github.com/Meerkatia/de-arsenal",
+  "repository": "https://github.com/Meerkatia/de-arsenal",
   "license": "Apache-2.0",
-  "supportUrl": "https://github.com/KooEric/de-arsenal/issues",
-  "documentationUrl": "https://github.com/KooEric/de-arsenal#documentation",
+  "supportUrl": "https://github.com/Meerkatia/de-arsenal/issues",
+  "documentationUrl": "https://github.com/Meerkatia/de-arsenal#documentation",
   "keywords": [
     "data-engineering",
     "etl",
@@ -22,5 +22,5 @@
     "sql",
     "data-quality"
   ],
-  "privacyPolicyUrl": "https://github.com/KooEric/de-arsenal/tree/main/plugins/de-arsenal#where-data-goes"
+  "privacyPolicyUrl": "https://github.com/Meerkatia/de-arsenal/tree/main/plugins/de-arsenal#where-data-goes"
 }

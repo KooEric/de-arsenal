@@ -20,6 +20,6 @@ store.mark_done(unit.unit_id, row_count=100, byte_count=8192)
 store.close()
 ```
 
-- State model and idempotency (Korean): [docs/02-architecture.md](https://github.com/KooEric/de-arsenal/blob/main/docs/02-architecture.md)
-- Guarantees and limits: [docs/08-limits.md](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md)
-- Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme)
+- State model and idempotency (Korean): [docs/02-architecture.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/02-architecture.md)
+- Guarantees and limits: [docs/08-limits.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md)
+- Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme)

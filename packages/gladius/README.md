@@ -28,7 +28,7 @@ gladius query "SELECT count(*) FROM './data/issues_clean/*.parquet'"
 
 The distribution is `de-gladius`; the import name and the command are `gladius`.
 
-- Every YAML field: [docs/reference](https://github.com/KooEric/de-arsenal/blob/main/docs/reference)
-- What a single node handles, with measurements: [docs/08-limits.md](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md),
-  [benchmarks/RESULTS.md](https://github.com/KooEric/de-arsenal/blob/main/benchmarks/RESULTS.md)
-- Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme)
+- Every YAML field: [docs/reference](https://github.com/Meerkatia/de-arsenal/blob/main/docs/reference)
+- What a single node handles, with measurements: [docs/08-limits.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md),
+  [benchmarks/RESULTS.md](https://github.com/Meerkatia/de-arsenal/blob/main/benchmarks/RESULTS.md)
+- Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme)

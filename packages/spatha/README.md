@@ -24,4 +24,4 @@ completed = workflow.run_ready(lambda task: print(f"run {task.name}"), signals={
 - The order of runnable tasks is deterministic.
 - An optional file lock per task keeps two processes from running the same task at once.
 
-Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme).
+Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme).

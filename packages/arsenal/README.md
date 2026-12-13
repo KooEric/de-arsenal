@@ -7,9 +7,9 @@ shows what a new batch would change before it replaces anything. A run killed ha
 up where it stopped without duplicating a row. Pipelines are YAML files on one machine; there
 is no server to run.
 
-[GitHub](https://github.com/KooEric/de-arsenal) ·
-[한국어 README](https://github.com/KooEric/de-arsenal/blob/main/README.ko.md) ·
-[Changelog](https://github.com/KooEric/de-arsenal/blob/main/CHANGELOG.md)
+[GitHub](https://github.com/Meerkatia/de-arsenal) ·
+[한국어 README](https://github.com/Meerkatia/de-arsenal/blob/main/README.ko.md) ·
+[Changelog](https://github.com/Meerkatia/de-arsenal/blob/main/CHANGELOG.md)
 
 ## Try it in a minute
 
@@ -56,14 +56,14 @@ PATH.
 
 ## Part of a family
 
-DE Arsenal and [arche](https://github.com/KooEric/arche) share one idea: **check what AI
+DE Arsenal and [arche](https://github.com/Meerkatia/arche) share one idea: **check what AI
 changed in your code and data before you trust it.** arche maps where a code change reaches,
 `de-libra` measures how much a SQL change moved the result data inside your warehouse, and
 `de-arsenal` publishes only what you reviewed.
 
 ## Documentation
 
-- [Full README](https://github.com/KooEric/de-arsenal#readme): every tool, install extras,
+- [Full README](https://github.com/Meerkatia/de-arsenal#readme): every tool, install extras,
   security model, results on real data
-- [Guarantees and limits](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md)
-- [Agent skills for Claude Code, Codex and Cursor](https://github.com/KooEric/de-arsenal/blob/main/plugins/de-arsenal/README.md)
+- [Guarantees and limits](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md)
+- [Agent skills for Claude Code, Codex and Cursor](https://github.com/Meerkatia/de-arsenal/blob/main/plugins/de-arsenal/README.md)

@@ -1,8 +1,8 @@
-<a href="https://kooeric.github.io/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
+<a href="https://kooeric.github.io/meerkatia/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
-[Install](https://kooeric.github.io/#install) · [Demo](https://kooeric.github.io/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
+[Install](https://kooeric.github.io/meerkatia/#install) · [Demo](https://kooeric.github.io/meerkatia/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
 
-<img src="docs/assets/meerkatia.webp" width="128" height="128" alt="Meerkatia · Workshop · Craftsperson">
+<img src="docs/assets/meerkatia.webp" width="160" height="160" alt="Meerkatia · Workshop · Craftsperson">
 
 # DE Arsenal
 
@@ -17,7 +17,7 @@ is no server to run.
 
 [![PyPI](https://img.shields.io/pypi/v/de-arsenal?label=de-arsenal)](https://pypi.org/project/de-arsenal/)
 [![Python](https://img.shields.io/pypi/pyversions/de-arsenal)](https://pypi.org/project/de-arsenal/)
-[![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
+[![CI](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 ![pugio run killed with kill -9 halfway through 80 API pages, then the same command: 30 pages skipped, 50 written, 80,000 rows and 80,000 distinct ids](docs/assets/kill-rerun.gif)
@@ -64,14 +64,14 @@ run `uv tool update-shell` and reopen the terminal.
 **Claude Code**
 
 ```text
-/plugin marketplace add KooEric/de-arsenal
+/plugin marketplace add Meerkatia/de-arsenal
 /plugin install de-arsenal@de-arsenal
 ```
 
 **Codex**
 
 ```text
-$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal
+$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal
 ```
 
 Restart Codex after installation. Try either prompt in your agent.
@@ -116,7 +116,7 @@ All of them write ordinary files in the working directory: specs, output and boo
 
 ## Part of a family: check what AI changed before you trust it
 
-DE Arsenal and [arche](https://github.com/KooEric/arche) are built around one idea: **check
+DE Arsenal and [arche](https://github.com/Meerkatia/arche) are built around one idea: **check
 what AI changed in your code and data before you trust it.**
 
 | Question | Tool |
@@ -232,7 +232,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.5.1
+- uses: Meerkatia/de-arsenal@v1.5.1
   with:
     sql: models/orders.sql
     key: o_orderkey
@@ -250,7 +250,7 @@ asked what five model changes did to their results (one was a refactor that chan
 got 15/15 both ways; with one `libra diff` call on a fons source plus arche's changed lines
 it used 29% fewer input tokens and cost 32% less than an agent writing its own queries with
 `sqlite3` and `git`, and it never touched the database directly. Numbers and runs:
-[KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+[Meerkatia/fons bench/tokens](https://github.com/Meerkatia/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
 
 ## Describe it to an agent
 
@@ -267,8 +267,8 @@ Install the CLI once on the machine that runs the work, then add the skills to y
 | Where | Type this |
 |---|---|
 | Terminal (the CLI) | `uv tool install de-arsenal` (or `pip install de-arsenal`) |
-| Claude Code | `/plugin marketplace add KooEric/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
-| Codex | `$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal` |
+| Claude Code | `/plugin marketplace add Meerkatia/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
+| Codex | `$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal` |
 
 Then open a new session in the folder with your data and say what you want, for example:
 
@@ -478,7 +478,7 @@ The reference and changelog are in English. The guides and design documents are 
 ## Contributing
 
 Fixes, tests and docs are welcome. Start with a
-[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue) and read
+[`good first issue`](https://github.com/Meerkatia/de-arsenal/labels/good%20first%20issue) and read
 [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and review. If DE Arsenal is useful to you,
 a star helps other people find it.
 
