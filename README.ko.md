@@ -49,12 +49,27 @@ CI가 변경마다 같은 `init`과 `run`을 실행한다(`tests/e2e/test_recipe
 `transform.yaml`에 정리된 테이블에 남길 내용을 적는다. `arsenal check`는 아무것도 실행하지 않고
 두 파일을 검사하고, `arsenal run`을 다시 하면 새로 생긴 것만 처리한다.
 
-Claude Code에서는 스킬을 설치하고 하고 싶은 일을 말로 하면 된다.
+### 에이전트로 시작하기
+
+Python 3.11 이상과 별도 CLI가 필요하다. 터미널에서 `arsenal --version`이 실행되지 않으면
+`uv tool install de-arsenal`을 실행하고 `uv tool update-shell` 후 터미널을 다시 연다.
+
+**Claude Code**
 
 ```text
 /plugin marketplace add KooEric/de-arsenal
 /plugin install de-arsenal@de-arsenal
 ```
+
+**Codex**
+
+```text
+$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal
+```
+
+Codex를 재시작한다. 두 에이전트 모두 다음과 같이 요청할 수 있다.
+
+> 빈 폴더에 샘플 CSV 프로젝트를 만들고 두 번 실행해서 중복이 늘지 않는지 확인해 줘.
 
 > 이 폴더의 엑셀 파일들을 하나로 합치고 중복을 빼 줘.
 
