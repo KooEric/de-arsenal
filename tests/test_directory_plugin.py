@@ -1,4 +1,4 @@
-"""plugins/de-arsenal must stay identical to the version the Claude plugin directory reviewed.
+"""plugins/de-arsenal must stay identical to the version submitted to the Claude plugin directory.
 
 The directory's automated check refuses any text change in a plugin that has commands when
 the new text has links, web addresses, install or shell commands, package manager names,

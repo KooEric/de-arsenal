@@ -1,6 +1,6 @@
 ---
 name: start
-description: Turn a request about data into a working pipeline whose YAML specs both the person and the agent can edit. Use whenever someone describes data they have (CSV or Excel files, an API, a database) and what they want from it (collected, cleaned, combined, loaded somewhere, kept up to date) in ordinary words, with or without an existing DE Arsenal project. Also "merge the Excel files in this folder and drop duplicates", "combine these CSVs into one table", "clean up this file and load it into a database", "pull this API every morning", "where do I begin", "데이터 파이프라인 만들어줘", "이 파일들 정리해서 DB에 넣어줘", "매일 자동으로 받아오게 해줘", "이 폴더 엑셀들 하나로 합쳐줘", and when the person has edited a spec by hand ("YAML 고쳤는데 봐줘", "이 설정 바꿔도 돼?").
+description: Turn a request about data into a working pipeline whose YAML specs both the person and the agent can edit. Use whenever someone describes data they have (CSV or Excel files, an API, a database) and what they want from it (collected, cleaned, combined, loaded somewhere, kept up to date) in ordinary words, with or without an existing DE Arsenal project. Also "merge the Excel files in this folder and drop duplicates", "combine these CSVs into one table", "clean up this file and load it into a database", "pull this API every morning", "run the sample CSV project twice", "샘플 CSV 프로젝트를 두 번 실행해 줘", "where do I begin", "데이터 파이프라인 만들어줘", "이 파일들 정리해서 DB에 넣어줘", "매일 자동으로 받아오게 해줘", "이 폴더 엑셀들 하나로 합쳐줘", and when the person has edited a spec by hand ("YAML 고쳤는데 봐줘", "이 설정 바꿔도 돼?").
 ---
 
 # Start: from words to a working pipeline
@@ -9,6 +9,16 @@ The person can talk, edit the YAML themselves, or both. Either way they should
 end up with a table they can trust, specs they can read, and a short account of
 what happened to their data. Nobody is required to learn what a sink or a merge
 key is before getting a result, and nobody is locked out of the files either.
+
+If the user asks where to start, offer a sample run, cleanup of their own
+files, or a recurring import. Skip this choice when the task is clear.
+For a sample, check `arsenal --version` first. If missing, show
+`uv tool install de-arsenal` and wait for the user to install it.
+Run `arsenal init csv-cleanup --dest <new-directory>` in a fresh location.
+Inside it, run `arsenal check`, then `arsenal run` twice. Compare the clean
+table after each run with `arsenal query "SELECT id, zip FROM './data/clean/*.parquet' ORDER BY id"`.
+Expect three rows both times, including ZIP codes 02139 and 01234. Report
+any discrepancy and keep sample files separate from real inputs.
 
 ## Review and publish changing local data
 
@@ -149,7 +159,7 @@ team, propose changes on a branch rather than editing what is scheduled.
 ## Building it
 
 Check for the CLI with `arsenal --version`. If it is missing, ask the person to
-install it from the [install table](https://github.com/KooEric/de-arsenal#install) (Python 3.11+), with an extra only when the
+install it from the [install table](https://github.com/Meerkatia/de-arsenal#install) (Python 3.11+), with an extra only when the
 destination needs one: `postgres`, `redshift`, `iceberg`. Do not install it yourself.
 
 Scaffold from the closest recipe, or write the three files directly:
@@ -214,7 +224,7 @@ check is that the output counts are the same as after the first run.
 - **Stay on the stable tools** for anything people depend on: Arsenal, Pugio
   and Gladius keep their YAML fields within a minor version. Hasta, Ballista,
   Onager are beta; Aquila, Augur, Pilum and the Redshift and Iceberg sinks can
-  change in any release. Pin the installed version (`de-arsenal==1.5.1`) on
+  change in any release. Pin the installed version (`de-arsenal==1.5.2`) on
   the machine that runs the schedule.
 - **Personal data.** Collected rows, set-aside rows under `.arsenal/dlq/` and
   the output are all plain files on this disk. Say so when the data has names,
