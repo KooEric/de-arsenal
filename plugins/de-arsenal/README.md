@@ -1,5 +1,7 @@
 # DE Arsenal plugin for Claude Code
 
+**Your pipeline failed halfway. Pick up where it stopped.**
+
 DE Arsenal lets someone build and run a data pipeline by describing it in words: files, APIs
 and databases in, clean tables out. Claude inspects the data, writes the DE Arsenal specs, runs
 them, and reports back with row counts. The specs stay ordinary YAML files that anyone can edit

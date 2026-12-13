@@ -1,7 +1,7 @@
 {
   "name": "de-arsenal",
   "displayName": "DE Arsenal",
-  "description": "Build and run data pipelines on one machine by describing what you want: files, APIs and databases in, clean tables out. Uses the DE Arsenal CLI.",
+  "description": "Your pipeline failed halfway. Pick up where it stopped. Build resilient data pipelines with automatic resume and preview SQL changes before publishing. Uses the DE Arsenal CLI.",
   "icon": "./.claude-plugin/icon.png",
   "version": "1.5.2",
   "author": {
