@@ -1,6 +1,6 @@
 # Sources registered with fons
 
-[fons](https://github.com/KooEric/fons) is a small single-binary CLI that registers data
+[fons](https://github.com/Meerkatia/fons) is a small single-binary CLI that registers data
 sources once (`fons add shop postgres://...`) and queries them with SQL. It keeps them in
 `sources.yaml`. de-arsenal reads the same file, so a source added with fons can be named
 instead of repeating a connection string in every spec and option.
@@ -67,7 +67,7 @@ With `libra --source` on snowflake or spark, libra installs no driver: each quer
 `fons pull --on <source>`, which runs it inside Snowflake or Spark (Databricks, serverless
 included) and returns only the aggregates libra asks for, as typed Parquet. Connection,
 credentials, the read-only check and the source's policy all stay with fons, so fons must be
-on PATH (`brew install KooEric/fons/fons`). Write that engine's SQL: Snowflake names with the
+on PATH (`brew install Meerkatia/fons/fons`). Write that engine's SQL: Snowflake names with the
 URL's database and schema as defaults, Databricks `catalog.schema.table`.
 
 ```bash

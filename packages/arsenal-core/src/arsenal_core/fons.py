@@ -1,4 +1,4 @@
-"""Read the data sources registered with fons (https://github.com/KooEric/fons).
+"""Read the data sources registered with fons (https://github.com/Meerkatia/fons).
 
 fons keeps named sources in ``sources.yaml`` (format: fons ``docs/sources-yaml.md``):
 a global file and a project file ``.fons/sources.yaml`` whose names win. A source

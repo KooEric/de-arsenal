@@ -107,7 +107,7 @@ Augur가 Cloudflare AI Gateway를 거칠 수 있고(#122, 켜야만 동작), `au
 
 # v1.1.0 마이너 릴리스 절차
 
-[fons](https://github.com/KooEric/fons)에 등록한 소스를 이름으로 쓴다(#118, #119): pugio `from:`, `libra diff
+[fons](https://github.com/Meerkatia/fons)에 등록한 소스를 이름으로 쓴다(#118, #119): pugio `from:`, `libra diff
 --source`, `arsenal dataset --postgres-source`, Redshift sink·`pugio transfer`의 `from:`. libra는 Redshift·
 Trino·Presto 안에서 비교하고 새 extras `de-libra[redshift]`, `[trino]`, `[presto]`가 생긴다. 내역은
 [CHANGELOG](../CHANGELOG.md).
@@ -165,7 +165,7 @@ libra를 PR에서 바로 쓰는 GitHub Action(저장소 루트 `action.yml`, #96
 5. 수동 점검
    - [ ] PyPI에서 설치한 `libra --version`이 `de-libra 1.0.2`이고, `--format markdown` 출력 마지막 줄이
          `Measured by [libra](...)`이다.
-   - [ ] 다른 저장소의 PR에서 `uses: KooEric/de-arsenal@v1.0.2`가 댓글을 단다.
+   - [ ] 다른 저장소의 PR에서 `uses: Meerkatia/de-arsenal@v1.0.2`가 댓글을 단다.
 6. GitHub Marketplace 등록 (저장소 소유자, 선택): 저장소의 `action.yml` 배너 → **Draft a release**가 아니라
    기존 `v1.0.2` 릴리스 편집 → **Publish this Action to the GitHub Marketplace** 체크. 처음이면 Marketplace
    Developer Agreement 수락과 2FA가 필요하다. 카테고리는 Code quality / Continuous integration.
@@ -228,7 +228,7 @@ stderr 힌트만 더해지고, 힌트는 stderr가 터미널일 때만 나와 �
    | 필드 | 값 |
    |---|---|
    | PyPI project name | `de-libra` |
-   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Owner / Repository | `Meerkatia` / `de-arsenal` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
 
@@ -453,7 +453,7 @@ Augur에 `--provider local`(키 없는 OpenAI 호환 로컬 서버)이 들어가
    | 필드 | 값 |
    |---|---|
    | PyPI project name | `de-vigil` |
-   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Owner / Repository | `Meerkatia` / `de-arsenal` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
 
@@ -605,7 +605,7 @@ Censor Standard 단계(#57)와 멈춘 파이프라인 경고(#58)가 나간다. 
    | 필드 | 값 |
    |---|---|
    | PyPI project name | `de-censor` |
-   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Owner / Repository | `Meerkatia` / `de-arsenal` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
 
@@ -901,7 +901,7 @@ PyPI 프로젝트가 없다.
 3. 수동 점검
    - [ ] 새 디렉터리에서 `arsenal init csv-cleanup` → `arsenal check`가 `all specs valid`를
          내고, `collect.yaml`의 `type: parquet`를 오타로 바꾸면 exit 1이 된다.
-   - [ ] Claude Code에서 `/plugin marketplace add KooEric/de-arsenal` →
+   - [ ] Claude Code에서 `/plugin marketplace add Meerkatia/de-arsenal` →
          `/plugin install de-arsenal@de-arsenal`이 되고 스킬 7개가 보인다. 매니페스트는 JSON
          문법만 확인했고 실제 설치는 해 본 적이 없다.
    - [ ] CHANGELOG `## [0.6.6]`의 날짜 (PR에서 2026-11-22로 기입. 태그가 다른 날이면 고친다).
@@ -983,7 +983,7 @@ Trino에서 읽기 위한 두 가지 추가다: Iceberg sink(`pugio[iceberg]`)�
    | 필드 | 값 |
    |---|---|
    | PyPI project name | `de-pilum` |
-   | Owner / Repository | `KooEric` / `de-arsenal` |
+   | Owner / Repository | `Meerkatia` / `de-arsenal` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` |
 
@@ -1158,7 +1158,7 @@ Ballista 코드는 바뀌지 않았으므로 `ballista-e2e.yml`은 마지막 `ma
 | 필드 | 값 |
 |---|---|
 | PyPI project name | `de-aquila` |
-| Owner / Repository | `KooEric` / `de-arsenal` |
+| Owner / Repository | `Meerkatia` / `de-arsenal` |
 | Workflow name | `release.yml` |
 | Environment name | `pypi` |
 

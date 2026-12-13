@@ -429,7 +429,7 @@ class FonsCliEngine:
         if command is None:
             raise FatalError(
                 f"fons source {source.name!r} is {source.kind}, which libra reads through the "
-                "fons binary; install it: brew install KooEric/fons/fons"
+                "fons binary; install it: brew install Meerkatia/fons/fons"
             )
         self._fons = command
         self._name = source.name

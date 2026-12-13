@@ -39,10 +39,10 @@ catalog = ["de-aquila>=1.5,<1.6"]
 dispatch = ["de-pilum>=1.5,<1.6"]
 
 [project.urls]
-Homepage = "https://github.com/KooEric/de-arsenal"
-Repository = "https://github.com/KooEric/de-arsenal"
-Documentation = "https://github.com/KooEric/de-arsenal#readme"
-Changelog = "https://github.com/KooEric/de-arsenal/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Meerkatia/de-arsenal"
+Repository = "https://github.com/Meerkatia/de-arsenal"
+Documentation = "https://github.com/Meerkatia/de-arsenal#readme"
+Changelog = "https://github.com/Meerkatia/de-arsenal/blob/main/CHANGELOG.md"
 
 [project.scripts]
 arsenal = "arsenal.cli:app"

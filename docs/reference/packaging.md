@@ -13,7 +13,7 @@ uv build --all-packages
 `spatha`, `de-onager`) 전부 sdist+wheel
 생성 성공. wheel 메타데이터에 `License-Expression: Apache-2.0`, Python 3.11/3.12
 분류자, `License :: OSI Approved :: Apache Software License` 분류자,
-`Project-URL: Homepage`/`Repository`(→ `https://github.com/KooEric/de-arsenal`)가
+`Project-URL: Homepage`/`Repository`(→ `https://github.com/Meerkatia/de-arsenal`)가
 모두 포함됨을 `unzip`으로 확인.
 
 ## 클린 venv 설치 스모크 테스트
