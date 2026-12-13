@@ -51,12 +51,28 @@ To use your own data, replace `input/sample.csv`, or point `collect.yaml` at you
 edit `transform.yaml` to say what the clean table should hold. `arsenal check` validates both
 without running anything, and `arsenal run` again only processes what is new.
 
-Or, in Claude Code, install the skills and describe the job in plain words:
+### Start with an agent
+
+The skill needs Python 3.11+ and the separate CLI. Check `arsenal --version`.
+If missing, run `uv tool install de-arsenal`. If the terminal still cannot find it,
+run `uv tool update-shell` and reopen the terminal.
+
+**Claude Code**
 
 ```text
 /plugin marketplace add KooEric/de-arsenal
 /plugin install de-arsenal@de-arsenal
 ```
+
+**Codex**
+
+```text
+$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal
+```
+
+Restart Codex after installation. Try either prompt in your agent.
+
+> Run the sample CSV project twice in a new folder. Did the row count change?
 
 > Combine the Excel files in this folder into one table and remove the duplicates.
 

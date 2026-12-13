@@ -5,6 +5,16 @@ end up with a table they can trust, specs they can read, and a short account of
 what happened to their data. Nobody is required to learn what a sink or a merge
 key is before getting a result, and nobody is locked out of the files either.
 
+If the user asks where to start, offer a sample run, cleanup of their own
+files, or a recurring import. Skip this choice when the task is clear.
+For a sample, check `arsenal --version` first. If missing, show
+`uv tool install de-arsenal` and wait for the user to install it.
+Run `arsenal init csv-cleanup --dest <new-directory>` in a fresh location.
+Inside it, run `arsenal check`, then `arsenal run` twice. Compare the clean
+table after each run with `arsenal query "SELECT id, zip FROM './data/clean/*.parquet' ORDER BY id"`.
+Expect three rows both times, including ZIP codes 02139 and 01234. Report
+any discrepancy and keep sample files separate from real inputs.
+
 ## Review and publish changing local data
 
 For a folder of CSV, JSONL, Parquet or Excel files (Excel needs the `excel` extra), use `arsenal dataset --help` to

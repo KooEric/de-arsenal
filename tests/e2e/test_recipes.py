@@ -196,17 +196,19 @@ def test_csv_cleanup_runs_straight_after_init(tmp_path: Path) -> None:
     dest = tmp_path / "fresh"
 
     assert runner.invoke(app, ["init", "csv-cleanup", "--dest", str(dest)]).exit_code == 0
-    run_result = runner.invoke(app, ["run", "--project", str(dest)])
-    assert run_result.exit_code == 0, run_result.output
+    check = runner.invoke(app, ["check", "--project", str(dest)])
+    assert check.exit_code == 0, check.output
 
-    con = duckdb.connect()
-    try:
-        clean = f"{dest.as_posix()}/data/clean/*.parquet"
-        rows = con.execute(f"SELECT id, zip FROM read_parquet('{clean}') ORDER BY id").fetchall()
-    finally:
-        con.close()
-    # 중복 id=2는 한 행으로, 우편번호의 앞자리 0은 그대로.
-    assert rows == [(1, "02139"), (2, "94105"), (3, "01234")]
+    # 재실행해도 중복 행이 생기지 않고 우편번호의 앞자리 0이 유지된다.
+    for _ in range(2):
+        run_result = runner.invoke(app, ["run", "--project", str(dest)])
+        assert run_result.exit_code == 0, run_result.output
+        with duckdb.connect() as con:
+            clean = f"{dest.as_posix()}/data/clean/*.parquet"
+            rows = con.execute(
+                f"SELECT id, zip FROM read_parquet('{clean}') ORDER BY id"
+            ).fetchall()
+        assert rows == [(1, "02139"), (2, "94105"), (3, "01234")]
 
 
 def test_empty_input_folder_is_a_clear_error(tmp_path: Path) -> None:
