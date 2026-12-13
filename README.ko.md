@@ -67,8 +67,9 @@ Python 3.11 이상과 별도 CLI가 필요하다. 터미널에서 `arsenal --ver
 
 **Codex**
 
-```text
-$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal
+```sh
+codex plugin marketplace add Meerkatia/skills
+codex plugin add de-arsenal@meerkatia
 ```
 
 Codex를 재시작한다. 두 에이전트 모두 다음과 같이 요청할 수 있다.
@@ -253,7 +254,7 @@ YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무
 |---|---|
 | 터미널 (CLI) | `uv tool install de-arsenal` (또는 `pip install de-arsenal`) |
 | Claude Code | `/plugin marketplace add Meerkatia/skills` 다음 `/plugin install de-arsenal@meerkatia` |
-| Codex | `$skill-installer https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
+| Codex | `codex plugin marketplace add Meerkatia/skills` → `codex plugin add de-arsenal@meerkatia` |
 
 그다음 데이터가 있는 폴더에서 새 세션을 열고 하고 싶은 일을 말하면 된다. 예:
 

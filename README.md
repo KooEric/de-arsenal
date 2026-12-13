@@ -70,8 +70,9 @@ run `uv tool update-shell` and reopen the terminal.
 
 **Codex**
 
-```text
-$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal
+```sh
+codex plugin marketplace add Meerkatia/skills
+codex plugin add de-arsenal@meerkatia
 ```
 
 Restart Codex after installation. Try either prompt in your agent.
@@ -268,7 +269,7 @@ Install the CLI once on the machine that runs the work, then add the skills to y
 |---|---|
 | Terminal (the CLI) | `uv tool install de-arsenal` (or `pip install de-arsenal`) |
 | Claude Code | `/plugin marketplace add Meerkatia/skills`, then `/plugin install de-arsenal@meerkatia` |
-| Codex | `$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal` |
+| Codex | `codex plugin marketplace add Meerkatia/skills` → `codex plugin add de-arsenal@meerkatia` |
 
 Then open a new session in the folder with your data and say what you want, for example:
 
