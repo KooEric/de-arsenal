@@ -6,6 +6,8 @@
 
 # DE Arsenal
 
+### Build pipelines. Check before you publish.
+
 **Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**
 
 DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and
