@@ -64,8 +64,8 @@ run `uv tool update-shell` and reopen the terminal.
 **Claude Code**
 
 ```text
-/plugin marketplace add Meerkatia/de-arsenal
-/plugin install de-arsenal@de-arsenal
+/plugin marketplace add Meerkatia/skills
+/plugin install de-arsenal@meerkatia
 ```
 
 **Codex**
@@ -267,7 +267,7 @@ Install the CLI once on the machine that runs the work, then add the skills to y
 | Where | Type this |
 |---|---|
 | Terminal (the CLI) | `uv tool install de-arsenal` (or `pip install de-arsenal`) |
-| Claude Code | `/plugin marketplace add Meerkatia/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
+| Claude Code | `/plugin marketplace add Meerkatia/skills`, then `/plugin install de-arsenal@meerkatia` |
 | Codex | `$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal` |
 
 Then open a new session in the folder with your data and say what you want, for example:

@@ -61,8 +61,8 @@ Python 3.11 이상과 별도 CLI가 필요하다. 터미널에서 `arsenal --ver
 **Claude Code**
 
 ```text
-/plugin marketplace add Meerkatia/de-arsenal
-/plugin install de-arsenal@de-arsenal
+/plugin marketplace add Meerkatia/skills
+/plugin install de-arsenal@meerkatia
 ```
 
 **Codex**
@@ -252,7 +252,7 @@ YAML로 남는다. 사람이 직접 고칠 수 있고, `arsenal check`가 아무
 | 어디서 | 입력할 것 |
 |---|---|
 | 터미널 (CLI) | `uv tool install de-arsenal` (또는 `pip install de-arsenal`) |
-| Claude Code | `/plugin marketplace add Meerkatia/de-arsenal` 다음 `/plugin install de-arsenal@de-arsenal` |
+| Claude Code | `/plugin marketplace add Meerkatia/skills` 다음 `/plugin install de-arsenal@meerkatia` |
 | Codex | `$skill-installer https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal 설치해 줘` |
 
 그다음 데이터가 있는 폴더에서 새 세션을 열고 하고 싶은 일을 말하면 된다. 예:
