@@ -1,3 +1,7 @@
+<a href="https://kooeric.github.io/"><img src="docs/assets/kooeric.svg" width="168" alt="KooEric Tools"></a>
+
+[Install](https://kooeric.github.io/#install) · [Demo](https://kooeric.github.io/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
+
 <img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
 
 # DE Arsenal
