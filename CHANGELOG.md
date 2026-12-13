@@ -108,7 +108,7 @@ Documentation only. No code, command, option or output changed.
   Trino or Presto, with new extras `de-libra[redshift]`, `[trino]` and `[presto]`. The
   Redshift sink and `pugio transfer`'s Redshift source and target accept `from: <fons source>`
   in place of `dsn_env`. See [docs/fons.md](docs/fons.md).
-- Sources registered with [fons](https://github.com/KooEric/fons) (`sources.yaml`, version 1)
+- Sources registered with [fons](https://github.com/Meerkatia/fons) (`sources.yaml`, version 1)
   can be named instead of a connection string: `from: <name>` in a pugio `type: database`
   source (in place of `dialect` and `dsn_env`), `libra diff --source <name>`, and
   `arsenal dataset --postgres-source <name>`. `${VAR}` in a fons URL is read when the source

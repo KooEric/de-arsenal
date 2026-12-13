@@ -5,7 +5,7 @@ welcome. Issues and pull requests can be written in English or Korean.
 
 ## Where to start
 
-- Issues labelled [`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue)
+- Issues labelled [`good first issue`](https://github.com/Meerkatia/de-arsenal/labels/good%20first%20issue)
   are small, self-contained and describe the expected behaviour. Start there if this is your
   first change.
 - Comment on the issue before you start, so two people do not fix the same thing. If nobody
@@ -93,7 +93,7 @@ contribution is licensed under the same terms (Apache-2.0, section 5). There is 
 ## Security issues
 
 Do not open a public issue for a vulnerability. Use GitHub's
-[private vulnerability reporting](https://github.com/KooEric/de-arsenal/security/advisories/new)
+[private vulnerability reporting](https://github.com/Meerkatia/de-arsenal/security/advisories/new)
 instead.
 
 ## Credit

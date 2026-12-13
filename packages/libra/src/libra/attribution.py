@@ -1,6 +1,6 @@
 """Point each data difference at the code line that likely caused it, using an arche run.
 
-arche (https://github.com/KooEric/arche) writes ``columns.json`` (column lineage with source
+arche (https://github.com/Meerkatia/arche) writes ``columns.json`` (column lineage with source
 lines) and ``changes.json`` (columns added, removed or redefined between two commits). Libra
 reads them as plain JSON; arche itself is not imported or required.
 

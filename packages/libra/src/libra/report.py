@@ -27,7 +27,7 @@ OPERATORS: dict[str, Callable[[float, float], bool]] = {
     "!=": operator.ne,
 }
 UNVERIFIED = "not yet verified against a real warehouse"
-HOME = "https://github.com/KooEric/de-arsenal/tree/main/packages/libra"
+HOME = "https://github.com/Meerkatia/de-arsenal/tree/main/packages/libra"
 # Last line of a Markdown report, which usually ends up as a PR comment read by the whole team.
 MARKDOWN_FOOTER = f"<sub>Measured by [libra]({HOME}); only aggregates left the warehouse.</sub>"
 

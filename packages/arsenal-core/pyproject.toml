@@ -19,8 +19,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/KooEric/de-arsenal"
-Repository = "https://github.com/KooEric/de-arsenal"
+Homepage = "https://github.com/Meerkatia/de-arsenal"
+Repository = "https://github.com/Meerkatia/de-arsenal"
 
 [build-system]
 requires = ["hatchling"]

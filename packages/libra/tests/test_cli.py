@@ -119,7 +119,7 @@ def test_markdown_report_ends_with_a_link_back_to_libra(tmp_path: Path) -> None:
     )
     assert result.exit_code == 0, result.output
     last = result.output.strip().splitlines()[-1]
-    assert "[libra](https://github.com/KooEric/de-arsenal/tree/main/packages/libra)" in last
+    assert "[libra](https://github.com/Meerkatia/de-arsenal/tree/main/packages/libra)" in last
     assert "only aggregates left the warehouse" in last
 
 
@@ -134,7 +134,7 @@ def test_html_footer_links_back_to_libra(tmp_path: Path) -> None:
     result = runner.invoke(app, [*files(tmp_path, FAN_OUT), "--html", str(page)])
     assert result.exit_code == 0, result.output
     footer = page.read_text(encoding="utf-8").split("<footer>")[1].split("</footer>")[0]
-    assert 'href="https://github.com/KooEric/de-arsenal/tree/main/packages/libra"' in footer
+    assert 'href="https://github.com/Meerkatia/de-arsenal/tree/main/packages/libra"' in footer
 
 
 def test_column_total_shows_its_change() -> None:
