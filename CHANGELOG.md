@@ -13,6 +13,24 @@ Before 1.0.0, the minor was the breaking axis.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-14
+
+No command, option or output format changed. The repository moved to the GitHub
+organization Meerkatia.
+
+### Changed
+
+- Package metadata (Homepage, Repository, Documentation, Changelog) of all 16 packages,
+  the READMEs, the link at the bottom of a Libra report and the fons install hint now point
+  at `github.com/Meerkatia/...` (#145). Old `KooEric/...` links still redirect.
+- The Claude Code and Codex setup in the README and skill guides installs from the shared
+  marketplace `Meerkatia/skills` (`de-arsenal@meerkatia`) (#143).
+
+### Documentation
+
+- The start guide offers a sample CSV project run twice to show a repeatable result (#142).
+- The README shows the Meerkatia wordmark and the DE Arsenal character (#144).
+
 ## [1.5.1] - 2026-12-10
 
 Documentation only. No code, command, option or output changed.
