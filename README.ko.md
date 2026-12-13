@@ -1,6 +1,6 @@
-<a href="https://kooeric.github.io/ko/meerkatia/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
+<a href="https://meerkatia.github.io/ko/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
-[설치](https://kooeric.github.io/ko/meerkatia/#install) · [통합 데모](https://kooeric.github.io/ko/meerkatia/#demo) · [사용 가이드](https://kooeric.github.io/ko/projects/de-arsenal/)
+[설치](https://meerkatia.github.io/ko/#install) · [통합 데모](https://meerkatia.github.io/ko/#demo) · [사용 가이드](https://meerkatia.github.io/ko/projects/de-arsenal/)
 
 <img src="docs/assets/meerkatia.webp" width="160" height="160" alt="Meerkatia · 공방 · 공방장">
 
@@ -177,7 +177,7 @@ AI 어시스턴트가 JOIN이나 `SUM`을 고치면, 테스트는 통과해도 �
 
 ![git diff로 TPC-H 매출 모델에서 필터 한 줄을 지운 뒤 libra diff를 실행: 행 수는 9,978로 같고 중복 키도 없지만 4,402행의 값이 바뀌었고 매출은 393,546,450.91 늘었으며, 9번째 줄에서 지운 필터를 원인 후보로 짚는다](docs/assets/libra-diff.gif)
 
-이 실행을 따라가는 글: [Libra: SQL을 바꾸면 결과가 어떻게 달라지는지 머지 전에 확인하기](https://kooeric.github.io/ko/projects/de-arsenal/blog/libra-check-sql-change/)
+이 실행을 따라가는 글: [Libra: SQL을 바꾸면 결과가 어떻게 달라지는지 머지 전에 확인하기](https://meerkatia.github.io/ko/projects/de-arsenal/blog/libra-check-sql-change/)
 
 ```bash
 uv tool install de-libra
@@ -232,7 +232,7 @@ push 때 같은 댓글을 고친다.
 엔진별 설정과 전체 실행 기록: [packages/libra/README.md](packages/libra/README.md).
 입력값, 웨어하우스 인증 정보, 포크 PR 처리는 같은 README에 있다.
 CI는 통과했지만 매출을 다섯 배로 부풀린 JOIN을 Action이 잡아낸 예시:
-[글](https://kooeric.github.io/ko/join-five-times-revenue/),
+[글](https://meerkatia.github.io/ko/join-five-times-revenue/),
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
 에이전트가 변경을 확인할 때도 Libra를 쓰면 토큰이 덜 듭니다. fons 벤치마크에서 모델 변경 5건(결과가 바뀌지 않는 리팩터링 1건 포함)이 결과를 어떻게 바꾸는지 물었더니, 두 방법 모두 15/15를 맞혔습니다. fons 소스에서 `libra diff`를 한 번 호출하고 arche가 짚은 줄을 받은 에이전트는, `sqlite3`와 `git`으로 쿼리를 직접 짠 에이전트보다 입력 토큰이 29%, 비용이 32% 적었고 DB에 직접 접근하지도 않았습니다. 숫자와 실행 기록: [Meerkatia/fons bench/tokens](https://github.com/Meerkatia/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).

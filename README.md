@@ -1,6 +1,6 @@
-<a href="https://kooeric.github.io/meerkatia/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
+<a href="https://meerkatia.github.io/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
-[Install](https://kooeric.github.io/meerkatia/#install) · [Demo](https://kooeric.github.io/meerkatia/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
+[Install](https://meerkatia.github.io/#install) · [Demo](https://meerkatia.github.io/#demo) · [Guide](https://meerkatia.github.io/projects/de-arsenal/)
 
 <img src="docs/assets/meerkatia.webp" width="160" height="160" alt="Meerkatia · Workshop · Craftsperson">
 
@@ -187,7 +187,7 @@ keys, and how many values changed in each column. No raw rows leave the warehous
 
 ![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](docs/assets/libra-diff.gif)
 
-A walkthrough of this run: [Libra: see what a SQL change does to the result before you merge it](https://kooeric.github.io/projects/de-arsenal/blog/libra-check-sql-change/).
+A walkthrough of this run: [Libra: see what a SQL change does to the result before you merge it](https://meerkatia.github.io/projects/de-arsenal/blog/libra-check-sql-change/).
 
 ```bash
 uv tool install de-libra
@@ -242,7 +242,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
 Inputs, warehouse credentials and fork PRs are covered in the same README.
 A worked example, a JOIN that passed CI and made revenue five times bigger, with the comment the
-Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-revenue/) and
+Action posted: [the write-up](https://meerkatia.github.io/en/join-five-times-revenue/) and
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
 When an agent checks the change, Libra also saves tokens. In the fons benchmark, an agent
