@@ -1,8 +1,8 @@
-<a href="https://kooeric.github.io/ko/"><img src="docs/assets/kooeric.svg" width="168" alt="KooEric Tools"></a>
+<a href="https://kooeric.github.io/ko/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
 [설치](https://kooeric.github.io/ko/#install) · [통합 데모](https://kooeric.github.io/ko/#demo) · [사용 가이드](https://kooeric.github.io/ko/projects/de-arsenal/)
 
-<img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
+<img src="docs/assets/meerkatia.webp" width="128" height="128" alt="Meerkatia · 공방 · 공방장">
 
 # DE Arsenal
 

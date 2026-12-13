@@ -1,8 +1,8 @@
-<a href="https://kooeric.github.io/"><img src="docs/assets/kooeric.svg" width="168" alt="KooEric Tools"></a>
+<a href="https://kooeric.github.io/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
 [Install](https://kooeric.github.io/#install) · [Demo](https://kooeric.github.io/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
 
-<img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
+<img src="docs/assets/meerkatia.webp" width="128" height="128" alt="Meerkatia · Workshop · Craftsperson">
 
 # DE Arsenal
 
