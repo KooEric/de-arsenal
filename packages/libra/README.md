@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/KooEric/de-arsenal/main/docs/assets/libra-icon.svg" width="64" height="64" alt="Libra icon">
+<img src="https://raw.githubusercontent.com/Meerkatia/de-arsenal/main/docs/assets/libra-icon.svg" width="64" height="64" alt="Libra icon">
 
 # Libra (`de-libra`)
 
@@ -15,7 +15,7 @@ numeric totals, and added, removed or retyped columns.
 Only aggregates come back. No row leaves the warehouse, so there is nothing to sample,
 cache or translate: Databricks SQL runs on Databricks, Snowflake SQL on Snowflake.
 
-![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](https://raw.githubusercontent.com/KooEric/de-arsenal/main/docs/assets/libra-diff.gif)
+![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](https://raw.githubusercontent.com/Meerkatia/de-arsenal/main/docs/assets/libra-diff.gif)
 
 ```bash
 pip install 'de-libra[databricks]'      # or [snowflake]; DuckDB needs no extra
@@ -51,7 +51,7 @@ Exit codes: 0 no condition held, 1 a `--fail-on` condition held, 2 tool error.
 
 ## Which line caused it (with arche)
 
-[arche](https://github.com/KooEric/arche) reads SQL statically and records column lineage
+[arche](https://github.com/Meerkatia/arche) reads SQL statically and records column lineage
 with source lines. Give Libra an arche run of the changed repo and the report names the
 line behind each difference:
 
@@ -135,7 +135,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the base branch's version of the SQL file
-      - uses: KooEric/de-arsenal@v1.5.1
+      - uses: Meerkatia/de-arsenal@v1.5.1
         with:
           sql: models/orders.sql # compared with origin/<base branch>
           key: o_orderkey
@@ -199,7 +199,7 @@ Credentials come from environment variables only and never appear in output or e
 
 An agent can check a change with one call: `libra diff MODEL.sql --git HEAD~1 --source <fons
 source> --key ... --arche <head run> --arche-base <base run>`. In the fons benchmark
-([bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra),
+([bench/tokens](https://github.com/Meerkatia/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra),
 Claude Sonnet, 5 model changes, 3 runs each), an agent whose shell could run only `libra`,
 `git` and `cat` got 15/15 with 9,006 median input tokens, 3 turns and $0.122 for all 15 runs.
 An agent with `sqlite3` and `git` writing its own before/after queries also got 15/15, with

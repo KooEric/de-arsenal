@@ -19,4 +19,4 @@ onager compact ./data/events              # merge files under 128 MB (--target-b
 - Local directories only. S3 and GCS paths are refused.
 
 The distribution is `de-onager`; the import name and the command are `onager`.
-Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme). Limits: [docs/08-limits.md](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md).
+Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme). Limits: [docs/08-limits.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md).

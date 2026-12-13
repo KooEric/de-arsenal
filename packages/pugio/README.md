@@ -34,7 +34,7 @@ pugio dlq list collect.yaml   # units quarantined by a validation rule
 The Redshift (`pugio[redshift]`) and Iceberg (`pugio[iceberg]`) sinks are experimental.
 `pugio ddl` prints the DDL for reading an S3 Parquet sink as a Trino Hive external table.
 
-- Every YAML field: [docs/reference](https://github.com/KooEric/de-arsenal/blob/main/docs/reference)
-- What each sink guarantees: [docs/08-limits.md](https://github.com/KooEric/de-arsenal/blob/main/docs/08-limits.md)
-- A ten-minute ingest, transform and query example: [examples/quickstart](https://github.com/KooEric/de-arsenal/tree/main/examples/quickstart)
-- Part of [DE Arsenal](https://github.com/KooEric/de-arsenal#readme)
+- Every YAML field: [docs/reference](https://github.com/Meerkatia/de-arsenal/blob/main/docs/reference)
+- What each sink guarantees: [docs/08-limits.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md)
+- A ten-minute ingest, transform and query example: [examples/quickstart](https://github.com/Meerkatia/de-arsenal/tree/main/examples/quickstart)
+- Part of [DE Arsenal](https://github.com/Meerkatia/de-arsenal#readme)

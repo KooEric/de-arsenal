@@ -1,8 +1,8 @@
-<a href="https://kooeric.github.io/"><img src="docs/assets/kooeric.svg" width="168" alt="KooEric Tools"></a>
+<a href="https://meerkatia.github.io/"><img src="docs/assets/meerkatia.svg" width="168" alt="Meerkatia"></a>
 
-[Install](https://kooeric.github.io/#install) · [Demo](https://kooeric.github.io/#demo) · [Guide](https://kooeric.github.io/projects/de-arsenal/)
+[Install](https://meerkatia.github.io/#install) · [Demo](https://meerkatia.github.io/#demo) · [Guide](https://meerkatia.github.io/projects/de-arsenal/)
 
-<img src="docs/assets/de-arsenal-icon.svg" width="72" height="72" alt="DE Arsenal icon">
+<img src="docs/assets/meerkatia.webp" width="160" height="160" alt="Meerkatia · Workshop · Craftsperson">
 
 # DE Arsenal
 
@@ -17,7 +17,7 @@ is no server to run.
 
 [![PyPI](https://img.shields.io/pypi/v/de-arsenal?label=de-arsenal)](https://pypi.org/project/de-arsenal/)
 [![Python](https://img.shields.io/pypi/pyversions/de-arsenal)](https://pypi.org/project/de-arsenal/)
-[![CI](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/KooEric/de-arsenal/actions/workflows/ci.yml)
+[![CI](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 ![pugio run killed with kill -9 halfway through 80 API pages, then the same command: 30 pages skipped, 50 written, 80,000 rows and 80,000 distinct ids](docs/assets/kill-rerun.gif)
@@ -64,14 +64,14 @@ run `uv tool update-shell` and reopen the terminal.
 **Claude Code**
 
 ```text
-/plugin marketplace add KooEric/de-arsenal
-/plugin install de-arsenal@de-arsenal
+/plugin marketplace add Meerkatia/skills
+/plugin install de-arsenal@meerkatia
 ```
 
 **Codex**
 
 ```text
-$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal
+$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal
 ```
 
 Restart Codex after installation. Try either prompt in your agent.
@@ -116,7 +116,7 @@ All of them write ordinary files in the working directory: specs, output and boo
 
 ## Part of a family: check what AI changed before you trust it
 
-DE Arsenal and [arche](https://github.com/KooEric/arche) are built around one idea: **check
+DE Arsenal and [arche](https://github.com/Meerkatia/arche) are built around one idea: **check
 what AI changed in your code and data before you trust it.**
 
 | Question | Tool |
@@ -187,7 +187,7 @@ keys, and how many values changed in each column. No raw rows leave the warehous
 
 ![git diff removes one filter line from a TPC-H revenue model; libra diff then reports 9,978 rows before and after with no duplicate keys, 4,402 rows with changed values, revenue up by 393,546,450.91, and the removed filter on line 9 as the likely cause](docs/assets/libra-diff.gif)
 
-A walkthrough of this run: [Libra: see what a SQL change does to the result before you merge it](https://kooeric.github.io/projects/de-arsenal/blog/libra-check-sql-change/).
+A walkthrough of this run: [Libra: see what a SQL change does to the result before you merge it](https://meerkatia.github.io/projects/de-arsenal/blog/libra-check-sql-change/).
 
 ```bash
 uv tool install de-libra
@@ -232,7 +232,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- uses: KooEric/de-arsenal@v1.5.1
+- uses: Meerkatia/de-arsenal@v1.5.1
   with:
     sql: models/orders.sql
     key: o_orderkey
@@ -242,7 +242,7 @@ every PR that changes a SQL file, and updates the comment on later pushes:
 Setup for each engine and the full run: [packages/libra/README.md](packages/libra/README.md).
 Inputs, warehouse credentials and fork PRs are covered in the same README.
 A worked example, a JOIN that passed CI and made revenue five times bigger, with the comment the
-Action posted: [the write-up](https://kooeric.github.io/en/join-five-times-revenue/) and
+Action posted: [the write-up](https://meerkatia.github.io/en/join-five-times-revenue/) and
 [KooEric/libra-demo#1](https://github.com/KooEric/libra-demo/pull/1).
 
 When an agent checks the change, Libra also saves tokens. In the fons benchmark, an agent
@@ -250,7 +250,7 @@ asked what five model changes did to their results (one was a refactor that chan
 got 15/15 both ways; with one `libra diff` call on a fons source plus arche's changed lines
 it used 29% fewer input tokens and cost 32% less than an agent writing its own queries with
 `sqlite3` and `git`, and it never touched the database directly. Numbers and runs:
-[KooEric/fons bench/tokens](https://github.com/KooEric/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
+[Meerkatia/fons bench/tokens](https://github.com/Meerkatia/fons/tree/main/bench/tokens#checking-a-change-before-it-is-merged-with-libra).
 
 ## Describe it to an agent
 
@@ -267,8 +267,8 @@ Install the CLI once on the machine that runs the work, then add the skills to y
 | Where | Type this |
 |---|---|
 | Terminal (the CLI) | `uv tool install de-arsenal` (or `pip install de-arsenal`) |
-| Claude Code | `/plugin marketplace add KooEric/de-arsenal`, then `/plugin install de-arsenal@de-arsenal` |
-| Codex | `$skill-installer install https://github.com/KooEric/de-arsenal/tree/main/skills/de-arsenal` |
+| Claude Code | `/plugin marketplace add Meerkatia/skills`, then `/plugin install de-arsenal@meerkatia` |
+| Codex | `$skill-installer install https://github.com/Meerkatia/de-arsenal/tree/main/skills/de-arsenal` |
 
 Then open a new session in the folder with your data and say what you want, for example:
 
@@ -478,7 +478,7 @@ The reference and changelog are in English. The guides and design documents are 
 ## Contributing
 
 Fixes, tests and docs are welcome. Start with a
-[`good first issue`](https://github.com/KooEric/de-arsenal/labels/good%20first%20issue) and read
+[`good first issue`](https://github.com/Meerkatia/de-arsenal/labels/good%20first%20issue) and read
 [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and review. If DE Arsenal is useful to you,
 a star helps other people find it.
 

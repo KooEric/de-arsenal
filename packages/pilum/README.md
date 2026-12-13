@@ -93,4 +93,4 @@ new version is sent normally and the dead letter is dropped.
 
 Bulk (multi-record) requests, OAuth token refresh, named SaaS connectors,
 event-driven dispatch from a Hasta outbox, and `arsenal run` / Aquila
-integration. Field reference: [dispatch-schema.md](https://github.com/KooEric/de-arsenal/blob/main/docs/reference/dispatch-schema.md).
+integration. Field reference: [dispatch-schema.md](https://github.com/Meerkatia/de-arsenal/blob/main/docs/reference/dispatch-schema.md).

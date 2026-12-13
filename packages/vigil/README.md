@@ -57,7 +57,7 @@ tests:
 - A case is one event or a list of events. Each case runs alone against an `events` table that
   holds only its own events.
 - The columns of `events` are in the
-  [OCSF mapping](https://github.com/KooEric/de-arsenal/blob/main/docs/reference/vigil-ocsf-mapping.md).
+  [OCSF mapping](https://github.com/Meerkatia/de-arsenal/blob/main/docs/reference/vigil-ocsf-mapping.md).
 
 ## Exit codes
 
@@ -81,4 +81,4 @@ tests:
   string or a timestamp with a time zone is rejected with exit code 2.
 - `mfa_used` and `outcome` follow the rules in the recipe's `transform.yaml`. Logs from another
   source have to fill them the same way for the rules to work. The rules are in the
-  [OCSF mapping](https://github.com/KooEric/de-arsenal/blob/main/docs/reference/vigil-ocsf-mapping.md).
+  [OCSF mapping](https://github.com/Meerkatia/de-arsenal/blob/main/docs/reference/vigil-ocsf-mapping.md).
