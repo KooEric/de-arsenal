@@ -1,6 +1,6 @@
 # DE Arsenal (`de-arsenal`)
 
-### Build pipelines. Check before you publish.
+### Your pipeline failed halfway. Pick up where it stopped.
 
 **Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**
 
