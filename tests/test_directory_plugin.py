@@ -24,10 +24,18 @@ def _locked() -> dict[str, str]:
     return {path.strip(): digest for digest, path in pairs}
 
 
+def _digest(path: Path) -> str:
+    """sha256 of the file as committed: a Windows checkout turns LF into CRLF in text files."""
+    data = path.read_bytes()
+    if path.suffix != ".png":
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
 def test_plugin_files_match_the_directory_reviewed_version() -> None:
     locked = _locked()
     on_disk = {
-        p.relative_to(REPO).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        p.relative_to(REPO).as_posix(): _digest(p)
         for p in sorted((REPO / "plugins/de-arsenal").rglob("*"))
         if p.is_file()
     }
