@@ -66,4 +66,4 @@ changed in your code and data before you trust it.** arche maps where a code cha
 - [Full README](https://github.com/Meerkatia/de-arsenal#readme): every tool, install extras,
   security model, results on real data
 - [Guarantees and limits](https://github.com/Meerkatia/de-arsenal/blob/main/docs/08-limits.md)
-- [Agent skills for Claude Code, Codex and Cursor](https://github.com/Meerkatia/de-arsenal/blob/main/plugins/de-arsenal/README.md)
+- [Agent skills for Claude Code, Codex and Cursor](https://github.com/Meerkatia/de-arsenal/blob/main/docs/agent-skills.md)
