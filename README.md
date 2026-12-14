@@ -8,6 +8,10 @@
 
 ### Your pipeline failed halfway. Pick up where it stopped.
 
+<img src="docs/assets/terminal/de-arsenal.gif" width="760" alt="Real Bash session: arsenal check validates collect.yaml and transform.yaml, arsenal run fetches 1 file and writes the clean table, fons queries the Parquet output and prints orders 3 and revenue 159.49, then a second arsenal run skips the finished file (fetched=0 skipped=1) and the same query still prints orders 3 and revenue 159.49">
+
+<sub>A real run, recorded in Bash: check the specs, run the pipeline, query the result, run it again. The finished file is skipped and the numbers stay the same. [How it was recorded](https://github.com/Meerkatia/meerkatia.github.io/tree/main/_demo/terminal)</sub>
+
 **Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**
 
 DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and
@@ -21,8 +25,6 @@ is no server to run.
 [![Python](https://img.shields.io/pypi/pyversions/de-arsenal)](https://pypi.org/project/de-arsenal/)
 [![CI](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-
-![pugio run killed with kill -9 halfway through 80 API pages, then the same command: 30 pages skipped, 50 written, 80,000 rows and 80,000 distinct ids](docs/assets/kill-rerun.gif)
 
 ## Try it in a minute
 
@@ -87,6 +89,8 @@ The agent writes the specs, runs them and reports in row counts. Other agents:
 [Describe it to an agent](#describe-it-to-an-agent).
 
 ## What it does
+
+![pugio run killed with kill -9 halfway through 80 API pages, then the same command: 30 pages skipped, 50 written, 80,000 rows and 80,000 distinct ids](docs/assets/kill-rerun.gif)
 
 - **Kill it any time.** Each page, file or batch is recorded when its write finishes. Stop a
   run with Ctrl-C or `kill -9` and run it again: finished units are skipped. In four
