@@ -1,5 +1,11 @@
 # DE Arsenal (`de-arsenal`)
 
+### Your pipeline failed halfway. Pick up where it stopped.
+
+![Real Bash session: arsenal check validates collect.yaml and transform.yaml, arsenal run fetches 1 file and writes the clean table, fons queries the Parquet output and prints orders 3 and revenue 159.49, then a second arsenal run skips the finished file (fetched=0 skipped=1) and the same query still prints orders 3 and revenue 159.49](https://raw.githubusercontent.com/Meerkatia/de-arsenal/main/docs/assets/terminal/de-arsenal.gif)
+
+A real run, recorded in Bash: check the specs, run the pipeline, query the result, run it again. The finished file is skipped and the numbers stay the same.
+
 **Data pipelines you can kill, rerun, and check before they publish, including the SQL your AI just changed.**
 
 DE Arsenal ingests files, APIs and databases into Parquet, transforms them with DuckDB, and

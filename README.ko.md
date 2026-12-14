@@ -6,6 +6,12 @@
 
 # DE Arsenal
 
+### 중간에 멈춘 파이프라인, 멈춘 곳부터 다시 돈다
+
+<img src="docs/assets/terminal/de-arsenal.gif" width="760" alt="실제 Bash 실행: arsenal check로 collect.yaml과 transform.yaml을 검증하고, arsenal run이 파일 1개를 받아 정리된 테이블을 쓰고, fons로 Parquet 결과를 조회해 주문 3건과 매출 159.49를 출력한 뒤, arsenal run을 다시 돌리면 끝난 파일은 건너뛰고(fetched=0 skipped=1) 같은 쿼리가 그대로 주문 3건과 매출 159.49를 내는 장면">
+
+<sub>실제 Bash 실행 기록입니다. 설정을 검사하고, 파이프라인을 돌리고, 결과를 조회한 뒤 한 번 더 돌립니다. 끝난 파일은 건너뛰고 숫자는 그대로입니다. [녹화 방법](https://github.com/Meerkatia/meerkatia.github.io/tree/main/_demo/terminal)</sub>
+
 **중간에 죽여도 이어서 돌고, AI가 고친 SQL까지 발행 전에 확인하는 데이터 파이프라인.**
 
 파일·API·DB에서 Parquet로 수집하고 DuckDB로 정리한 뒤, 새 데이터가 기존 결과를 무엇을 바꾸는지
@@ -18,8 +24,6 @@
 [![Python](https://img.shields.io/pypi/pyversions/de-arsenal)](https://pypi.org/project/de-arsenal/)
 [![CI](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/Meerkatia/de-arsenal/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-
-![API 80페이지를 받다가 kill -9로 죽인 뒤 같은 명령을 다시 실행: 30페이지는 건너뛰고 50페이지를 받아 80,000행, 중복 ID 없음](docs/assets/kill-rerun.gif)
 
 ## 1분 만에 써 보기
 
@@ -82,6 +86,8 @@ Codex를 재시작한다. 두 에이전트 모두 다음과 같이 요청할 수
 [에이전트에게 말로 시키기](#에이전트에게-말로-시키기)를 본다.
 
 ## 무엇을 해 주나
+
+![API 80페이지를 받다가 kill -9로 죽인 뒤 같은 명령을 다시 실행: 30페이지는 건너뛰고 50페이지를 받아 80,000행, 중복 ID 없음](docs/assets/kill-rerun.gif)
 
 - **언제 죽여도 된다.** 페이지·파일·batch 하나의 쓰기가 끝날 때마다 기록한다. Ctrl-C나
   `kill -9`로 멈춘 뒤 다시 실행하면 끝난 단위는 건너뛴다. 실제 API와 데이터로 강제 종료를 넣은
