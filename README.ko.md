@@ -273,7 +273,7 @@ Claude Code 플러그인은 파이프라인 단계별 스킬 12개(`start`, `ing
 `dispatch`, `trust`, `detect`, `evaluate`, `verify`, `ask`, `operate`, `doctor`)를 설치한다. Codex는 같은 문서로
 만든 스킬 하나(`skills/de-arsenal/`)를 받는다. 같은 문서로 ChatGPT·Claude 업로드용 스킬 ZIP과, Codex·Cursor·Copilot·로컬 모델 에이전트가 읽는 `AGENTS.md`와
 Cursor 규칙도 만든다. 설치
-방법과 실행해 본 범위는 [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md)에 있다.
+방법과 실행해 본 범위는 [docs/agent-skills.md](docs/agent-skills.md)에 있다.
 반복 작업은 그 작업을 돌리는 머신에 프로젝트를 둔다.
 
 ## 도구
@@ -439,7 +439,7 @@ Ballista는 Kubernetes 클러스터, 객체 스토리지, Iceberg 카탈로그�
 |---|---|
 | [docs/quickstart.md](docs/quickstart.md) | 명령 4개로 한 바퀴, 세 CLI의 명령, 운영 체크리스트 |
 | [docs/tools.md](docs/tools.md) | 도구별 사용 시점과 짧은 시작 방법 |
-| [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | 에이전트 스킬: 설치, 스킬별 역할, 실행해 본 범위 |
+| [docs/agent-skills.md](docs/agent-skills.md) | 에이전트 스킬: 설치, 스킬별 역할, 실행해 본 범위 |
 | [docs/reference/](docs/reference/) | 코드에서 생성한 YAML 필드 전체 |
 | [docs/08-limits.md](docs/08-limits.md) | 보장하는 것과 보장하지 않는 것 |
 | [docs/exit-codes.md](docs/exit-codes.md) | 모든 CLI의 종료 코드: 0 정상, 1 점검에서 문제 발견, 2 실행 불가 (영어) |

@@ -290,7 +290,7 @@ and `doctor`. Codex gets the same guides as one skill, `skills/de-arsenal/`, whi
 from them. They also build into a skill ZIP for ChatGPT and Claude uploads, and
 into an `AGENTS.md` and Cursor rules for Codex, Cursor, Copilot and agents driven by a
 local model. Setup, and what has and has not been run, are in
-[plugins/de-arsenal/README.md](plugins/de-arsenal/README.md). For recurring work, keep
+[docs/agent-skills.md](docs/agent-skills.md). For recurring work, keep
 the project on the machine that runs the job.
 
 ## Tools
@@ -463,7 +463,7 @@ was verified are in [docs/real-data.md](docs/real-data.md).
 |---|---|
 | [docs/quickstart.md](docs/quickstart.md) | (Korean) The four-command walkthrough, the commands of each CLI, an operations checklist |
 | [docs/tools.md](docs/tools.md) | When to use each tool, with a short start for each |
-| [plugins/de-arsenal/README.md](plugins/de-arsenal/README.md) | Agent skills: install, what each skill does, what was run |
+| [docs/agent-skills.md](docs/agent-skills.md) | Agent skills: install, what each skill does, what was run |
 | [docs/reference/](docs/reference/) | Every YAML field, generated from the code |
 | [docs/08-limits.md](docs/08-limits.md) | Guarantees and non-guarantees |
 | [docs/fons.md](docs/fons.md) | Name a source registered with fons (`from:`, `--source`, `--postgres-source`) instead of repeating a connection string |
