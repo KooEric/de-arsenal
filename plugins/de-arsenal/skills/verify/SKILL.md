@@ -1,6 +1,6 @@
 ---
 name: verify
-description: After changing a SQL model or query, run the old and new versions inside the warehouse with Libra and report how the result data changed (rows, duplicate keys, changed values per column, schema). Use whenever you edit SQL that feeds a table, and for "이 SQL 바꾸면 데이터가 어떻게 달라져?", "AI가 고친 쿼리 검증해 줘", "이 PR이 결과를 바꾸는지 확인해 줘", "check this SQL change against the data".
+description: After changing a SQL model or query, run the old and new versions inside the warehouse with Libra and report how the result data changed (rows, duplicate keys, changed values per column, schema). Use when someone asks whether a SQL change alters the data, and for "이 SQL 바꾸면 데이터가 어떻게 달라져?", "AI가 고친 쿼리 검증해 줘", "이 PR이 결과를 바꾸는지 확인해 줘", "check this SQL change against the data".
 ---
 
 # Verify
