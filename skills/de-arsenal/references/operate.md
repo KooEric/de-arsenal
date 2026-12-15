@@ -24,7 +24,11 @@ Retain the input folder and DuckDB file between runs. A nonzero status after the
 configured input-change interval means the input contents have stopped changing.
 
 The person says when and where ("every morning on this PC, tell me on Slack if
-it breaks"); you set it up and show them one test alert.
+it breaks"); you write the schedule entry and show them one test alert.
+
+A schedule keeps running after the conversation ends. Before adding anything to
+crontab, Task Scheduler, a workflow file or a container, show the person the
+exact entry, where it goes and how to remove it, and wait for a yes.
 
 There is no server or scheduler to install. `arsenal run` is one command that
 exits 0 when every step succeeded and non-zero otherwise, so anything that runs a
@@ -48,10 +52,14 @@ stopped, so a schedule that fires again after a crash is the retry.
 
 ```cron
 PATH=/home/me/.local/bin:/usr/bin:/bin
-PG_DSN=postgresql://YOUR_USER:YOUR_PASSWORD@db.internal:5432/app
 
-23 3 * * *  cd /srv/pipelines/orders && flock -n .arsenal.lock arsenal run >> run.log 2>&1 || curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"orders pipeline failed"}' "$SLACK_WEBHOOK_URL"
+23 3 * * *  cd /srv/pipelines/orders && . ./.env.cron && flock -n .arsenal.lock arsenal run >> run.log 2>&1 || curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"orders pipeline failed"}' "$SLACK_WEBHOOK_URL"
 ```
+
+`.env.cron` holds the `export PG_DSN=...` and `export SLACK_WEBHOOK_URL=...`
+lines. The person writes it themselves, readable only by them (`chmod 600`),
+and it stays out of git. Never write a password into the crontab or ask for one
+in the chat.
 
 `flock -n` stops a slow run from overlapping the next. macOS has no `flock`;
 Arsenal's own lock already refuses a second run of the same pipeline, which
@@ -67,8 +75,8 @@ $trigger = New-ScheduledTaskTrigger -Daily -At 3:23am
 Register-ScheduledTask -TaskName "orders-pipeline" -Action $action -Trigger $trigger
 ```
 
-Set credentials as user environment variables (`setx PG_DSN "..."`), then sign
-out and in so the task sees them.
+The person sets credentials as user environment variables themselves
+(`setx PG_DSN "..."`), then signs out and in so the task sees them.
 
 ## GitHub Actions or a container
 
