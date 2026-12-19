@@ -89,11 +89,8 @@ Lead with the answer. Then the basis in one line. Then the caveat, if any.
 
 A small table when the answer is a list. The SQL only if they ask how.
 
-To hand over a file:
-
-```bash
-arsenal query "SELECT ..." --format csv > answer.csv      # table | csv | jsonl
-```
+To hand over a file, run the same query with `--format csv` (or `jsonl`) and
+save what it prints as a file in the project folder.
 
 ## When the question keeps coming back
 
@@ -110,43 +107,31 @@ file that refreshes with the pipeline: write it as a `sql:` step (see
 
 ## A question interface for others, or comparing models
 
-You answer questions by writing the SQL yourself. Use Augur (experimental, `de-augur`)
-only when the person wants something else: a command other people or a local
-model can ask in plain words, or a measurement of how well a model writes SQL
-for this data.
+You answer questions by writing the SQL yourself. Augur, an experimental DE
+Arsenal tool, is only for when the person wants something else: a command that
+other people or a local model can ask in plain words, or a measurement of how
+well a model writes SQL for this data.
 
 ```bash
-augur index sources.yaml                    # {tables: {orders: './data/clean/*.parquet'}}
+augur index sources.yaml
 augur ask "How many orders are paid?" --provider local --model <model-id>
 augur eval cases.yaml --provider local --model <model-id>
-augur report                                 # runs side by side, by provider and model
+augur report
 ```
 
-`<model-id>` is the id the local server lists (rapid-mlx, Ollama, LM Studio);
-the server address is `AUGUR_LOCAL_BASE_URL` (default: port 8000 on this machine, path `/v1`).
-With `--provider local` nothing leaves the machine and no key is needed. For
-`anthropic` or `openai`, the key comes from `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`
-or `augur auth set`; never pass it as an argument.
+`sources.yaml` maps table names to the data, for example `orders` to
+`./data/clean/*.parquet`. `<model-id>` is a model the person's local model
+server offers. With the local provider nothing leaves the machine and no key is
+needed. A hosted provider needs a key that the person sets up on their own, as
+Augur's documentation describes. Never ask for a key and never put one in a
+command.
 
 Augur runs only one SELECT, inside the catalog folders. A case file lists a
 question, its golden SQL and the tables retrieval must find; `augur eval`
 classifies each miss (retrieval, hallucinated column, wrong result, ...). Report
-the counts per failure mode, not a single score.
-
-To measure cost and reliability too, route the `anthropic` or `openai` calls
-through Cloudflare AI Gateway and score the run on four axes:
-
-```bash
-export AUGUR_AI_GATEWAY=<account_id>/<gateway_id>   # token in CF_AIG_TOKEN
-augur eval cases.yaml --provider anthropic --run-id baseline
-augur scorecard baseline --fons-audit ~/.local/state/fons/audit.jsonl --libra diff.json
-```
-
-Without `AUGUR_AI_GATEWAY` the calls go straight to the provider as before.
-`--provider workers-ai` runs a Cloudflare Workers AI model through the same
-gateway (token with Workers AI Read in `CF_WORKERS_AI_TOKEN` or `CLOUDFLARE_API_TOKEN`).
-`augur scorecard` reads the gateway logs with `CLOUDFLARE_API_TOKEN` (AI Gateway
-Read), or from `--gateway-logs <file>`; without either it scores the eval only.
+the counts per failure mode, not a single score. Cost and reliability scoring
+for hosted models is covered in Augur's documentation; set it up only when the
+person asks for it.
 
 ## Done when
 
