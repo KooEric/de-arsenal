@@ -19,9 +19,9 @@ files that keeps changing, use `arsenal dataset` (start guide).
 ### 1. Profile
 
 For delimited text, profile the file with the CLI. Where it is not installed
-(a hosted chat with the portable skill), use the copy of the same profiler,
-`scripts/profile_file.py` beside the root SKILL.md; it takes the same arguments. For Excel and
-JSONL inspect a sheet or JSON records directly.
+(a hosted chat with the portable skill), use the copy of the same profiler that
+ships with that skill; it takes the same arguments. For Excel and JSONL inspect
+a sheet or JSON records directly.
 
 ```bash
 pugio profile path/to/file.csv

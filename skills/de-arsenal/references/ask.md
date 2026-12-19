@@ -107,31 +107,11 @@ file that refreshes with the pipeline: write it as a `sql:` step (see
 
 ## A question interface for others, or comparing models
 
-You answer questions by writing the SQL yourself. Augur, an experimental DE
-Arsenal tool, is only for when the person wants something else: a command that
-other people or a local model can ask in plain words, or a measurement of how
-well a model writes SQL for this data.
-
-```bash
-augur index sources.yaml
-augur ask "How many orders are paid?" --provider local --model <model-id>
-augur eval cases.yaml --provider local --model <model-id>
-augur report
-```
-
-`sources.yaml` maps table names to the data, for example `orders` to
-`./data/clean/*.parquet`. `<model-id>` is a model the person's local model
-server offers. With the local provider nothing leaves the machine and no key is
-needed. A hosted provider needs a key that the person sets up on their own, as
-Augur's documentation describes. Never ask for a key and never put one in a
-command.
-
-Augur runs only one SELECT, inside the catalog folders. A case file lists a
-question, its golden SQL and the tables retrieval must find; `augur eval`
-classifies each miss (retrieval, hallucinated column, wrong result, ...). Report
-the counts per failure mode, not a single score. Cost and reliability scoring
-for hosted models is covered in Augur's documentation; set it up only when the
-person asks for it.
+You answer questions by writing the SQL yourself. DE Arsenal also has Augur, an
+experimental tool for two other needs: a command that other people can ask in
+plain words, or a measurement of how well a model writes SQL for this data.
+Mention it only when the person asks for one of those, and leave its setup to
+them and Augur's documentation. Do not start a model run yourself.
 
 ## Done when
 
